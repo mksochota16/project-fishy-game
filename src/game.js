@@ -27,6 +27,7 @@ import { ShopPanel } from './ui/shop.js';
 import { InventoryPanel } from './ui/inventory.js';
 import { DecorateMode } from './ui/decorate.js';
 import { addFoodSection } from './ui/foodBag.js';
+import { CollectionPanel } from './ui/collection.js';
 
 const FOOD_SENSE_RADIUS = 520;   // world units a fish can notice food from
 const TAP_SLOP = 12;             // css px of movement still counted as a tap
@@ -63,6 +64,7 @@ export class Game {
     this.tank = new Tank(this);
     this.decorate = new DecorateMode(this);
     addFoodSection(this);
+    this.collection = this.registerPanel(new CollectionPanel(this));
     this.onPanelClosed = () => { this.selectedId = null; };
 
     this.bindEvents();
@@ -127,6 +129,7 @@ export class Game {
   addFish(fish) {
     fish.m = createMotion(this.renderer.worldW, fishSize(fish));
     this.state.fish.push(fish);
+    this.state.stats.maxFish = Math.max(this.state.stats.maxFish || 0, this.state.fish.length);
     if (!this.state.discovered.includes(fish.speciesId)) {
       this.state.discovered.push(fish.speciesId);
       this.events.emit('species:discovered', fish.speciesId);
@@ -253,7 +256,7 @@ export class Game {
     ev.on('fish:grew', (f, stage) => {
       const msg = stage === 'adult' ? `${f.name} is all grown up!` : `${f.name} grew into a ${STAGE_LABEL[stage].toLowerCase()}!`;
       this.toasts.show(msg, { icon: 'sprout', tone: 'good' });
-      if (stage === 'adult') this.xp(XP.adult);
+      if (stage === 'adult') { this.xp(XP.adult); this.state.stats.grown++; }
       ev.emit('save:request');
     });
     ev.on('fish:died', (f) => this.killFish(f));

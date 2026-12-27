@@ -150,6 +150,11 @@ function devHooks() {
       st.upgrades.decorCap = 6;
       for (const t of (params.get('decorAll') || 'castle,archRock,clam,chest,kelpTall,seaFan,starfish,conch,cave,anchor').split(',')) game.tank.placeNew(t);
     }
+    if (params.has('statsDemo')) {
+      Object.assign(st.stats, { fed: 340, grown: 3, collected: 30, bred: 1, earned: 800, maxFish: 4 });
+      st.discovered.push('stripe_dart', 'moon_disc', 'golden_dotfish');
+      st.shinies.push('sunny_dotfish');
+    }
     if (params.has('foods')) st.foods = { shrimp: 5, krill: 3, golden: 2 };
     if (params.has('theme')) { st.themesOwned.push(params.get('theme')); game.tank.useTheme(params.get('theme')); }
     if (params.has('court')) {
@@ -174,6 +179,7 @@ function devHooks() {
   if (sandbox) {
     if (params.has('shop')) game.shop.open(params.get('shop') || null);
     if (params.has('decorate')) game.decorate.enter();
+    if (params.has('collection')) game.collection.open(params.get('collection') || null);
     if (params.has('dragTest')) {
       // simulate dragging the first decoration 200 css px to the right
       const item = st.decor[0];

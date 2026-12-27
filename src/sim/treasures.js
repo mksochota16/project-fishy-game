@@ -143,7 +143,7 @@ export class TreasureSystem {
     const x = t.xf * worldW;
     this.flyers.push({ kind: t.kind, x0: x, y0: t.y, x1: target.x, y1: target.y, t: 0 });
     let label;
-    if (t.kind === 'coin') { state.player.coins += t.value; label = `+${t.value}`; }
+    if (t.kind === 'coin') { state.player.coins += t.value; state.stats.earned += t.value; label = `+${t.value}`; }
     else if (t.kind === 'pearl') { state.player.pearls += t.value; label = `+${t.value}`; }
     else { state.inventory[t.kind] = (state.inventory[t.kind] || 0) + 1; label = '+1'; }
     this.floaters.push({ text: label, x, y: t.y - 24, t: 0, kind: t.kind });

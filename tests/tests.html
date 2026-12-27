@@ -32,6 +32,7 @@ import { addXp } from '../src/sim/progression.js';
 import { catchUpTreasures } from '../src/sim/treasures.js';
 import { SPECIES_BY_ID } from '../src/data/species.js';
 import { Tank } from '../src/sim/tank.js';
+import { ACHIEVEMENTS, achStatus, visibleAchievements, readyCount } from '../src/data/achievements.js';
 import { unlocksAt } from '../src/sim/progression.js';
 import { breedStatus, canPair, rollOffspring, fixCooldowns } from '../src/sim/breeding.js';
 
@@ -436,6 +437,25 @@ test('every level-up from 2 to 30 unlocks something or is a milestone', () => {
     if (!u.species.length && !u.other.length && l % 5) empty.push(l);
   }
   assert(empty.length <= 5, `levels with nothing new: ${empty.join(', ')}`);
+});
+
+// ---------- achievements ----------
+test('achievements: unique ids, progress clamps, tiers unlock in order', () => {
+  const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
+  assert(ids.size === ACHIEVEMENTS.length, 'duplicate ids');
+  const st = newGameState();
+  assert(readyCount(st) === 0, 'nothing ready on a new game');
+  st.stats.fed = 400;
+  const feed = ACHIEVEMENTS.filter((a) => a.group === 'feed');
+  assert(achStatus(st, feed[0]) === 'ready' && achStatus(st, feed[1]) === 'ready' && achStatus(st, feed[2]) === 'open', 'tier status');
+  assert(feed[0].progress(st)[0] === 25, 'progress clamps to target');
+  const vis = visibleAchievements(st).filter((a) => a.group === 'feed');
+  assert(vis.length === 1 && vis[0].id === 'feed_1', 'only the next tier is shown');
+  st.achievements.feed_1 = Date.now();
+  const vis2 = visibleAchievements(st).filter((a) => a.group === 'feed').map((a) => a.id);
+  assert(vis2.join() === 'feed_1,feed_2', `after claim: ${vis2}`);
+  const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
+  assert(back.achievements.feed_1 && back.stats.fed === 400, 'saved');
 });
 
 for (const [name, fn] of queue) {

@@ -273,6 +273,12 @@ export class BreedingSystem {
     } else {
       game.toasts.show(`A baby ${sp.name} hatched! Meet ${f.name}.`, { icon: 'sprout', tone: 'good' });
     }
+    st.stats.hatched++;
+    if (e.variant === 'shiny') {
+      st.stats.shiny++;
+      if (!st.shinies.includes(e.speciesId)) st.shinies.push(e.speciesId);
+    }
+    if (sp.rarity === 'legendary') st.stats.legendary++;
     game.events.emit('egg:hatched', f, e);
     game.events.emit('save:request');
   }

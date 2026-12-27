@@ -618,6 +618,24 @@ body.dragging-decor { cursor: grabbing; }
 .fp-opt b { font-size: 12px; background: #e3f6fb; border-radius: 8px; padding: 1px 6px; }
 .fp-opt.on { background: #fff1de; box-shadow: 0 3px 0 #d9732a, 0 0 0 2px var(--orange); }
 
+/* ---------- collection ---------- */
+.meter { flex: 1; height: 10px; border-radius: 6px; background: #d8eef4; overflow: hidden; max-width: 260px; margin-left: auto; }
+.meter i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #5bbf4a, #8fdc6a); }
+.meter-small { height: 7px; margin: 4px 0 0; max-width: none; }
+.col-status { margin: 0; font-size: 12px; font-weight: 900; color: var(--lagoon-deep); }
+.col-owned .col-status { color: #3d8a3a; }
+.col-secret .col-status { color: #a3204f; }
+.col-locked .col-status { color: #6d8d9c; }
+.col-secret .tile-art { background: linear-gradient(#e7d3ff, #b59ae8); }
+.col-tile .tile-art { position: relative; }
+.shiny-tag { position: absolute; right: 6px; top: 6px; background: #fff3b0; color: #8a6200; font-size: 11px; font-weight: 900; border-radius: 8px; padding: 2px 6px; }
+.goal-icon svg { width: 28px; height: 28px; }
+.goal-ready { background: #fff6dc; box-shadow: 0 0 0 2px #ffc531 inset; }
+.goal-claimed { opacity: .65; }
+.goal-open .goal-icon { filter: grayscale(.6); opacity: .8; }
+.reward { display: inline-flex; gap: 6px; font-weight: 800; font-size: 13px; color: #4b6f82; }
+.nav-btn .badge { position: absolute; }
+
 @media (max-height: 380px) {
   .fp-rows { gap: 5px; }
   .fp-row { font-size: 13px; }
