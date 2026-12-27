@@ -55,6 +55,7 @@ import { speciesStats, fishStats } from '../src/data/stats.js';
 import { bestBuddy, BUDDY_MIN } from '../src/sim/buddy.js';
 import { recordPearl } from '../src/minigames/manager.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
+import { visibleAlgae } from '../src/render/algae.js';
 import { GAME_COUNT } from '../src/data/achievements.js';
 
 const out = document.getElementById('out');
@@ -873,6 +874,18 @@ test('save: per-fish bests, plays and game stars survive a round trip', () => {
   assert(back.fish[0].bests.shark === 42 && back.fish[0].bests.tower === 31 && !('BAD KEY' in back.fish[0].bests), 'bests kept and cleaned');
   assert(back.fish[0].plays === 17, 'plays kept');
   assert(back.games.tower.stars === 2 && back.games.tower.pearlDay === '2027-01-02', 'game record kept');
+});
+
+test('glass cleaning opens whenever algae is visible', () => {
+  const Glass = ALL_GAMES.find((G) => G.id === 'glass');
+  for (const c of [50, 88, 90, 91, 95, 100]) {
+    const st = newGameState();
+    st.cleanliness = c;
+    const blocked = !!Glass.cannotStart({ state: st });
+    assert(blocked === (visibleAlgae(c) === 0), `cleanliness ${c}: blocked=${blocked}, visible blobs=${visibleAlgae(c)}`);
+  }
+  const st = newGameState(); st.cleanliness = 90;
+  assert(!Glass.cannotStart({ state: st }), 'playable at 90%');
 });
 
 for (const [name, fn] of queue) {
