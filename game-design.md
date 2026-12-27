@@ -18,8 +18,8 @@
 - Each fish is **male or female**.
 
 ### Feeding & needs (changed from spec)
-- **Hunger only grows while the game is open.** Fish need feeding about every 2 hours of play time.
-- If a fish starves during play, its health drops and it looks sad, slow and pale, and it stops producing treasures and breeding. It **can die, but only very slowly**, after several hours of play time with no food.
+- **Hunger only grows while the game is open.** A fish gets hungry about 30 minutes of play time after eating, and a starving fish dies after about 1.5 hours of play time. Each fish varies a little, and bigger fish get hungry and starve faster.
+- If a fish starves during play, its health drops and it looks sad, slow and pale, and it stops producing treasures and breeding. It **can die** if left starving for about 1.5 hours of play time.
 - **Basic flakes are free and unlimited.** Premium foods are bought in packs and give bonuses such as faster growth, a breeding boost or extra treasure.
 
 ### Breeding
