@@ -15,7 +15,11 @@ const BACKUP_EVERY = 3 * DAY;
 const MIN_PLAY_FOR_INSTALL = 3 * 60;   // seconds
 const MIN_PLAY_FOR_BACKUP = 30 * 60;
 
+/** True inside the Android app (android/), which injects a FishyApp bridge. */
+export const isApp = () => typeof window.FishyApp !== 'undefined';
+
 export const isStandalone = () =>
+  isApp() ||
   window.matchMedia?.('(display-mode: standalone)').matches ||
   window.matchMedia?.('(display-mode: fullscreen)').matches ||
   window.navigator.standalone === true;
@@ -25,7 +29,7 @@ export const isIos = () =>
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 export function registerServiceWorker(params) {
-  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  if (isApp() || !('serviceWorker' in navigator) || !window.isSecureContext) return;
   // skip on the local dev server so code changes always show up (opt in with ?sw)
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
   if (params.has('nosw') || (local && !params.has('sw'))) {

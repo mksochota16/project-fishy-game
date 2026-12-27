@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="FishyTheme" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/water</item>
+        <item name="android:statusBarColor">@color/water</item>
+        <item name="android:navigationBarColor">@color/water</item>
+    </style>
+    <color name="water">#5fd6ec</color>
+</resources>

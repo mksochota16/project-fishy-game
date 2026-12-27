@@ -269,3 +269,19 @@ boot();
 
 // handy for console tinkering during development
 window.__lagoon = { game, renderer, clock, store, saves };
+
+// Hooks for the Android app wrapper (android/): save when the app is paused,
+// and let the hardware Back button close whatever is open first.
+window.fishySaveNow = () => { if (game.state) saves.saveNow(); };
+window.fishyBack = () => {
+  const overlay = document.querySelector('.overlay');
+  if (overlay) {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    return true;
+  }
+  if (game.decorate?.active) { game.decorate.exit(); return true; }
+  const open = game.panels.find((p) => p.isOpen);
+  if (open) { open.close(); return true; }
+  if (game.tool) { game.setTool(null); return true; }
+  return false;
+};

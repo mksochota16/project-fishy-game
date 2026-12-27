@@ -6,7 +6,7 @@ import { confirmDialog, alertDialog, detailsList } from './dialogs.js';
 import { exportSave, pickSaveFile, parseImport } from '../save/exportImport.js';
 import { newGameState, normalize, summarize } from '../save/schema.js';
 import { migrate } from '../save/migrate.js';
-import { isStandalone } from './install.js';
+import { isStandalone, isApp } from './install.js';
 
 function when(ms) {
   if (!ms) return 'Never';
@@ -113,7 +113,9 @@ export class SettingsPanel {
     this.$('.st-saved').textContent = ago(this.store.lastSavedAt);
     this.$('.st-exported').textContent = when(this.game.state.meta.lastExportAt);
     const installed = isStandalone();
-    this.$('.st-protect').textContent = installed && this.store.persisted
+    this.$('.st-protect').textContent = isApp()
+      ? 'Your save is kept inside the app. Uninstalling the app deletes it, so export a backup file now and then.'
+      : installed && this.store.persisted
       ? 'Installed as an app with protected storage: your browser will not clear your save.'
       : installed
         ? 'Installed as an app: your browser will not clear your save. A backup file now and then keeps an extra copy.'

@@ -15,6 +15,14 @@ export function exportFileName(now = new Date()) {
 export async function exportSave(data) {
   const json = JSON.stringify(data, null, 1);
   const name = exportFileName();
+
+  // Android app: the native side shows a "Save as" picker and writes the file.
+  if (typeof window.FishyApp !== 'undefined' && window.FishyApp.saveFile) {
+    return new Promise((resolve) => {
+      window.__fishySaved = (ok) => { delete window.__fishySaved; resolve(ok ? 'downloaded' : 'cancelled'); };
+      window.FishyApp.saveFile(name, json);
+    });
+  }
   const blob = new Blob([json], { type: 'application/json' });
 
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

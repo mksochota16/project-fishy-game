@@ -22,7 +22,7 @@ Over plain `http://` on your Wi-Fi the game is fully playable, but the browser w
 
 Any static HTTPS host works; nothing needs to be built. For example:
 
-- **GitHub Pages:** push the repo, then Settings → Pages → deploy from the `main` branch root.
+- **GitHub Pages:** push the repo, then Settings → Pages → deploy from the `main` branch root. This repo is set up for it: `https://mksochota16.github.io/project-fishy-game/`.
 - **Netlify / Cloudflare Pages:** drag the project folder into the dashboard, or connect the repo with no build command.
 
 Then open the site on the phone:
@@ -39,9 +39,22 @@ When you change files, bump `VERSION` in `sw.js` so installed copies pick up the
 - Export/Import a `.json` save file from Settings (iOS uses the share sheet → Save to Files).
 - A friendly reminder to export a backup appears every few days.
 
-## Android APK later
+## Android app (APK)
 
-The game is a self-contained web app, so it can be wrapped with [Capacitor](https://capacitorjs.com/) (needs Node.js): `npm init @capacitor/app`, set `webDir` to this folder, `npx cap add android`, `npx cap open android`, then build the APK in Android Studio.
+`tools/build_apk.sh` builds `dist/fishy-lagoon.apk` with only the Android SDK, a JDK and Python 3 + Pillow: no Gradle, Node or Android Studio. The app is a full-screen WebView that serves the game from inside the APK, so it never needs the internet.
+
+```
+./tools/build_apk.sh
+adb install -r dist/fishy-lagoon.apk      # phone connected with USB debugging on
+```
+
+Or copy the APK to the phone and open it (allow "install unknown apps" for your file manager).
+
+- **Keep `~/.android/fishy-lagoon.keystore`.** The first build creates this signing key. Every update must be signed with the same key to install over the old app. Without it you'd have to uninstall, which deletes the save (export a backup first).
+- Each build gets a higher version code, so reinstalling keeps the save.
+- Inside the app, Export opens Android's "Save as" picker, Import opens the file picker, and the Back button closes the open panel or dialog first.
+- The game pauses (hunger included) while the app is in the background.
+- The source is in `android/`: `AndroidManifest.xml` and `MainActivity.java`. Launcher icons come from `icons/icon-512.png`.
 
 ## Development URL options
 
