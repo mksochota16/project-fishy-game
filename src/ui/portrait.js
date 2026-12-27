@@ -21,7 +21,7 @@ function silhouette(pal, color) {
   return out;
 }
 
-export function drawPortrait(canvas, species, { variant = 'base', morph = 0, shiny = variant === 'shiny', silhouette: sil = false, t = 1.2, fill = 0.8 } = {}) {
+export function drawPortrait(canvas, species, { variant = 'base', morph = 0, shiny = variant === 'shiny', silhouette: sil = false, t = 1.2, fill = 0.8, anim = false } = {}) {
   const g = canvas.getContext('2d');
   const w = canvas.width, h = canvas.height;
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -33,7 +33,11 @@ export function drawPortrait(canvas, species, { variant = 'base', morph = 0, shi
   g.setTransform(k, 0, 0, k, w / 2, h / 2);
   let pal = paletteFor(species, morph, shiny);
   if (sil) pal = silhouette(pal, 'rgba(20,90,120,0.55)');
-  art(g, pal, { tail: 0.15, fin: 0.6, phase: 2, blink: 0, t, sad: 0 });
+  if (anim) {
+    const blink = (t % 4.2) > 4.05 ? 1 : 0;
+    g.translate(0, Math.sin(t * 1.6) * 3);
+    art(g, pal, { tail: Math.sin(t * 5) * 0.28, fin: t * 4, phase: t * 7, blink, t, sad: 0, puff: 0 });
+  } else art(g, pal, { tail: 0.15, fin: 0.6, phase: 2, blink: 0, t, sad: 0 });
   return true;
 }
 

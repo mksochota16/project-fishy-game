@@ -43,6 +43,7 @@ import { trickSlots, learnNext, canLearn } from '../src/sim/tricks.js';
 import { matchingRecipes, recipeText } from '../src/sim/rareRules.js';
 import { isNewMoon, isFullMoon, moonPhase } from '../src/core/moon.js';
 import { inheritMorph } from '../src/sim/breeding.js';
+import { DEX_ORDER, DEX_NO, hintStage, nextHintPrice, recordFish, badgeReady, variantsOf } from '../src/sim/dex.js';
 import { updateIllness, illnessRisk } from '../src/sim/illness.js';
 import { morphName, paletteFor as palFor } from '../src/render/fishArt.js';
 import { HelperSystem } from '../src/sim/helpers.js';
@@ -682,6 +683,26 @@ test('illness: no risk in a clean fed tank, never kills, medicine cures', () => 
   assert(f.health >= 30 && f.health <= 31, `health floor ${f.health}`);
   const back = normalize(migrate(serialize({ ...newGameState(), fish: [f], medicine: 2 }))).state;
   assert(back.fish[0].illness?.id === f.illness.id && back.medicine === 2, 'illness and medicine saved');
+});
+
+
+test('fishdex: numbered 1–50, records, badges, hint stages', () => {
+  assert(DEX_ORDER.length === 50 && new Set(DEX_ORDER.map((s) => s.id)).size === 50, '50 unique entries');
+  assert(DEX_NO.sunny_dotfish === 1 && DEX_ORDER[49].breedingOnly, 'shop fish first, rare fish last');
+  const st = newGameState();
+  const back = normalize(migrate(serialize(st))).state;
+  assert(back.dex.sunny_dotfish && back.dex.sunny_dotfish.owned === 1, 'starter fish recorded');
+  const sp = SPECIES_BY_ID.mint_molly;
+  for (const k of variantsOf(sp)) recordFish(back, { speciesId: 'mint_molly', morph: Number(k[0]), shiny: k.endsWith('s'), growth: 1, health: 100 });
+  assert(badgeReady(back, sp) && back.dex.mint_molly.owned === 6, 'all six colours give a badge');
+  const rare = SPECIES_BY_ID.phoenix_wrasse;
+  assert(hintStage(back, rare) === 0 && nextHintPrice(back, rare) === 3, 'unknown recipe');
+  recordFish(back, { speciesId: 'ember_wrasse', morph: 0, shiny: false, growth: 1, health: 100 });
+  assert(hintStage(back, rare) === 1, 'owning a parent reveals the parents');
+  back.dex.phoenix_wrasse = { first: 0, owned: 0, bred: 0, big: 0, v: [], hint: 2 };
+  assert(hintStage(back, rare) === 2 && nextHintPrice(back, rare) === 12, 'clue stage');
+  const again = normalize(migrate(serialize(back))).state;
+  assert(again.dex.phoenix_wrasse.hint === 2 && again.dex.mint_molly.v.length === 6, 'dex saved');
 });
 
 for (const [name, fn] of queue) {

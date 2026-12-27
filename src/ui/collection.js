@@ -1,8 +1,6 @@
 /**
- * Collection: every species (owned, discovered, buyable, locked, breeding-only)
- * and achievements with rewards to claim.
+ * Goals: achievements with rewards to claim. (Fish moved to the Fishdex.)
  */
-import { parentsText } from '../sim/rareRules.js';
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
 import { SPECIES, RARITY } from '../data/species.js';
@@ -12,16 +10,15 @@ import { priceHtml } from './shopTabs.js';
 
 export class CollectionPanel extends SidePanel {
   constructor(game) {
-    super(game, { className: 'collection-panel', title: 'Collection', wide: true });
-    this.tab = 'fish';
+    super(game, { className: 'collection-panel', title: 'Goals', wide: true });
+    this.tab = 'goals';
     this.liveMs = 1500;
     this.head.innerHTML = `
-      <div class="seg tabs" role="tablist" aria-label="Collection sections">
-        <button role="tab" data-tab="fish">Fish</button>
+      <div class="seg tabs" role="tablist" aria-label="Goals" hidden>
         <button role="tab" data-tab="goals">Goals<i class="badge" hidden></i></button>
       </div>`;
     this.head.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; this.render(); }));
-    game.hud.addNav('collection', 'Collection', ICONS.book, () => this.toggle(), 'decor');
+    game.hud.addNav('collection', 'Goals', ICONS.trophy, () => this.toggle(), 'decor');
 
     const sync = () => this.syncBadge();
     for (const ev of ['species:discovered', 'treasure:collected', 'fish:bred', 'egg:hatched', 'fish:grew', 'level:up',
@@ -48,7 +45,7 @@ export class CollectionPanel extends SidePanel {
     const tb = this.head.querySelector('[data-tab="goals"] .badge');
     tb.hidden = ready === 0;
     if (ready > (this.lastReady || 0) && this.lastReady !== undefined) {
-      this.game.toasts.show('Goal reached! Claim your reward in the Collection.', { icon: 'star', tone: 'good', ms: 4500 });
+      this.game.toasts.show('Goal reached! Claim your reward in Goals.', { icon: 'star', tone: 'good', ms: 4500 });
     }
     this.lastReady = ready;
   }
@@ -60,8 +57,7 @@ export class CollectionPanel extends SidePanel {
       b.setAttribute('aria-selected', String(on));
     });
     this.body.innerHTML = '';
-    if (this.tab === 'fish') this.renderFish();
-    else this.renderGoals();
+    this.renderGoals();
     this.lastKey = this.key();
   }
 
@@ -73,56 +69,6 @@ export class CollectionPanel extends SidePanel {
 
   refresh() {
     if (this.key() !== this.lastKey) this.render();
-  }
-
-  // ---------- fish ----------
-
-  renderFish() {
-    const st = this.game.state;
-    const found = SPECIES.filter((s) => st.discovered.includes(s.id)).length;
-    const head = document.createElement('div');
-    head.className = 'shop-bar';
-    head.innerHTML = `<span class="sp-cap">${found} of ${SPECIES.length} species discovered</span>
-      <div class="meter"><i style="width:${(found / SPECIES.length) * 100}%"></i></div>`;
-    this.body.appendChild(head);
-
-    const grid = document.createElement('div');
-    grid.className = 'tile-grid tile-grid-small';
-    for (const sp of SPECIES) {
-      const owned = st.fish.filter((f) => f.speciesId === sp.id).length;
-      const discovered = st.discovered.includes(sp.id);
-      const shiny = st.shinies.includes(sp.id);
-      let status, cls;
-      if (owned) { status = `In your tank: ${owned}`; cls = 'owned'; }
-      else if (discovered) { status = 'Discovered'; cls = 'seen'; }
-      else if (sp.breedingOnly) { status = 'Breeding only'; cls = 'secret'; }
-      else if (st.player.level >= sp.unlockLevel) { status = 'In the shop'; cls = 'buyable'; }
-      else { status = `Unlocks at level ${sp.unlockLevel}`; cls = 'locked'; }
-      const tile = document.createElement('article');
-      tile.className = `tile tile-small col-tile col-${cls}`;
-      const r = RARITY[sp.rarity];
-      tile.innerHTML = `<div class="tile-art"><canvas width="200" height="125"></canvas></div>
-        <div class="tile-main">
-          <div class="tile-head"><h3></h3><span class="chip"></span></div>
-          <p class="col-status"></p>
-          <p class="tile-desc"></p>
-        </div>`;
-      tile.querySelector('h3').textContent = discovered || !sp.breedingOnly ? sp.name : '???';
-      const chip = tile.querySelector('.chip');
-      chip.textContent = r.label;
-      chip.style.background = r.color;
-      tile.querySelector('.col-status').textContent = status;
-      tile.querySelector('.tile-desc').textContent = sp.breedingOnly && !discovered ? `Hatches from ${parentsText(sp.breed)} under special conditions.` : discovered ? sp.desc : '';
-      drawPortrait(tile.querySelector('canvas'), sp, { silhouette: !discovered });
-      if (shiny) {
-        const s = document.createElement('span');
-        s.className = 'shiny-tag';
-        s.textContent = 'Shiny found';
-        tile.querySelector('.tile-art').appendChild(s);
-      }
-      grid.appendChild(tile);
-    }
-    this.body.appendChild(grid);
   }
 
   // ---------- goals ----------

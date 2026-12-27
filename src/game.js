@@ -39,6 +39,8 @@ import { ShellMemory } from './minigames/shellMemory.js';
 import { CatchFood } from './minigames/catchFood.js';
 import { TrickSystem } from './sim/tricks.js';
 import { HelperSystem } from './sim/helpers.js';
+import { recordFish, recordBred, rebuildDex } from './sim/dex.js';
+import { FishdexPanel } from './ui/fishdex.js';
 import { Hospital } from './sim/illness.js';
 
 const FOOD_SENSE_RADIUS = 520;   // world units a fish can notice food from
@@ -85,6 +87,8 @@ export class Game {
     for (const G of [LightChase, BubblePop, GlassClean, HoopTraining, ShellMemory, CatchFood]) this.minigames.register(G);
     this.tricks = new TrickSystem(this);
     this.play = this.registerPanel(new PlayPanel(this));
+    this.fishdex = this.registerPanel(new FishdexPanel(this));
+    this.events.on('egg:hatched', (f) => recordBred(this.state, f.speciesId));
     this.inputCapture = null; // a running minigame takes all taps
     this.onPanelClosed = () => { this.selectedId = null; };
 
@@ -120,6 +124,7 @@ export class Game {
     this.dying.length = 0;
     this.selectedId = null;
     for (const f of state.fish) f.m = createMotion(this.renderer.worldW, fishSize(f));
+    rebuildDex(state);
     if (fresh) resetTreasureTimers(state);
     this.invalidateDecor();
     this.events.emit('state:loaded', state);
@@ -151,8 +156,10 @@ export class Game {
     fish.m = createMotion(this.renderer.worldW, fishSize(fish));
     this.state.fish.push(fish);
     this.state.stats.maxFish = Math.max(this.state.stats.maxFish || 0, this.state.fish.length);
+    recordFish(this.state, fish);
     if (!this.state.discovered.includes(fish.speciesId)) {
       this.state.discovered.push(fish.speciesId);
+      this.state.seen = (this.state.seen || []).filter((id) => id !== fish.speciesId);
       this.events.emit('species:discovered', fish.speciesId);
     }
     this.events.emit('save:request');

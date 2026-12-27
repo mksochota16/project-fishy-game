@@ -227,6 +227,7 @@ function devHooks() {
     if (params.has('shop')) game.shop.open(params.get('shop') || null);
     if (params.has('decorate')) game.decorate.enter();
     if (params.has('collection')) game.collection.open(params.get('collection') || null);
+    if (params.has('fishdex')) game.fishdex.open(params.get('fishdex') || null);
     if (params.has('play')) game.play.open(params.get('play') || null);
     if (params.has('ff')) {
       // fast-forward N seconds of play (sandbox testing)

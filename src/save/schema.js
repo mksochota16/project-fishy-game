@@ -10,6 +10,7 @@ import { createFish, newId } from '../sim/fish.js';
 import { clamp } from '../core/util.js';
 import { TREASURES } from '../data/economy.js';
 import { HELPER_BY_ID } from '../data/helpers.js';
+import { rebuildDex } from '../sim/dex.js';
 import { THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
 import { SAND_Y } from '../render/background.js';
 import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
@@ -47,10 +48,13 @@ export function newGameState(now = Date.now()) {
     decorStore: {},
     foods: {},
     achievements: {},
-    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0 },
+    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0, tricks: 0, crabbed: 0, matched: 0, treated: 0, mythic: 0, contests: 0, wins: 0, tasks: 0, visitors: 0 },
     games: {},
     helpers: {},
     medicine: 0,
+    dex: {},
+    dexRewards: { claimed: [], badges: [] },
+    seen: [],
     shinies: [],
     flags: {},
     settings: { sound: true, music: true, autoFeed: true },
@@ -102,6 +106,23 @@ const num = (v, def, lo = -Infinity, hi = Infinity) => (typeof v === 'number' &&
  * Throws on anything that isn't recognisably a Fishy Lagoon save.
  * Returns { state, warnings }.
  */
+function normalizeDex(src) {
+  const out = {};
+  if (!src || typeof src !== 'object') return out;
+  for (const [id, e] of Object.entries(src)) {
+    if (!SPECIES_BY_ID[id] || !e || typeof e !== 'object') continue;
+    out[id] = {
+      first: num(e.first, 0, 0),
+      owned: Math.floor(num(e.owned, 0, 0, 1e6)),
+      bred: Math.floor(num(e.bred, 0, 0, 1e6)),
+      big: num(e.big, 0, 0, 999),
+      v: (Array.isArray(e.v) ? e.v : []).filter((k) => /^[012]s?$/.test(k)),
+      hint: Math.floor(num(e.hint, 0, 0, 3)),
+    };
+  }
+  return out;
+}
+
 /** Helpers bought in the shop; an old auto-feeder upgrade becomes the feeder helper. */
 function normalizeHelpers(data) {
   const out = {};
@@ -235,6 +256,12 @@ export function normalize(data) {
     },
     helpers: normalizeHelpers(data),
     medicine: Math.floor(num(data.medicine, 0, 0, 999)),
+    dex: normalizeDex(data.dex),
+    dexRewards: {
+      claimed: (Array.isArray(data.dexRewards?.claimed) ? data.dexRewards.claimed : []).filter((p) => [25, 50, 75, 100].includes(p)),
+      badges: (Array.isArray(data.dexRewards?.badges) ? data.dexRewards.badges : []).filter((id) => SPECIES_BY_ID[id]),
+    },
+    seen: (Array.isArray(data.seen) ? data.seen : []).filter((id) => SPECIES_BY_ID[id]),
     themesOwned: Array.from(new Set(['lagoon', ...(Array.isArray(data.themesOwned) ? data.themesOwned : [])]))
       .filter((id) => THEME_BY_ID[id]),
     decorStore: countMap(data.decorStore, (k) => !!DECOR_ART[k]),
@@ -251,6 +278,7 @@ export function normalize(data) {
     meta: { ...base.meta, ...(data.meta || {}) },
   };
   for (const f of state.fish) if (!state.discovered.includes(f.speciesId)) state.discovered.push(f.speciesId);
+  rebuildDex(state); // fills in records for saves from before the Fishdex
   return { state, warnings };
 }
 
