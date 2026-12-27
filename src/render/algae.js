@@ -11,6 +11,8 @@ const BLOBS = 90;
 
 /** How much of the glass is covered (0..1) at a cleanliness value. */
 export const algaeLevel = (cleanliness) => clamp((92 - cleanliness) / 92, 0, 1);
+/** Number of algae blobs drawn at a cleanliness value (0 = the glass looks clean). */
+export const visibleAlgae = (cleanliness) => Math.round(algaeLevel(cleanliness) * 90);
 
 export class AlgaeLayer {
   constructor() {

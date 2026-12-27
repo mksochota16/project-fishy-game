@@ -7,6 +7,7 @@ import { Minigame } from './base.js';
 import { rand } from '../core/rng.js';
 import { TAU, clamp } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
+import { visibleAlgae } from '../render/algae.js';
 
 const WIPE_R = 62;
 
@@ -19,7 +20,7 @@ export class GlassClean extends Minigame {
 
   static cannotStart(game) {
     if (!game.state.fish.length) return 'You need at least one fish to play.';
-    if ((game.state.cleanliness ?? 100) >= 88) return 'The glass is already sparkling clean. Come back when it turns green.';
+    if (!visibleAlgae(game.state.cleanliness ?? 100)) return 'The glass is already sparkling clean. Come back when it turns green.';
     return null;
   }
 
