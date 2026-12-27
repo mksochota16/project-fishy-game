@@ -140,7 +140,8 @@ export function updateNeeds(f, dt, events) {
   // growth pauses while the fish is unwell
   if (f.growth < 1 && f.health >= 50) {
     const before = stageOf(f);
-    f.growth = Math.min(1, f.growth + dt / (sp.growthMin * 60));
+    const boost = (f.growUntil || 0) > Date.now() ? 1.5 : 1;
+    f.growth = Math.min(1, f.growth + boost * dt / (sp.growthMin * 60));
     const after = stageOf(f);
     if (after !== before) events?.emit('fish:grew', f, after);
   }

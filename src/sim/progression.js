@@ -3,11 +3,24 @@
  */
 import { MAX_LEVEL, xpToNext, levelPearls } from '../data/economy.js';
 import { SPECIES } from '../data/species.js';
+import { DECOR_ITEMS } from '../data/decor.js';
+import { PREMIUM_FOODS, THEMES_INFO, AUTO_FEEDER, CAP_UPGRADES } from '../data/upgrades.js';
 
 /** Content unlocked exactly at `level` (filled out further as features land). */
 export function unlocksAt(level) {
+  const other = [
+    ...DECOR_ITEMS.filter((d) => d.level === level).map((d) => ({ kind: 'decor', name: d.name })),
+    ...PREMIUM_FOODS.filter((f) => f.level === level).map((f) => ({ kind: 'food', name: f.name })),
+    ...THEMES_INFO.filter((t) => t.price && t.level === level).map((t) => ({ kind: 'theme', name: `${t.name} theme` })),
+  ];
+  if (AUTO_FEEDER.level === level) other.push({ kind: 'upgrade', name: AUTO_FEEDER.name });
+  for (const u of Object.values(CAP_UPGRADES)) {
+    const i = u.prices.findIndex((p) => p.level === level);
+    if (i >= 0) other.push({ kind: 'upgrade', name: `${u.name} (${u.steps[i + 1]} ${u.unit})` });
+  }
   return {
     species: SPECIES.filter((s) => !s.breedingOnly && s.unlockLevel === level),
+    other,
   };
 }
 

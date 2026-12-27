@@ -194,7 +194,7 @@ export class BreedingSystem {
         hatchMin: csp.hatchMin,
       });
     }
-    for (const f of [a, b]) f.breedReadyAt = now + SPECIES_BY_ID[f.speciesId].cooldownH * 3600e3;
+    for (const f of [a, b]) f.breedReadyAt = now + SPECIES_BY_ID[f.speciesId].cooldownH * 3600e3 * ((f.loveUntil || 0) > now ? 0.5 : 1);
     st.stats.bred++;
     game.xp(XP_BREED);
     game.toasts.show(`${a.name} and ${b.name} laid ${n} egg${n === 1 ? '' : 's'}!`, { icon: 'heart', tone: 'good' });

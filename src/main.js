@@ -8,6 +8,7 @@ import { rand } from './core/rng.js';
 import { Renderer } from './render/renderer.js';
 import { Particles } from './render/particles.js';
 import { SAND_Y } from './render/background.js';
+import { DECOR_ART } from './render/decorArt.js';
 import { Game } from './game.js';
 import { SaveStore } from './save/storage.js';
 import { SaveManager, elapsedSince } from './save/saveManager.js';
@@ -49,8 +50,13 @@ if (params.has('debug')) {
 }
 
 function setupParticles() {
-  const xs = (game.state ? game.state.decor.map((d) => d.x) : []).concat([0.06, 0.5, 0.94]);
-  const sources = xs.slice(0, 6).map((x) => ({ x: x * renderer.worldW + rand(-20, 20), y: SAND_Y - 30 }));
+  // bubble columns rise from a few fixed spots plus bubbling decorations (clam, chest, castle)
+  const bubblers = game.state ? game.state.decor.filter((d) => DECOR_ART[d.type]?.bubbles) : [];
+  const sources = [0.06, 0.5, 0.94].map((x) => ({ x: x * renderer.worldW + rand(-20, 20), y: SAND_Y - 30 }))
+    .concat(bubblers.slice(0, 5).map((d) => {
+      const b = renderer.decorBox(d);
+      return { x: b.cx, y: b.y + b.h * 0.3 };
+    }));
   particles.setup(renderer.worldW, sources, renderer.scale);
 }
 
@@ -80,6 +86,8 @@ async function loadOrCreate() {
 async function boot() {
   const { isNew } = await loadOrCreate();
   setupParticles();
+  game.events.on('decor:changed', setupParticles);
+  game.events.on('state:loaded', setupParticles);
   saves.start();
   game.settingsPanel = game.registerPanel(new SettingsPanel(game, saves));
   saves.saveNow();
@@ -138,6 +146,12 @@ function devHooks() {
       game.applyTimeAway(3 * 3600e3);
     }
     if (params.has('items')) st.inventory = { shell: 3, gem: 2, glowstone: 1 };
+    if (params.has('decorAll')) {
+      st.upgrades.decorCap = 6;
+      for (const t of (params.get('decorAll') || 'castle,archRock,clam,chest,kelpTall,seaFan,starfish,conch,cave,anchor').split(',')) game.tank.placeNew(t);
+    }
+    if (params.has('foods')) st.foods = { shrimp: 5, krill: 3, golden: 2 };
+    if (params.has('theme')) { st.themesOwned.push(params.get('theme')); game.tank.useTheme(params.get('theme')); }
     if (params.has('court')) {
       const n = st.fish.length;
       game.breeding.beginCourtship(st.fish[n - 2], st.fish[n - 1]);
@@ -158,7 +172,23 @@ function devHooks() {
   if (params.has('tool')) game.setTool(params.get('tool'));
   if (params.has('settings')) game.settingsPanel.open();
   if (sandbox) {
-    if (params.has('shop')) game.shop.open();
+    if (params.has('shop')) game.shop.open(params.get('shop') || null);
+    if (params.has('decorate')) game.decorate.enter();
+    if (params.has('dragTest')) {
+      // simulate dragging the first decoration 200 css px to the right
+      const item = st.decor[0];
+      const b = renderer.decorBox(item);
+      const k = renderer.cssScale;
+      const x0 = b.cx * k, y0 = (b.y + b.h * 0.6) * k;
+      const before = item.x;
+      const opt = (x, y) => ({ clientX: x, clientY: y, bubbles: true, pointerId: 1 });
+      renderer.canvas.dispatchEvent(new PointerEvent('pointerdown', opt(x0, y0)));
+      window.dispatchEvent(new PointerEvent('pointermove', opt(x0 + 100, y0)));
+      window.dispatchEvent(new PointerEvent('pointermove', opt(x0 + 200, y0 + 10)));
+      window.dispatchEvent(new PointerEvent('pointerup', opt(x0 + 200, y0 + 10)));
+      game.toasts.show(`dragTest: x ${before.toFixed(3)} → ${item.x.toFixed(3)}, selected=${game.decorate.selected === item}`, { ms: 20000 });
+    }
+    if (params.has('decorSel')) game.decorate.select(st.decor[Number(params.get('decorSel'))]);
     if (params.has('bag')) game.inventory.open();
     if (params.has('selectLast')) game.select(st.fish[st.fish.length - 1]);
   }

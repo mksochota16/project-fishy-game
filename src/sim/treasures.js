@@ -96,7 +96,7 @@ export class TreasureSystem {
         const t = makeTreasure(f, sp, f.m.x / worldW, f.m.y, false);
         t.vy = 0;
         state.treasures.push(t);
-        f.nextTreasureAt = now + iv * rand(0.85, 1.15);
+        f.nextTreasureAt = now + iv * rand(0.85, 1.15) * ((f.boostUntil || 0) > now ? 0.5 : 1);
         f.m.pulse = 1;
         this.game.events.emit('treasure:dropped', t, f);
       }

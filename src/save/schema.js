@@ -9,6 +9,7 @@ import { DECOR_ART } from '../render/decorArt.js';
 import { createFish, newId } from '../sim/fish.js';
 import { clamp } from '../core/util.js';
 import { TREASURES } from '../data/economy.js';
+import { THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
 import { SAND_Y } from '../render/background.js';
 
 export const SAVE_FORMAT = 'fishy-lagoon-save';
@@ -16,7 +17,7 @@ export const SAVE_VERSION = 1;
 
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'variant', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
-  'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil'];
+  'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
 export function newGameState(now = Date.now()) {
@@ -36,10 +37,14 @@ export function newGameState(now = Date.now()) {
     theme: 'lagoon',
     inventory: {},
     discovered: ['sunny_dotfish'],
-    upgrades: { fishCap: 0, decorCap: 0 },
+    upgrades: { fishCap: 0, decorCap: 0, autoFeeder: false },
+    themesOwned: ['lagoon'],
+    decorStore: {},
+    foods: {},
+    achievements: {},
     stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0 },
     flags: {},
-    settings: { sound: true, music: true },
+    settings: { sound: true, music: true, autoFeed: true },
     meta: { lastExportAt: null },
   };
 }
@@ -71,6 +76,14 @@ export function checksum(data) {
     h = Math.imul(h, 0x01000193) >>> 0;
   }
   return h.toString(16).padStart(8, '0');
+}
+
+/** Keep only { key: positive integer } entries whose key passes `ok`. */
+function countMap(obj, ok) {
+  if (!obj || typeof obj !== 'object') return {};
+  return Object.fromEntries(Object.entries(obj)
+    .filter(([k, v]) => ok(k) && Number.isFinite(v) && v > 0)
+    .map(([k, v]) => [k, Math.min(9999, Math.floor(v))]));
 }
 
 const num = (v, def, lo = -Infinity, hi = Infinity) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : def);
@@ -112,6 +125,7 @@ export function normalize(data) {
       parents: Array.isArray(f.parents) ? f.parents.slice(0, 2) : null,
       boostUntil: num(f.boostUntil, 0, 0),
       loveUntil: num(f.loveUntil, 0, 0),
+      growUntil: num(f.growUntil, 0, 0),
     });
   }
   // a dead (health 0) fish should not be restored
@@ -127,6 +141,7 @@ export function normalize(data) {
       seed: num(d.seed, 1),
       flip: !!d.flip,
     }));
+  if (data.theme && !THEME_BY_ID[data.theme]) warnings.push('Unknown tank theme was reset.');
 
   const player = data.player || {};
   const state = {
@@ -155,7 +170,7 @@ export function normalize(data) {
         progress: num(e.progress, 0, 0, 1),
         hatchMin: num(e.hatchMin, SPECIES_BY_ID[e.speciesId].hatchMin, 1, 600),
       })),
-    theme: typeof data.theme === 'string' ? data.theme : 'lagoon',
+    theme: THEME_BY_ID[data.theme] ? data.theme : 'lagoon',
     treasures: (Array.isArray(data.treasures) ? data.treasures : [])
       .filter((t) => t && TREASURES[t.kind])
       .slice(0, 60)
@@ -169,7 +184,16 @@ export function normalize(data) {
         restY: num(t.restY, SAND_Y + 20, SAND_Y, 900),
         landed: !!t.landed,
       })),
-    upgrades: { ...base.upgrades, ...(data.upgrades || {}) },
+    upgrades: {
+      fishCap: Math.floor(num(data.upgrades?.fishCap, 0, 0, 20)),
+      decorCap: Math.floor(num(data.upgrades?.decorCap, 0, 0, 20)),
+      autoFeeder: !!data.upgrades?.autoFeeder,
+    },
+    themesOwned: Array.from(new Set(['lagoon', ...(Array.isArray(data.themesOwned) ? data.themesOwned : [])]))
+      .filter((id) => THEME_BY_ID[id]),
+    decorStore: countMap(data.decorStore, (k) => !!DECOR_ART[k]),
+    foods: countMap(data.foods, (k) => !!PREMIUM_BY_ID[k]),
+    achievements: data.achievements && typeof data.achievements === 'object' ? data.achievements : {},
     inventory: Object.fromEntries(Object.entries(data.inventory && typeof data.inventory === 'object' ? data.inventory : {})
       .filter(([k, v]) => TREASURES[k]?.item && Number.isFinite(v) && v > 0)
       .map(([k, v]) => [k, Math.floor(v)])),

@@ -6,9 +6,14 @@ import { rand } from '../core/rng.js';
 import { damp } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
 
+import { PREMIUM_FOODS } from '../data/upgrades.js';
+
 export const FOODS = {
-  flakes: { id: 'flakes', name: 'Basic Flakes', nutrition: 14, colors: ['#e8833a', '#f2b14a', '#d8602f'], sink: 32 },
+  flakes: { id: 'flakes', name: 'Basic Flakes', nutrition: 14, colors: ['#e8833a', '#f2b14a', '#d8602f'], sink: 32, shape: 'flake' },
 };
+for (const pf of PREMIUM_FOODS) {
+  FOODS[pf.id] = { id: pf.id, name: pf.name, nutrition: pf.nutrition, colors: pf.colors, sink: 40, shape: pf.id === 'golden' ? 'flake' : 'pellet', premium: pf };
+}
 
 const MAX_FOOD = 90;
 const LIFE_ON_SAND = 25;
@@ -35,6 +40,8 @@ export class FoodSystem {
         ph: rand(0, Math.PI * 2),
         r: rand(6, 8.5),
         color: def.colors[i % def.colors.length],
+        shape: def.shape,
+        glow: def.id === 'golden',
         nutrition: def.nutrition,
         sink: def.sink * rand(0.85, 1.15),
         restY: SAND_Y - 2 + rand(0, 16),
@@ -77,7 +84,21 @@ export class FoodSystem {
       ctx.save();
       ctx.translate(f.x, f.y);
       ctx.rotate(f.rot);
+      if (f.glow) {
+        ctx.fillStyle = 'rgba(255,240,150,0.35)';
+        ctx.beginPath(); ctx.arc(0, 0, f.r * 1.9, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.fillStyle = f.color;
+      if (f.shape === 'pellet') {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, f.r * 0.95, f.r * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.beginPath(); ctx.arc(-f.r * 0.3, -f.r * 0.25, f.r * 0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        if (a < 1) ctx.globalAlpha = 1;
+        continue;
+      }
       ctx.beginPath();
       // irregular little flake
       ctx.moveTo(-f.r, -f.r * 0.4);

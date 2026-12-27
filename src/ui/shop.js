@@ -1,6 +1,7 @@
 /**
- * Fish shop: a catalogue of species tiles. Locked species show as silhouettes
- * with the level that unlocks them, so there is always something to look forward to.
+ * Shop with tabs: Fish, Decor, Food and Tank (upgrades & themes).
+ * Locked things show as silhouettes with the level that unlocks them,
+ * so there is always something to look forward to.
  */
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
@@ -8,30 +9,42 @@ import { SPECIES, RARITY } from '../data/species.js';
 import { TREASURES } from '../data/economy.js';
 import { formatDuration } from '../sim/fish.js';
 import { drawPortrait } from './portrait.js';
+import { renderDecorTab, renderFoodTab, renderTankTab, priceHtml } from './shopTabs.js';
 
 const speedLabel = (s) => (s < 35 ? 'Slow' : s < 55 ? 'Steady' : s < 75 ? 'Quick' : 'Speedy');
 const plural = (name) => (name.endsWith('s') ? name : name.endsWith('y') ? name : `${name}s`);
 
+const TABS = [
+  { id: 'fish', label: 'Fish' },
+  { id: 'decor', label: 'Decor' },
+  { id: 'food', label: 'Food' },
+  { id: 'tank', label: 'Tank' },
+];
+
 export class ShopPanel extends SidePanel {
   constructor(game) {
-    super(game, { className: 'shop-panel', title: 'Fish shop', wide: true });
+    super(game, { className: 'shop-panel', title: 'Shop', wide: true });
     this.sex = null; // null = surprise
+    this.tab = 'fish';
     this.liveMs = 800;
+    this.refreshers = [];
     this.head.innerHTML = `
-      <span class="sp-cap"></span>
-      <div class="seg" role="radiogroup" aria-label="Choose male or female">
-        <button data-sex="" class="on" role="radio" aria-checked="true">Surprise</button>
-        <button data-sex="m" role="radio" aria-checked="false" aria-label="Male">${ICONS.male}</button>
-        <button data-sex="f" role="radio" aria-checked="false" aria-label="Female">${ICONS.female}</button>
+      <div class="seg tabs" role="tablist" aria-label="Shop sections">
+        ${TABS.map((t) => `<button role="tab" data-tab="${t.id}">${t.label}</button>`).join('')}
       </div>`;
-    this.head.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
-      this.sex = b.dataset.sex || null;
-      this.head.querySelectorAll('.seg button').forEach((x) => {
-        x.classList.toggle('on', x === b);
-        x.setAttribute('aria-checked', String(x === b));
-      });
-    }));
+    this.head.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => this.showTab(b.dataset.tab)));
     this.tiles = new Map();
+  }
+
+  open(tab = null) {
+    if (tab) this.tab = tab;
+    super.open();
+  }
+
+  showTab(id) {
+    this.tab = id;
+    this.render();
+    this.body.scrollTop = 0;
   }
 
   onOpen() {
@@ -42,12 +55,51 @@ export class ShopPanel extends SidePanel {
   }
 
   render() {
-    const st = this.game.state;
+    this.head.querySelectorAll('[data-tab]').forEach((b) => {
+      const on = b.dataset.tab === this.tab;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
     this.body.innerHTML = '';
     this.tiles.clear();
+    this.refreshers = [];
+    if (this.tab === 'fish') this.renderFish();
+    else if (this.tab === 'decor') renderDecorTab(this);
+    else if (this.tab === 'food') renderFoodTab(this);
+    else renderTankTab(this);
+    this.refresh();
+  }
+
+  refresh() {
+    if (this.tab === 'fish') this.refreshFish();
+    for (const r of this.refreshers) r();
+  }
+
+  // ---------- fish tab ----------
+
+  renderFish() {
+    const st = this.game.state;
+    const bar = document.createElement('div');
+    bar.className = 'shop-bar';
+    bar.innerHTML = `
+      <span class="sp-cap"></span>
+      <div class="seg" role="radiogroup" aria-label="Choose male or female">
+        <button data-sex="" role="radio">Surprise</button>
+        <button data-sex="m" role="radio" aria-label="Male">${ICONS.male}</button>
+        <button data-sex="f" role="radio" aria-label="Female">${ICONS.female}</button>
+      </div>`;
+    const syncSex = () => bar.querySelectorAll('[data-sex]').forEach((x) => {
+      const on = (x.dataset.sex || null) === this.sex;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-checked', String(on));
+    });
+    bar.querySelectorAll('[data-sex]').forEach((b) => b.addEventListener('click', () => { this.sex = b.dataset.sex || null; syncSex(); }));
+    syncSex();
+    this.body.appendChild(bar);
+
     const banner = document.createElement('p');
     banner.className = 'note note-warn shop-full';
-    banner.textContent = 'Your tank is full. Sell a fish, or upgrade the tank to make room.';
+    banner.textContent = 'Your tank is full. Sell a fish, or get a bigger tank in the Tank tab.';
     this.body.appendChild(banner);
     const grid = document.createElement('div');
     grid.className = 'tile-grid';
@@ -81,13 +133,14 @@ export class ShopPanel extends SidePanel {
       this.tiles.set(sp.id, tile);
     }
     this.body.appendChild(grid);
-    this.refresh();
   }
 
   /** Update prices/buttons/capacity without rebuilding the tiles. */
-  refresh() {
+  refreshFish() {
     const g = this.game, st = g.state;
-    this.head.querySelector('.sp-cap').textContent = `${st.fish.length}/${g.fishCapacity()} fish`;
+    const cap = this.body.querySelector('.sp-cap');
+    if (!cap) return;
+    cap.textContent = `${st.fish.length}/${g.fishCapacity()} fish`;
     this.body.querySelector('.shop-full').hidden = st.fish.length < g.fishCapacity();
     for (const sp of SPECIES.filter((s) => !s.breedingOnly)) {
       const tile = this.tiles.get(sp.id);
@@ -106,9 +159,7 @@ export class ShopPanel extends SidePanel {
       }
       const btn = document.createElement('button');
       btn.className = 'btn btn-primary btn-buy';
-      btn.innerHTML = `<span class="price">${ICONS.coin}<b>${sp.price.coins}</b></span>` +
-        (sp.price.pearls ? `<span class="price">${ICONS.pearl}<b>${sp.price.pearls}</b></span>` : '') +
-        '<span class="buy-word">Buy</span>';
+      btn.innerHTML = `${priceHtml(sp.price)}<span class="buy-word">Buy</span>`;
       btn.disabled = !!reason;
       if (reason) btn.title = reason;
       btn.addEventListener('click', () => {

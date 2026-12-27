@@ -18,6 +18,30 @@ export const THEMES = {
     sand: '#efcd92', sandLight: '#f7deae', sandDark: '#dcb677', crack: '#d2a965',
     bands: 'rgba(200,250,255,0.16)',
   },
+  reef: {
+    water: [[0, '#9cf0ec'], [0.14, '#7fe3e3'], [0.45, '#5fd0d8'], [0.74, '#4dbccf'], [0.88, '#43aec6']],
+    deep: 'rgba(230,110,140,1)', deepAlpha: 0.08,
+    light: 'rgba(255,240,240,1)', lightAlpha: 0.08,
+    horizon: 'rgba(200,90,130,1)', horizonAlpha: 0.14,
+    sand: '#f4d3a0', sandLight: '#fbe4bd', sandDark: '#e2bb85', crack: '#d6ae76',
+    bands: 'rgba(255,240,240,0.17)',
+  },
+  sunset: {
+    water: [[0, '#ffd3a8'], [0.12, '#f9b8a8'], [0.4, '#d99ab8'], [0.7, '#9a8bc6'], [0.88, '#7d7fbf']],
+    deep: 'rgba(110,70,150,1)', deepAlpha: 0.09,
+    light: 'rgba(255,230,200,1)', lightAlpha: 0.1,
+    horizon: 'rgba(90,60,130,1)', horizonAlpha: 0.18,
+    sand: '#e9c08f', sandLight: '#f4d6ab', sandDark: '#cf9f6e', crack: '#c08d5c',
+    bands: 'rgba(255,225,190,0.2)',
+  },
+  twilight: {
+    water: [[0, '#3f6fb3'], [0.14, '#33599e'], [0.45, '#27447f'], [0.74, '#1e3466'], [0.88, '#1a2d5a']],
+    deep: 'rgba(10,15,45,1)', deepAlpha: 0.16,
+    light: 'rgba(150,180,255,1)', lightAlpha: 0.08,
+    horizon: 'rgba(8,14,40,1)', horizonAlpha: 0.3,
+    sand: '#b9a487', sandLight: '#cbb898', sandDark: '#9c8a70', crack: '#8c7a62',
+    bands: 'rgba(160,190,255,0.12)',
+  },
 };
 
 /** Union-of-shapes helper: draw opaque into a temp canvas, then composite with alpha. */

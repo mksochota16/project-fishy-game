@@ -2,7 +2,7 @@
  * Canvas renderer. World space: fixed height WORLD_H (900), width follows the
  * screen aspect ratio. Static art is cached into sprites per resize.
  */
-import { WORLD_H, SAND_Y, renderBackdrop, drawLightBands } from './background.js';
+import { WORLD_H, SAND_Y, THEMES, renderBackdrop, drawLightBands } from './background.js';
 import { DECOR_ART } from './decorArt.js';
 import { FISH_ART, paletteFor, palePalette, FISH_BOUNDS } from './fishArt.js';
 import { distress, HUNGRY_AT } from '../sim/fish.js';
@@ -19,6 +19,7 @@ export class Renderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.sprites = new Map();
+    this.themeId = 'lagoon';
     this.resize();
   }
 
@@ -33,8 +34,16 @@ export class Renderer {
     this.scale = this.canvas.height / WORLD_H;           // world -> device px
     this.cssScale = cssH / WORLD_H;                      // world -> css px
     this.worldW = (cssW / cssH) * WORLD_H;
-    this.backdrop = renderBackdrop(this.canvas.width, this.canvas.height, this.worldW);
+    this.backdrop = renderBackdrop(this.canvas.width, this.canvas.height, this.worldW, this.theme);
     this.sprites.clear();
+  }
+
+  get theme() { return THEMES[this.themeId] || THEMES.lagoon; }
+
+  setTheme(id) {
+    if (id === this.themeId || !THEMES[id]) return;
+    this.themeId = id;
+    this.backdrop = renderBackdrop(this.canvas.width, this.canvas.height, this.worldW, this.theme);
   }
 
   /** Convert a CSS-pixel point (e.g. pointer event) to world coordinates. */
@@ -47,6 +56,14 @@ export class Renderer {
     const y = SAND_Y + 10 + item.d * 72;
     const s = DECOR_SCALE * (item.scale || 1) * (0.9 + 0.18 * item.d);
     return { x, y, s };
+  }
+
+  /** Axis-aligned world-space box of a decoration (for taps and highlights). */
+  decorBox(item) {
+    const art = DECOR_ART[item.type];
+    const { x, y, s } = this.decorPlacement(item);
+    const w = art.w * s, h = art.h * s;
+    return { x: x - w / 2, y: y - h, w, h, cx: x, by: y };
   }
 
   decorSprite(item, s) {
@@ -174,10 +191,11 @@ export class Renderer {
     ctx.drawImage(this.backdrop, 0, 0);
     ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
 
-    drawLightBands(ctx, t, this.worldW);
+    drawLightBands(ctx, t, this.worldW, this.theme);
     scene.particles.drawMotes(ctx);
 
     for (const item of scene.decorSorted) this.drawDecor(ctx, item, t);
+    for (const fn of scene.game?.drawAfterDecor || []) fn(ctx, t);
     for (const fn of scene.game?.drawBehindFish || []) fn(ctx, t);
     scene.treasures?.draw(ctx, t);
     scene.food?.draw(ctx);

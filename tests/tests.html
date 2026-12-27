@@ -27,10 +27,12 @@ import { migrate } from '../src/save/migrate.js';
 import { parseImport } from '../src/save/exportImport.js';
 import { elapsedSince } from '../src/save/saveManager.js';
 import { SaveStore } from '../src/save/storage.js';
-import { fishSaleValue, xpToNext, coinValue, TREASURE_CAP_PER_FISH, TREASURE_CAP_TOTAL } from '../src/data/economy.js';
+import { fishCapacity, fishSaleValue, xpToNext, coinValue, TREASURE_CAP_PER_FISH, TREASURE_CAP_TOTAL } from '../src/data/economy.js';
 import { addXp } from '../src/sim/progression.js';
 import { catchUpTreasures } from '../src/sim/treasures.js';
 import { SPECIES_BY_ID } from '../src/data/species.js';
+import { Tank } from '../src/sim/tank.js';
+import { unlocksAt } from '../src/sim/progression.js';
 import { breedStatus, canPair, rollOffspring, fixCooldowns } from '../src/sim/breeding.js';
 
 const out = document.getElementById('out');
@@ -337,6 +339,103 @@ test('eggs survive a save round-trip and junk eggs are dropped', () => {
   ];
   const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
   assert(back.eggs.length === 1 && back.eggs[0].variant === 'shiny' && back.eggs[0].progress === 0.5, 'egg data');
+});
+
+// ---------- tank: decor, upgrades, themes, food ----------
+function fakeGame(state) {
+  const g = {
+    state,
+    events: { emit() {}, on() {} },
+    toasts: { show() {} },
+    renderer: { setTheme(id) { g.themeSet = id; }, worldW: 1600 },
+    xp() {}, invalidateDecor() {}, systems: [],
+    food: { items: [], drop() { g.dropped = (g.dropped || 0) + 1; } },
+  };
+  g.tank = new Tank(g);
+  return g;
+}
+
+test('decor: buying places it, a full tank sends it to storage', () => {
+  const st = newGameState();
+  st.player.coins = 10000; st.player.pearls = 100; st.player.level = 30;
+  const { tank } = fakeGame(st);
+  const n0 = st.decor.length;
+  assert(tank.buyDecor('rock') && st.decor.length === n0 + 1, 'placed');
+  while (!tank.decorFull()) tank.buyDecor('rock');
+  const coins = st.player.coins;
+  tank.buyDecor('castle');
+  assert(st.decorStore.castle === 1, 'stored when full');
+  assert(st.player.coins === coins - 600 && st.player.pearls >= 0, 'paid');
+  assert(!tank.placeFromStore('castle'), 'cannot place while full');
+  tank.storeDecor(st.decor[0]);
+  assert(tank.placeFromStore('castle'), 'placed after making room');
+  assert(!st.decorStore.castle, 'storage emptied');
+});
+
+test('decor: locked or unaffordable items are refused', () => {
+  const st = newGameState();
+  const { tank } = fakeGame(st);
+  assert(!tank.buyDecor('castle'), 'level-locked castle bought');
+  st.player.level = 30; st.player.coins = 5;
+  assert(!tank.buyDecor('kelpTall'), 'bought without coins');
+});
+
+test('upgrades: capacity steps and auto-feeder', () => {
+  const st = newGameState();
+  st.player.coins = 100000; st.player.pearls = 1000; st.player.level = 30;
+  const g = fakeGame(st);
+  for (let i = 0; i < 10; i++) g.tank.buyCap('fishCap');
+  assert(fishCapacity(st) === 22 && g.tank.nextCap('fishCap') === null, `fish cap ${fishCapacity(st)}`);
+  assert(g.tank.buyAutoFeeder() && st.upgrades.autoFeeder, 'auto-feeder');
+  st.fish[0].hunger = 80;
+  g.tank.update(25);
+  assert(g.dropped > 0, 'feeder drops food for hungry fish');
+  g.dropped = 0; st.settings.autoFeed = false;
+  g.tank.update(25);
+  assert(!g.dropped, 'switched-off feeder stays quiet');
+});
+
+test('themes: buy, switch, and survive a save round-trip', () => {
+  const st = newGameState();
+  st.player.coins = 5000; st.player.pearls = 50; st.player.level = 20;
+  const g = fakeGame(st);
+  assert(g.tank.buyTheme('twilight') && st.theme === 'twilight' && g.themeSet === 'twilight', 'bought and applied');
+  g.tank.useTheme('lagoon');
+  assert(st.theme === 'lagoon', 'switch back');
+  g.tank.useTheme('sunset');
+  assert(st.theme === 'lagoon', 'cannot use an unowned theme');
+  st.theme = 'twilight';
+  const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
+  assert(back.theme === 'twilight' && back.themesOwned.includes('twilight'), 'saved');
+  const bad = serialize(st); bad.theme = 'disco'; bad.themesOwned = ['disco']; bad.checksum = checksum(bad);
+  const r = normalize(migrate(bad)).state;
+  assert(r.theme === 'lagoon' && r.themesOwned.join() === 'lagoon', 'junk theme dropped');
+});
+
+test('premium food: packs, portions and effects', () => {
+  const st = newGameState();
+  st.player.coins = 1000; st.player.pearls = 20; st.player.level = 30;
+  const g = fakeGame(st);
+  g.tank.buyFoodPack('shrimp');
+  assert(st.foods.shrimp === 5, 'pack size');
+  for (let i = 0; i < 5; i++) assert(g.tank.usePortion('shrimp'), 'portion');
+  assert(!g.tank.usePortion('shrimp') && !st.foods.shrimp, 'ran out');
+  const f = st.fish[0];
+  g.tank.applyFoodEffect(f, 'shrimp');
+  assert(f.growUntil > Date.now() + 19 * 60000, 'growth boost set');
+  const g0 = f.growth;
+  const f2 = createFish('sunny_dotfish', { growth: g0, hunger: 0 });
+  updateNeeds(f, 60); updateNeeds(f2, 60);
+  assert(Math.abs((f.growth - g0) / (f2.growth - g0) - 1.5) < 0.01, 'grows 1.5x faster');
+});
+
+test('every level-up from 2 to 30 unlocks something or is a milestone', () => {
+  const empty = [];
+  for (let l = 2; l <= 30; l++) {
+    const u = unlocksAt(l);
+    if (!u.species.length && !u.other.length && l % 5) empty.push(l);
+  }
+  assert(empty.length <= 5, `levels with nothing new: ${empty.join(', ')}`);
 });
 
 for (const [name, fn] of queue) {

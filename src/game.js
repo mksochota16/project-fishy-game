@@ -17,12 +17,16 @@ import { FoodSystem } from './sim/food.js';
 import { TreasureSystem, catchUpTreasures, resetTreasureTimers } from './sim/treasures.js';
 import { addXp } from './sim/progression.js';
 import { BreedingSystem } from './sim/breeding.js';
+import { Tank } from './sim/tank.js';
+import { FOODS } from './sim/food.js';
 import { Toasts } from './ui/toasts.js';
 import { FishPanel } from './ui/fishPanel.js';
 import { Hud } from './ui/hud.js';
 import { TopBar } from './ui/topbar.js';
 import { ShopPanel } from './ui/shop.js';
 import { InventoryPanel } from './ui/inventory.js';
+import { DecorateMode } from './ui/decorate.js';
+import { addFoodSection } from './ui/foodBag.js';
 
 const FOOD_SENSE_RADIUS = 520;   // world units a fish can notice food from
 const TAP_SLOP = 12;             // css px of movement still counted as a tap
@@ -46,6 +50,8 @@ export class Game {
     this.systems = [];       // extra per-frame systems (breeding, eggs, …) registered by later modules
     this.drawBehindFish = []; // extra draw hooks (eggs, …)
     this.drawAboveFish = [];  // extra draw hooks (hearts, …)
+    this.drawAfterDecor = []; // decorate-mode highlights
+    this.foodType = 'flakes';
 
     this.toasts = new Toasts();
     this.topbar = new TopBar(this);
@@ -54,6 +60,9 @@ export class Game {
     this.inventory = this.registerPanel(new InventoryPanel(this));
     this.hud = new Hud(this);
     this.breeding = new BreedingSystem(this);
+    this.tank = new Tank(this);
+    this.decorate = new DecorateMode(this);
+    addFoodSection(this);
     this.onPanelClosed = () => { this.selectedId = null; };
 
     this.bindEvents();
@@ -260,8 +269,10 @@ export class Game {
     });
     ev.on('level:up', (level, info) => {
       this.toasts.show(`Level ${level}! You earned ${info.pearls} pearls.`, { icon: 'star', tone: 'good', ms: 5000 });
-      if (info.species.length) {
-        this.toasts.show(`New in the fish shop: ${info.species.map((s) => s.name).join(', ')}`, { icon: 'shop', tone: 'good', ms: 6000 });
+      const names = [...info.species.map((s) => s.name), ...info.other.map((o) => o.name)];
+      if (names.length) {
+        const list = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
+        this.toasts.show(`New in the shop: ${list}`, { icon: 'shop', tone: 'good', ms: 6000 });
         this.flags.shopNew = true;
         this.hud.syncBadges();
       }
@@ -293,7 +304,7 @@ export class Game {
     let down = null;
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.state) return;
-      canvas.setPointerCapture?.(e.pointerId);
+      try { canvas.setPointerCapture?.(e.pointerId); } catch { /* synthetic or already-released pointer */ }
       const w = this.renderer.toWorld(e.clientX, e.clientY);
       down = { x: e.clientX, y: e.clientY, moved: false, lastDrop: w, lastTime: performance.now(), handled: false };
       // treasures always win: tapping one collects it, even with the food tool active
@@ -305,7 +316,7 @@ export class Game {
     canvas.addEventListener('pointermove', (e) => {
       if (!down || down.handled) return;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) down.moved = true;
-      if (this.tool === 'feed') {
+      if (this.tool === 'feed' && this.foodType === 'flakes') {
         const w = this.renderer.toWorld(e.clientX, e.clientY);
         const now = performance.now();
         if (Math.hypot(w.x - down.lastDrop.x, w.y - down.lastDrop.y) > 45 || now - down.lastTime > 220) {
@@ -330,9 +341,21 @@ export class Game {
     canvas.addEventListener('pointercancel', () => { down = null; });
   }
 
+  setFoodType(type) {
+    this.foodType = FOODS[type] ? type : 'flakes';
+    this.events.emit('food:type', this.foodType);
+  }
+
   dropFood(x, y, count = 3) {
     if (y > SAND_Y - 10) y = SAND_Y - 10;
-    this.food.drop(x, y, 'flakes', count);
+    let type = this.foodType;
+    if (type !== 'flakes' && !this.tank.usePortion(type)) {
+      this.toasts.show(`You are out of ${FOODS[type].name.toLowerCase()}. Back to basic flakes.`, { icon: 'food' });
+      this.setFoodType('flakes');
+      type = 'flakes';
+    }
+    this.food.drop(x, y, type, count);
+    if (type !== 'flakes') this.events.emit('food:type', type); // refresh portion counts
   }
 
   hitFish(x, y) {
@@ -405,6 +428,7 @@ export class Game {
         if (dMouth < 14 + 12 * m.size || dBody < 18 * m.size) {
           this.food.remove(target);
           feed(f, target.nutrition);
+          if (target.type !== 'flakes') this.tank.applyFoodEffect(f, target.type);
           this.state.stats.fed++;
           m.foodId = 0;
           m.pause = rand(0.3, 0.55);

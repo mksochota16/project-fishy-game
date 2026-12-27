@@ -368,6 +368,428 @@ function sponges(ctx, t, seed = 1) {
   }
 }
 
+
+// ---------- milestone 6 decorations ----------
+
+function kelpTall(ctx, t, seed = 1) {
+  const rng = makeRng(seed);
+  for (const [x0, h, c] of [[-14, 380, '#5d8f3a'], [10, 330, '#7aa64b'], [0, 270, '#4f7d30']]) {
+    const ph = seed + x0;
+    const pts = [];
+    const n = 20;
+    for (let i = 0; i <= n; i++) {
+      const f = i / n;
+      pts.push([x0 + swayAt(t, ph, f, 18) + Math.sin(f * 4 + ph) * 6, -h * f]);
+    }
+    ctx.strokeStyle = c;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    smoothOpen(ctx, pts, true);
+    ctx.stroke();
+    for (let i = 3; i < pts.length; i += 2) {
+      const [px, py] = pts[i];
+      const side = i % 4 === 1 ? 1 : -1;
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.ellipse(px + side * 13, py + 4, 16, 6, side * -0.5 + Math.sin(t + i) * 0.1, 0, TAU);
+      ctx.fill();
+      if (i % 6 === 3) circle(ctx, '#e8c04a', px + side * 3, py + 2, 5);
+    }
+    rng.next();
+  }
+}
+
+function seaFan(ctx, t, seed = 1) {
+  const rng = makeRng(seed);
+  const sway = Math.sin(t * 0.9 + seed) * 0.05;
+  ctx.save();
+  ctx.rotate(sway);
+  ctx.strokeStyle = '#8f4fc9';
+  ctx.lineCap = 'round';
+  const branch = (x, y, ang, len, w, depth) => {
+    const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len;
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+    if (depth < 5) {
+      branch(ex, ey, ang - rng.range(0.2, 0.45), len * 0.78, w * 0.75, depth + 1);
+      branch(ex, ey, ang + rng.range(0.2, 0.45), len * 0.78, w * 0.75, depth + 1);
+    }
+  };
+  branch(0, 0, -Math.PI / 2, 30, 7, 0);
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = '#b57ee8';
+  ctx.beginPath();
+  ctx.ellipse(0, -95, 70, 70, 0, Math.PI, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+function starfish(ctx, t, seed = 1) {
+  ctx.save();
+  ctx.translate(0, -10);
+  ctx.scale(1, 0.55);
+  ctx.rotate(seed * 0.3);
+  ctx.fillStyle = '#f2853a';
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i / 10) * TAU, r = i % 2 ? 13 : 34;
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ffb066';
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i / 5) * TAU;
+    for (const r of [10, 17, 24]) circle(ctx, '#ffc98a', Math.cos(a) * r, Math.sin(a) * r, 2.6);
+  }
+  circle(ctx, '#ffb066', 0, 0, 6);
+  ctx.restore();
+}
+
+function conch(ctx, t, seed = 1) {
+  ctx.save();
+  ctx.translate(0, -18);
+  ctx.fillStyle = '#f6d7b0';
+  ctx.beginPath();
+  ctx.moveTo(-40, 14);
+  ctx.quadraticCurveTo(-30, -26, 6, -24);
+  ctx.quadraticCurveTo(34, -20, 40, 0);
+  ctx.quadraticCurveTo(30, 18, -40, 14);
+  ctx.fill();
+  ctx.strokeStyle = '#d9a77a';
+  ctx.lineWidth = 2.5;
+  for (const k of [-20, -6, 8, 22]) {
+    ctx.beginPath();
+    ctx.moveTo(k, -22);
+    ctx.quadraticCurveTo(k + 6, -4, k - 2, 14);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#ff9fb2';
+  ctx.beginPath();
+  ctx.ellipse(26, 2, 13, 10, -0.3, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#e8708e';
+  ctx.beginPath();
+  ctx.ellipse(28, 3, 7, 5, -0.3, 0, TAU);
+  ctx.fill();
+  // spikes
+  ctx.fillStyle = '#ecc394';
+  for (const k of [-24, -10, 4]) {
+    ctx.beginPath();
+    ctx.moveTo(k - 4, -22); ctx.lineTo(k, -34); ctx.lineTo(k + 4, -22);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Clam that opens every few seconds to show a pearl. Emits bubbles (see `bubbles`). */
+function clam(ctx, t, seed = 1) {
+  const cycle = (t * 0.25 + seed * 0.37) % 1;
+  const open = cycle < 0.25 ? Math.sin(cycle / 0.25 * Math.PI) : 0;
+  ctx.save();
+  ctx.translate(0, -8);
+  // bottom shell
+  ctx.fillStyle = '#7b6fc9';
+  ctx.beginPath();
+  ctx.moveTo(-36, 0);
+  ctx.quadraticCurveTo(0, 26, 36, 0);
+  ctx.closePath();
+  ctx.fill();
+  // pearl
+  if (open > 0.05) {
+    const g = ctx.createRadialGradient(-3, -8, 1, 0, -5, 10);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#e2d6f5');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, -5, 9, 0, TAU); ctx.fill();
+  }
+  // top shell hinged at the back
+  ctx.save();
+  ctx.translate(-36, 0);
+  ctx.rotate(-open * 0.7);
+  ctx.fillStyle = '#9a8ee0';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(36, -34, 72, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#7b6fc9';
+  ctx.lineWidth = 2;
+  for (const k of [16, 28, 40, 52]) {
+    ctx.beginPath(); ctx.moveTo(36, -2); ctx.lineTo(k, -18 + Math.abs(k - 36) * 0.4); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+function archRock(ctx, t, seed = 1) {
+  ctx.fillStyle = '#9b8bcc';
+  ctx.beginPath();
+  ctx.moveTo(-90, 0);
+  ctx.bezierCurveTo(-96, -90, -40, -120, 0, -118);
+  ctx.bezierCurveTo(44, -120, 96, -90, 90, 0);
+  ctx.lineTo(48, 0);
+  ctx.bezierCurveTo(50, -54, 24, -72, 0, -72);
+  ctx.bezierCurveTo(-26, -72, -50, -54, -46, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#b8abe2';
+  ctx.beginPath();
+  ctx.ellipse(-30, -100, 34, 10, -0.2, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#7f6fb6';
+  ctx.beginPath();
+  ctx.ellipse(70, -20, 18, 16, 0, 0, TAU);
+  ctx.ellipse(-70, -16, 16, 14, 0, 0, TAU);
+  ctx.fill();
+  // a little moss
+  ctx.fillStyle = '#6ab45a';
+  for (const [x, y] of [[-10, -118], [20, -116], [-60, -86]]) {
+    ctx.beginPath(); ctx.ellipse(x, y, 12, 5, 0, 0, TAU); ctx.fill();
+  }
+}
+
+function cave(ctx, t, seed = 1) {
+  ctx.fillStyle = '#8f80c2';
+  ctx.beginPath();
+  ctx.moveTo(-80, 0);
+  ctx.bezierCurveTo(-84, -70, -30, -96, 10, -92);
+  ctx.bezierCurveTo(60, -88, 86, -50, 80, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#a99bd6';
+  ctx.beginPath();
+  ctx.ellipse(-20, -78, 40, 12, -0.15, 0, TAU);
+  ctx.fill();
+  // doorway
+  ctx.fillStyle = '#2c3a63';
+  ctx.beginPath();
+  ctx.moveTo(-26, 0);
+  ctx.bezierCurveTo(-28, -40, -6, -52, 8, -52);
+  ctx.bezierCurveTo(24, -52, 36, -36, 34, 0);
+  ctx.closePath();
+  ctx.fill();
+  // glowing eyes peeking out now and then
+  const peek = Math.sin(t * 0.6 + seed) > 0.75;
+  if (peek) {
+    circle(ctx, '#fff6a8', 0, -28, 3.5);
+    circle(ctx, '#fff6a8', 12, -28, 3.5);
+  }
+  ctx.fillStyle = '#6ab45a';
+  ctx.beginPath(); ctx.ellipse(40, -70, 16, 6, 0.3, 0, TAU); ctx.fill();
+}
+
+/** Treasure chest whose lid opens periodically. Emits bubbles. */
+function chest(ctx, t, seed = 1) {
+  const cycle = (t * 0.2 + seed * 0.21) % 1;
+  const open = cycle < 0.3 ? Math.sin(cycle / 0.3 * Math.PI) : 0;
+  ctx.save();
+  ctx.rotate(-0.06);
+  ctx.fillStyle = '#9a5a26';
+  ctx.fillRect(-42, -40, 84, 40);
+  ctx.fillStyle = '#7a431a';
+  for (const x of [-42, -4, 34]) ctx.fillRect(x, -40, 8, 40);
+  // gold inside
+  if (open > 0.05) {
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath(); ctx.ellipse(0, -40, 36, 8, 0, 0, TAU); ctx.fill();
+    circle(ctx, '#fff0a0', -10, -44, 4);
+    circle(ctx, '#fff0a0', 12, -42, 3);
+  }
+  // lid
+  ctx.save();
+  ctx.translate(-42, -40);
+  ctx.rotate(-open * 0.9);
+  ctx.fillStyle = '#b86b2e';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, -10);
+  ctx.quadraticCurveTo(42, -36, 84, -10);
+  ctx.lineTo(84, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ffd23f';
+  ctx.fillRect(36, -6, 12, 10);
+  ctx.restore();
+  ctx.restore();
+}
+
+function anchor(ctx, t, seed = 1) {
+  ctx.save();
+  ctx.rotate(0.35);
+  ctx.strokeStyle = '#7d6a5e';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 12;
+  ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(0, -120); ctx.stroke();
+  ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.moveTo(-26, -100); ctx.lineTo(26, -100); ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -40, 40, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+  ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.arc(0, -132, 12, 0, TAU); ctx.stroke();
+  // rust spots
+  ctx.fillStyle = '#b36b3c';
+  for (const [x, y] of [[0, -70], [-2, -110], [20, -20]]) { ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill(); }
+  ctx.restore();
+  // sand mound around the base
+  ctx.fillStyle = '#e8c486';
+  ctx.beginPath(); ctx.ellipse(10, 0, 46, 10, 0, Math.PI, TAU); ctx.fill();
+}
+
+function castle(ctx, t, seed = 1) {
+  const sand = '#e9c88f', dark = '#d4ae70', light = '#f6dcaa';
+  const tower = (x, w, h) => {
+    ctx.fillStyle = sand;
+    ctx.fillRect(x - w / 2, -h, w, h);
+    ctx.fillStyle = light;
+    ctx.fillRect(x - w / 2, -h, w * 0.25, h);
+    ctx.fillStyle = sand;
+    for (let k = 0; k < 3; k++) ctx.fillRect(x - w / 2 + k * (w / 3) + 1, -h - 10, w / 3 - 5, 10);
+    ctx.fillStyle = '#5b4a3a';
+    ctx.beginPath(); ctx.ellipse(x, -h * 0.6, 5, 8, 0, 0, TAU); ctx.fill();
+  };
+  tower(-50, 36, 110);
+  tower(50, 36, 110);
+  ctx.fillStyle = sand;
+  ctx.fillRect(-40, -80, 80, 80);
+  tower(0, 46, 150);
+  // gate
+  ctx.fillStyle = '#5b4a3a';
+  ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-14, -26); ctx.arc(0, -26, 14, Math.PI, 0); ctx.lineTo(14, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = dark;
+  ctx.fillRect(-40, -8, 80, 8);
+  // flags
+  const wave = Math.sin(t * 2 + seed) * 4;
+  for (const [x, h, c] of [[0, 160, '#ff6a3d'], [-50, 120, '#3fb6d9'], [50, 120, '#ffd23f']]) {
+    ctx.strokeStyle = '#7a5a3a'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(x, -h); ctx.lineTo(x, -h - 26); ctx.stroke();
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.moveTo(x, -h - 26); ctx.quadraticCurveTo(x + 10, -h - 22 + wave * 0.3, x + 18, -h - 20 + wave); ctx.lineTo(x, -h - 14); ctx.closePath(); ctx.fill();
+  }
+}
+
+// ---------- late-game decorations ----------
+
+function crystals(ctx, t, seed = 1) {
+  const glow = 0.5 + 0.5 * Math.sin(t * 1.6 + seed);
+  const g = ctx.createRadialGradient(0, -30, 4, 0, -30, 70);
+  g.addColorStop(0, `rgba(190,240,255,${0.25 + glow * 0.25})`);
+  g.addColorStop(1, 'rgba(190,240,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, -30, 70, 0, TAU); ctx.fill();
+  const shard = (x, h, w, ang, c1, c2) => {
+    ctx.save();
+    ctx.translate(x, 0);
+    ctx.rotate(ang);
+    ctx.fillStyle = c1;
+    ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(-w * 0.8, -h * 0.75); ctx.lineTo(0, -h); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -h); ctx.lineTo(w * 0.8, -h * 0.75); ctx.lineTo(w, 0); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  };
+  shard(-26, 50, 10, -0.35, '#8fd8f0', '#5fb8e0');
+  shard(24, 58, 11, 0.3, '#b49cf0', '#8f74d8');
+  shard(0, 86, 14, 0, '#a8ecff', '#6cc6ea');
+  shard(-10, 40, 8, -0.1, '#c9b6ff', '#a08ae8');
+  shard(12, 36, 8, 0.15, '#9fe6f5', '#6fcbe3');
+  ctx.fillStyle = '#7f6fb6';
+  ctx.beginPath(); ctx.ellipse(0, 0, 44, 9, 0, Math.PI, TAU); ctx.fill();
+  ctx.fillStyle = `rgba(255,255,255,${0.5 + glow * 0.5})`;
+  ctx.beginPath(); ctx.arc(-3, -70, 3, 0, TAU); ctx.fill();
+}
+
+function mushroomCoral(ctx, t, seed = 1) {
+  const caps = [[-30, 36, 26, '#ff9d5c'], [8, 62, 34, '#ffb36b'], [34, 28, 20, '#ff8a4c']];
+  for (const [x, h, r, c] of caps) {
+    const sway = Math.sin(t * 0.8 + x * 0.05 + seed) * 2;
+    ctx.fillStyle = '#f5d9b5';
+    ctx.beginPath(); ctx.moveTo(x - 5, 0); ctx.quadraticCurveTo(x - 4 + sway, -h * 0.5, x - 3 + sway, -h); ctx.lineTo(x + 3 + sway, -h); ctx.quadraticCurveTo(x + 4 + sway, -h * 0.5, x + 5, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.ellipse(x + sway, -h, r, r * 0.45, 0, Math.PI, TAU); ctx.fill();
+    ctx.fillStyle = '#ffe0b0';
+    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.arc(x + sway + k * r * 0.32, -h - r * 0.18 + Math.abs(k) * 2, 2.4, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(160,70,30,0.35)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x + sway - r, -h); ctx.lineTo(x + sway + r, -h); ctx.stroke();
+  }
+}
+
+function shipwreck(ctx, t, seed = 1) {
+  ctx.save();
+  ctx.rotate(-0.12);
+  // hull
+  ctx.fillStyle = '#8a5a34';
+  ctx.beginPath();
+  ctx.moveTo(-120, -50); ctx.lineTo(110, -62); ctx.quadraticCurveTo(100, -10, 70, 4); ctx.lineTo(-96, 10); ctx.quadraticCurveTo(-118, -16, -120, -50);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#6d4425'; ctx.lineWidth = 3;
+  for (const y of [-38, -22, -6]) { ctx.beginPath(); ctx.moveTo(-112, y); ctx.lineTo(96, y - 10); ctx.stroke(); }
+  // hole
+  ctx.fillStyle = '#2c3a63';
+  ctx.beginPath(); ctx.ellipse(-30, -24, 18, 13, -0.1, 0, TAU); ctx.fill();
+  // portholes
+  ctx.fillStyle = '#5b3a20';
+  for (const x of [20, 50]) { ctx.beginPath(); ctx.arc(x, -40, 7, 0, TAU); ctx.fill(); }
+  // broken mast
+  ctx.fillStyle = '#6d4425';
+  ctx.beginPath(); ctx.moveTo(-6, -54); ctx.lineTo(4, -55); ctx.lineTo(8, -150); ctx.lineTo(-2, -136); ctx.closePath(); ctx.fill();
+  // tattered sail
+  const wave = Math.sin(t * 1.4 + seed) * 5;
+  ctx.fillStyle = 'rgba(245,235,210,0.9)';
+  ctx.beginPath(); ctx.moveTo(6, -140); ctx.quadraticCurveTo(40 + wave, -120, 50, -96); ctx.lineTo(34, -100); ctx.lineTo(28, -88); ctx.quadraticCurveTo(16, -100, 6, -96); ctx.closePath(); ctx.fill();
+  // moss
+  ctx.fillStyle = '#6ab45a';
+  for (const [x, y] of [[-90, -48], [60, -60], [-40, -54]]) { ctx.beginPath(); ctx.ellipse(x, y, 14, 5, 0, 0, TAU); ctx.fill(); }
+  ctx.restore();
+  ctx.fillStyle = '#e8c486';
+  ctx.beginPath(); ctx.ellipse(0, 4, 130, 14, 0, Math.PI, TAU); ctx.fill();
+}
+
+/** Little volcano that puffs bubbles (emits bubble columns). */
+function volcano(ctx, t, seed = 1) {
+  ctx.fillStyle = '#7d6a8f';
+  ctx.beginPath(); ctx.moveTo(-70, 0); ctx.lineTo(-18, -80); ctx.lineTo(18, -80); ctx.lineTo(70, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#9584a8';
+  ctx.beginPath(); ctx.moveTo(-18, -80); ctx.lineTo(18, -80); ctx.lineTo(6, -20); ctx.lineTo(-40, 0); ctx.lineTo(-70, 0); ctx.closePath(); ctx.fill();
+  const glow = 0.6 + 0.4 * Math.sin(t * 2 + seed);
+  ctx.fillStyle = `rgba(255,140,60,${glow})`;
+  ctx.beginPath(); ctx.ellipse(0, -80, 18, 5, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = `rgba(255,160,70,${glow * 0.8})`; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-6, -78); ctx.quadraticCurveTo(-14, -50, -26, -30); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(8, -78); ctx.quadraticCurveTo(14, -56, 22, -44); ctx.stroke();
+}
+
+function fishStatue(ctx, t, seed = 1) {
+  const shine = (t * 0.4 + seed * 0.1) % 1;
+  // plinth
+  ctx.fillStyle = '#b8abe2';
+  ctx.fillRect(-34, -30, 68, 30);
+  ctx.fillStyle = '#9b8bcc';
+  ctx.fillRect(-40, -36, 80, 8);
+  // golden fish leaping
+  ctx.save();
+  ctx.translate(0, -84);
+  ctx.rotate(-0.5);
+  const gold = ctx.createLinearGradient(-40, -20, 40, 20);
+  gold.addColorStop(0, '#f2b70a'); gold.addColorStop(0.5, '#ffe680'); gold.addColorStop(1, '#e0a000');
+  ctx.fillStyle = gold;
+  ctx.beginPath(); ctx.ellipse(0, 0, 34, 22, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(-56, -20); ctx.lineTo(-50, 0); ctx.lineTo(-56, 20); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-4, -20); ctx.quadraticCurveTo(6, -38, 18, -18); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff6c0';
+  ctx.beginPath(); ctx.arc(18, -6, 7, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#7a5200';
+  ctx.beginPath(); ctx.arc(20, -6, 3.5, 0, TAU); ctx.fill();
+  // moving glint
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  const gx = -40 + shine * 80;
+  ctx.beginPath(); ctx.moveTo(gx - 4, -22); ctx.lineTo(gx + 4, -22); ctx.lineTo(gx - 6, 22); ctx.lineTo(gx - 14, 22); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // support
+  ctx.fillStyle = '#e0a000';
+  ctx.fillRect(-4, -64, 8, 30);
+}
+
 /** Decoration art registry: draw fn, animated flag, local bounding box (for sprites & hit tests). */
 export const DECOR_ART = {
   seaweedRust:  { draw: seaweed(['#c4513f', '#8f9a4e', '#b0452f'], [230, 310, 180]), sway: true, w: 110, h: 340 },
@@ -384,4 +806,19 @@ export const DECOR_ART = {
   rock:         { draw: rock, sway: false, w: 100, h: 52 },
   pebbles:      { draw: pebbles, sway: false, w: 90, h: 40 },
   sponges:      { draw: sponges, sway: false, w: 60, h: 50 },
+  kelpTall:     { draw: kelpTall, sway: true, w: 110, h: 400 },
+  seaFan:       { draw: seaFan, sway: true, w: 150, h: 180 },
+  starfish:     { draw: starfish, sway: false, w: 80, h: 34 },
+  conch:        { draw: conch, sway: false, w: 90, h: 56 },
+  clam:         { draw: clam, sway: true, w: 90, h: 50, bubbles: true },
+  archRock:     { draw: archRock, sway: false, w: 190, h: 125 },
+  cave:         { draw: cave, sway: true, w: 170, h: 100 },
+  chest:        { draw: chest, sway: true, w: 100, h: 80, bubbles: true },
+  anchor:       { draw: anchor, sway: false, w: 120, h: 150 },
+  castle:       { draw: castle, sway: true, w: 150, h: 200, bubbles: true },
+  crystals:     { draw: crystals, sway: true, w: 110, h: 100 },
+  mushroomCoral:{ draw: mushroomCoral, sway: true, w: 110, h: 80 },
+  shipwreck:    { draw: shipwreck, sway: true, w: 260, h: 170 },
+  volcano:      { draw: volcano, sway: true, w: 150, h: 90, bubbles: true },
+  fishStatue:   { draw: fishStatue, sway: true, w: 120, h: 140 },
 };
