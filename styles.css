@@ -1,0 +1,57 @@
+:root {
+  --water: #5fd6ec;
+  --ink: #1d3a4f;
+  --font: "Nunito", "Baloo 2", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--water);
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  font-family: var(--font);
+  color: var(--ink);
+}
+
+#tank {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Portrait hint: the lagoon is designed for landscape */
+#rotate {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(#86e6f4, #2fb0d6);
+  z-index: 100;
+}
+.rotate-card {
+  text-align: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1.35;
+  text-shadow: 0 2px 0 rgba(20, 110, 150, .35);
+}
+.rotate-card svg { animation: tilt 2.4s ease-in-out infinite; }
+@keyframes tilt {
+  0%, 30% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(-90deg); }
+}
+@media (orientation: portrait) and (max-width: 900px) {
+  #rotate { display: flex; }
+}

@@ -1,0 +1,155 @@
+/**
+ * Fish movement: goal-based wandering with smooth steering, so every fish feels
+ * individual and never loops mechanically.
+ *
+ * Each fish picks a target point, cruises toward it with its own speed and
+ * agility, occasionally idles/hovers, and turns around with a cartoon flip.
+ * Food seeking (milestone 2) plugs in by overriding the target.
+ */
+import { rand, chance } from '../core/rng.js';
+import { clamp, approach, damp } from '../core/util.js';
+import { SAND_Y } from '../render/background.js';
+
+export const SWIM_TOP = 70;
+export const SWIM_BOTTOM = SAND_Y - 35;
+
+/** Create the transient motion state for a fish (not saved). */
+export function createMotion(worldW, size) {
+  const m = {
+    x: rand(120, worldW - 120),
+    y: rand(SWIM_TOP + 60, SWIM_BOTTOM - 60),
+    vx: 0, vy: 0,
+    tx: 0, ty: 0,
+    cruise: 1,          // speed multiplier for the current leg
+    agility: rand(1.6, 2.6),
+    personal: rand(0.85, 1.15),
+    legTimer: 0,
+    idle: 0,            // seconds remaining of a hover pause
+    facing: chance(0.5) ? 1 : -1,
+    face: 1,            // rendered facing (-1..1), animates through 0 when turning
+    tilt: 0,
+    tailPhase: rand(0, Math.PI * 2),
+    finPhase: rand(0, Math.PI * 2),
+    blink: 0, blinkTimer: rand(1, 6),
+    bobPhase: rand(0, Math.PI * 2),
+    size,
+  };
+  m.face = m.facing;
+  pickTarget(m, worldW);
+  return m;
+}
+
+export function pickTarget(m, worldW) {
+  const r = Math.random();
+  const margin = 70 + 40 * m.size;
+  if (r < 0.62) {
+    // long horizontal traverse with gentle depth change
+    // head toward whichever side has more room (weighted, not deterministic)
+    const right = worldW - m.x, left = m.x;
+    const dir = chance(right / (left + right)) ? 1 : -1;
+    const dist = rand(220, Math.max(300, worldW * 0.6));
+    m.tx = m.x + dir * dist;
+    m.ty = m.y + rand(-90, 90);
+    m.cruise = rand(0.75, 1.1);
+  } else if (r < 0.85) {
+    // explore a different depth
+    m.tx = m.x + rand(-260, 260);
+    m.ty = rand(SWIM_TOP + 20, SWIM_BOTTOM - 10);
+    m.cruise = rand(0.6, 0.95);
+  } else {
+    // short lazy drift, then hover a moment
+    m.tx = m.x + rand(-80, 80);
+    m.ty = m.y + rand(-30, 30);
+    m.cruise = rand(0.35, 0.55);
+    m.idle = rand(1.2, 3.5);
+  }
+  m.tx = clamp(m.tx, margin, worldW - margin);
+  m.ty = clamp(m.ty, SWIM_TOP + 10, SWIM_BOTTOM);
+  m.legTimer = rand(5, 12);
+}
+
+/**
+ * Advance a fish's motion.
+ * @param m        motion state
+ * @param species  species definition (speed)
+ * @param dt       seconds
+ * @param env      { worldW, t, energy (0..1, lower when sick), override: {x,y,speed}|null }
+ */
+export function updateMotion(m, species, dt, env) {
+  const energy = env.energy ?? 1;
+  const base = species.speed * m.personal * (0.55 + 0.45 * energy);
+
+  let tx = m.tx, ty = m.ty, speed = base * m.cruise;
+  if (env.override) {
+    tx = env.override.x; ty = env.override.y;
+    speed = base * (env.override.speed ?? 1.5);
+  } else {
+    m.legTimer -= dt;
+    const dx0 = m.tx - m.x, dy0 = m.ty - m.y;
+    if (dx0 * dx0 + dy0 * dy0 < 400 || m.legTimer <= 0) {
+      if (m.idle > 0) {
+        m.idle -= dt;
+        speed = 0;
+      } else {
+        pickTarget(m, env.worldW);
+      }
+    }
+  }
+
+  // desired velocity with gentle arrival slowdown
+  const dx = tx - m.x, dy = ty - m.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const arrive = env.override ? 1 : clamp(dist / 120, 0.25, 1);
+  let dvx = (dx / dist) * speed * arrive;
+  let dvy = (dy / dist) * speed * arrive * 0.75; // fish prefer horizontal motion
+
+  // subtle personal wiggle so paths are never straight lines
+  dvy += Math.sin(env.t * 0.9 + m.bobPhase) * 6 * energy;
+
+  m.vx = damp(m.vx, dvx, m.agility, dt);
+  m.vy = damp(m.vy, dvy, m.agility * 0.9, dt);
+
+  m.x += m.vx * dt;
+  m.y += m.vy * dt;
+
+  // soft bounds
+  const margin = 40 + 30 * m.size;
+  if (m.x < margin) m.vx += (margin - m.x) * 3 * dt;
+  if (m.x > env.worldW - margin) m.vx -= (m.x - (env.worldW - margin)) * 3 * dt;
+  m.y = clamp(m.y, SWIM_TOP, SWIM_BOTTOM + 10);
+
+  // facing with hysteresis, animated cartoon flip
+  if (m.vx > 6) m.facing = 1;
+  else if (m.vx < -6) m.facing = -1;
+  m.face = approach(m.face, m.facing, dt * 4.5);
+
+  const sp = Math.hypot(m.vx, m.vy);
+  const speedRatio = clamp(sp / (species.speed || 50), 0, 2);
+  m.tilt = damp(m.tilt, clamp(Math.atan2(m.vy, Math.abs(m.vx) + 20) * 0.6, -0.45, 0.45), 4, dt);
+  m.tailPhase += dt * (2.2 + speedRatio * 9) * (0.6 + 0.4 * energy);
+  m.finPhase += dt * (3 + speedRatio * 3);
+
+  // blinking
+  m.blinkTimer -= dt;
+  if (m.blinkTimer <= 0) { m.blink = 1; m.blinkTimer = rand(2.5, 7); }
+  m.blink = Math.max(0, m.blink - dt * 7);
+}
+
+/** Gentle separation so fish don't stack on top of each other. */
+export function separate(fishes, dt) {
+  for (let i = 0; i < fishes.length; i++) {
+    const a = fishes[i].m;
+    for (let j = i + 1; j < fishes.length; j++) {
+      const b = fishes[j].m;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const minD = 28 * (a.size + b.size);
+      const d2 = dx * dx + dy * dy;
+      if (d2 < minD * minD && d2 > 0.01) {
+        const d = Math.sqrt(d2), push = (minD - d) / minD * 30 * dt;
+        const nx = dx / d, ny = dy / d;
+        a.vx -= nx * push; a.vy -= ny * push * 0.6;
+        b.vx += nx * push; b.vy += ny * push * 0.6;
+      }
+    }
+  }
+}
