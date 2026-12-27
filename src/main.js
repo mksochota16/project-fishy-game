@@ -358,6 +358,8 @@ function devHooks() {
         game.shop.open(); await wait(600); log.push(tut.i);
         game.buyFish('sunny_dotfish', 'f'); await wait(600); log.push(tut.i);
         const gift = tut.gift; gift.landed = true; game.collectTreasure(gift); await wait(600); log.push(tut.i);
+        game.events.emit('minigame:finished', 'chase', { score: 10, stars: 1, coins: 4 }); await wait(600); log.push(tut.i);
+        game.fishdex.open(); await wait(600); log.push(tut.i);
         game.decorate.enter(); game.events.emit('decor:moved'); await wait(600); log.push(tut.i);
         tut.next(); await wait(100); log.push(tut.i);
         game.toasts.show(`tutTest steps: ${log.join(' → ')} done=${!!st.flags.tutorialDone}`, { ms: 30000 });

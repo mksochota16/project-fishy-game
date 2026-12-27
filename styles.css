@@ -942,3 +942,4 @@ body.minigame .toasts { top: calc(92px + var(--safe-t)); }
 .fp-stats { margin: 2px 0 4px; }
 .fp-buddy { margin-left: 6px; background: #ffe0ea; color: #c2335f; font-size: 11px; }
 .de-stats .stat-bars { max-width: 320px; }
+body.minigame .tutorial { opacity: 0; pointer-events: none; }

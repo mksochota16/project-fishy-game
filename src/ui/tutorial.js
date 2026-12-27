@@ -2,9 +2,11 @@
  * Guided first-time tutorial with a friendly guide (Pip). Each step waits
  * for the player to actually do the thing; every step can be skipped.
  * Covers: select a fish, inspect it, feed it, open the shop, buy a fish,
- * collect a treasure, and use decorate mode.
+ * collect a treasure, play a first minigame, peek at the Fishdex, and use
+ * decorate mode.
  */
 import { giftTreasure } from '../sim/treasures.js';
+import { SPECIES } from '../data/species.js';
 
 const PIP = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <path d="M10 32 2 22v20z" fill="#ff9a3c"/>
@@ -51,7 +53,7 @@ export class Tutorial {
         until: 'fish:selected',
       },
       {
-        text: () => 'This card shows how your fish is doing: hunger, health and how close they are to growing up. Fish only get hungry while you play, so short breaks are fine.',
+        text: () => 'This card shows how your fish is doing: hunger, health, happiness and how close they are to growing up. Fish only get hungry while you play, so short breaks are fine.',
         button: 'Got it',
       },
       {
@@ -82,12 +84,26 @@ export class Tutorial {
         until: 'treasure:collected',
       },
       {
+        text: () => 'Fish love to play! Open Play and try a game. Games make fish happier and build your friendship with them.',
+        glow: () => navBtn('play'),
+        enter: () => g.closePanels(),
+        until: 'minigame:finished',
+      },
+      {
+        text: () => `Every fish you meet goes in the Fishdex. There are ${SPECIES.length} to find, and some hatch only under special conditions. Open it to have a look.`,
+        glow: () => navBtn('fishdex'),
+        enter: () => g.closePanels(),
+        until: 'panel:opened',
+        check: (p) => p === g.fishdex,
+      },
+      {
         text: () => 'Now make the tank yours. Tap Decorate, then drag a plant to a new spot.',
         glow: () => navBtn('decor'),
+        enter: () => g.closePanels(),
         until: 'decor:moved',
       },
       {
-        text: () => 'Lovely! Tap Done when you are happy. Keep your fish fed, raise them, breed them and try to discover all 16 species. Have fun!',
+        text: () => `Lovely! Tap Done when you are happy. Keep your fish fed and happy, play with them, breed them and try to discover all ${SPECIES.length} species. Have fun!`,
         button: 'Let’s go!',
         last: true,
       },
