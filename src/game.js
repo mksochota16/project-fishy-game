@@ -45,6 +45,7 @@ import { VisitorSystem } from './sim/visitors.js';
 import { Tips } from './ui/tips.js';
 import { renderDaily, renderContests, dailyKey, contestsKey } from './ui/playTabs.js';
 import { Hospital } from './sim/illness.js';
+import { swapTank, moveFishTo, activeName } from './sim/tanks.js';
 
 const FOOD_SENSE_RADIUS = 520;   // world units a fish can notice food from
 const TAP_SLOP = 12;             // css px of movement still counted as a tap
@@ -151,6 +152,48 @@ export class Game {
 
   get flags() { return this.state.flags; }
 
+  /** Why the tank can't be changed right now, or null. */
+  cannotSwitchTank() {
+    if (this.minigames?.active) return 'Finish the game first';
+    if (this.decorate?.active) return 'Finish decorating first';
+    if (this.breeding?.courtships?.length) return 'Wait for the courtship to finish';
+    return null;
+  }
+
+  /** Put tank `i` on screen. The tank you leave pauses until you come back. */
+  switchTank(i) {
+    const why = this.cannotSwitchTank();
+    if (why) { this.toasts.show(why, { icon: 'warn', tone: 'warn' }); return false; }
+    if (!swapTank(this.state, i)) return false;
+    const st = this.state, now = Date.now();
+    this.closePanels();
+    this.food.items.length = 0;
+    this.dying.length = 0;
+    this.selectedId = null;
+    for (const f of st.fish) {
+      if (!f.m) f.m = createMotion(this.renderer.worldW, fishSize(f));
+      if (!f.nextTreasureAt) f.nextTreasureAt = now + 60e3 * rand(1, 3);
+    }
+    this.invalidateDecor();
+    this.events.emit('state:loaded', st);
+    this.events.emit('tank:switched', i);
+    this.toasts.show(activeName(st), { icon: 'tank' });
+    this.events.emit('save:request');
+    return true;
+  }
+
+  /** Move a fish from the tank on screen to tank `i`. */
+  moveFish(f, i) {
+    const err = moveFishTo(this.state, f, i);
+    if (err) { this.toasts.show(err, { icon: 'warn', tone: 'warn' }); return false; }
+    if (this.selectedId === f.id) this.panel.close();
+    this.selectedId = null;
+    this.toasts.show(`${f.name} moved to ${this.state.tanks[i].name}`, { icon: 'tank', tone: 'good' });
+    this.events.emit('fish:moved', f, i);
+    this.events.emit('save:request');
+    return true;
+  }
+
   /**
    * Real time that passed while the game was closed. Only wall-clock systems
    * advance offline (treasures, breeding cooldowns); hunger, health, growth and
@@ -211,7 +254,7 @@ export class Game {
     const p = this.state.player;
     if (sp.breedingOnly) return 'Only from breeding';
     if (p.level < sp.unlockLevel) return `Unlocks at level ${sp.unlockLevel}`;
-    if (this.state.fish.length >= this.fishCapacity()) return 'Your tank is full';
+    if (this.state.fish.length >= this.fishCapacity()) return 'This tank is full';
     if (p.coins < (sp.price.coins || 0)) return 'Not enough coins';
     if (p.pearls < (sp.price.pearls || 0)) return 'Not enough pearls';
     return null;

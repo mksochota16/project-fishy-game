@@ -8,6 +8,9 @@ import { decorCapacity } from '../data/economy.js';
 import { CAP_UPGRADES, THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
 import { HUNGRY_AT } from './fish.js';
 import { newId } from './fish.js';
+import { nextTankOffer, addTank, activeIndex, TANK_PRICES } from './tanks.js';
+
+export const XP_TANK = 60;
 
 export const XP_UPGRADE = 20;
 export const XP_THEME = 25;
@@ -137,7 +140,28 @@ export class Tank {
     const u = CAP_UPGRADES[key];
     const step = this.capStep(key);
     if (step >= u.prices.length) return null;
-    return { ...u.prices[step], from: u.steps[step], to: u.steps[step + 1] };
+    // extra tanks: upgrades unlock no earlier than the tank itself
+    const tankLevel = TANK_PRICES[activeIndex(this.state)]?.level || 1;
+    const price = u.prices[step];
+    return { ...price, level: Math.max(price.level, tankLevel), from: u.steps[step], to: u.steps[step + 1] };
+  }
+
+  // ---------- extra tanks ----------
+
+  nextTank() { return nextTankOffer(this.state); }
+
+  buyTank() {
+    const offer = this.nextTank();
+    if (!offer) return false;
+    const why = this.cannotAfford(offer, offer.level);
+    if (why) return this.fail(why);
+    this.pay(offer);
+    const i = addTank(this.state);
+    this.game.xp(XP_TANK);
+    this.game.toasts.show(`New tank! Tap the tank name at the top to switch.`, { icon: 'tank', tone: 'good', ms: 5000 });
+    this.game.events.emit('tank:bought', i);
+    this.game.events.emit('save:request');
+    return true;
   }
 
   buyCap(key) {

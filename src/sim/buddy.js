@@ -3,6 +3,7 @@
  * BUDDY_MIN) wears a little ribbon and gets +25% friendship from games.
  */
 import { TAU } from '../core/util.js';
+import { allFish } from './tanks.js';
 
 export const BUDDY_MIN = 10;
 export const BUDDY_FRIEND_BONUS = 1.25;
@@ -10,7 +11,7 @@ export const BUDDY_FRIEND_BONUS = 1.25;
 /** The best buddy in `state`, or null. Ties go to the closer friend. */
 export function bestBuddy(state) {
   let best = null;
-  for (const f of state.fish) {
+  for (const f of allFish(state)) {
     if ((f.plays || 0) < BUDDY_MIN) continue;
     if (!best || f.plays > best.plays || (f.plays === best.plays && (f.friendship || 0) > (best.friendship || 0))) best = f;
   }

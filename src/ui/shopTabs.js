@@ -5,6 +5,8 @@
 import { ICONS } from './icons.js';
 import { DECOR_ITEMS, DECOR_CATEGORIES, DECOR_BY_TYPE, decorRefund } from '../data/decor.js';
 import { CAP_UPGRADES, THEMES_INFO, PREMIUM_FOODS } from '../data/upgrades.js';
+import { tankCount, activeIndex, activeName, tankUsed, tankFishCap } from '../sim/tanks.js';
+import { FISH_CAP_STEPS } from '../data/economy.js';
 import { HELPERS, HELPER_GROUPS, HELPER_BY_ID } from '../data/helpers.js';
 import { drawHelperIcon } from '../render/helperArt.js';
 import { MEDICINE } from '../sim/illness.js';
@@ -225,7 +227,49 @@ const MED_ICON = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3"
 export function renderTankTab(panel) {
   const g = panel.game, st = g.state, tank = g.tank;
 
-  const up = section('Upgrades');
+  // tanks you own, and the next one for sale
+  const tk = section('Your tanks', 'Each tank has its own fish, decorations and theme. Only the tank on screen is busy: the others wait, paused, until you come back.');
+  const tl = document.createElement('ul');
+  tl.className = 'item-list tank-list';
+  const n = tankCount(st);
+  for (let i = 0; i < n; i++) {
+    const li = document.createElement('li');
+    li.className = 'item-row';
+    li.innerHTML = `<span class="item-icon icon-box">${ICONS.tank}</span>
+      <div class="item-info"><b></b><small></small></div><div class="item-actions"></div>`;
+    li.querySelector('b').textContent = st.tanks?.[i]?.name || `Tank ${i + 1}`;
+    const small = li.querySelector('small');
+    const act = li.querySelector('.item-actions');
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-small';
+    act.appendChild(btn);
+    btn.addEventListener('click', () => { if (g.switchTank(i)) panel.close(); });
+    panel.refreshers.push(() => {
+      const here = i === activeIndex(st);
+      small.textContent = `${tankUsed(st, i)}/${tankFishCap(st, i)} fish${here ? ', on screen' : ''}`;
+      btn.textContent = here ? 'On screen' : 'Go there';
+      btn.disabled = here;
+    });
+    tl.appendChild(li);
+  }
+  const offer = tank.nextTank();
+  if (offer) {
+    const li = document.createElement('li');
+    li.className = 'item-row';
+    li.innerHTML = `<span class="item-icon icon-box">${ICONS.tank}</span>
+      <div class="item-info"><b>Buy a new tank</b><small></small></div><div class="item-actions item-actions-col"></div>`;
+    li.querySelector('small').textContent = `Tank ${offer.index + 1}: room for ${FISH_CAP_STEPS[0]} fish to start, up to ${FISH_CAP_STEPS[FISH_CAP_STEPS.length - 1]}.`;
+    liveButton(panel, li.querySelector('.item-actions'), () => {
+      const o = tank.nextTank();
+      if (!o) return { done: 'Bought' };
+      return { price: o, label: 'Buy', reason: tank.cannotAfford(o, o.level) };
+    }, () => { if (tank.buyTank()) panel.render(); });
+    tl.appendChild(li);
+  }
+  tk.appendChild(tl);
+  panel.body.appendChild(tk);
+
+  const up = section(n > 1 ? `Upgrades for ${activeName(st)}` : 'Upgrades');
   const ul = document.createElement('ul');
   ul.className = 'item-list';
   for (const key of Object.keys(CAP_UPGRADES)) {

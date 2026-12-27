@@ -943,3 +943,15 @@ body.minigame .toasts { top: calc(92px + var(--safe-t)); }
 .fp-buddy { margin-left: 6px; background: #ffe0ea; color: #c2335f; font-size: 11px; }
 .de-stats .stat-bars { max-width: 320px; }
 body.minigame .tutorial { opacity: 0; pointer-events: none; }
+
+/* ---------- tank switcher ---------- */
+.tb-tank { padding: 0 4px; gap: 2px; }
+.tb-tank[hidden] { display: none; }
+.tb-tank button { border: 0; background: none; font: inherit; font-weight: 900; color: var(--lagoon-deep); cursor: pointer; }
+.tb-arrow { font-size: 24px; line-height: 1; width: 30px; height: 34px; padding: 0 0 3px; border-radius: 50%; }
+.tb-arrow:active { background: rgba(14, 111, 140, .12); }
+.tb-tank-name { padding: 4px 6px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 18px; padding: 10px 12px; border-radius: 12px; border: 2px solid #9fd8e6; }
+.fp-move { display: flex; align-items: center; gap: 6px; margin: 10px auto 2px; }
+.fp-move[hidden] { display: none; }
+.fp-move svg { width: 22px; height: 22px; }

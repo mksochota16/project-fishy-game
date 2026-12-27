@@ -5,6 +5,7 @@
 import { confirmDialog } from './dialogs.js';
 import { ICONS } from './icons.js';
 import { formatDuration } from '../sim/fish.js';
+import { allFish } from '../sim/tanks.js';
 
 export const WELCOME_MIN_MS = 10 * 60 * 1000; // shorter breaks just get a toast
 
@@ -33,7 +34,7 @@ export class WelcomeBack {
     if (s.treasures > 0) add('chest', `Your fish left ${s.treasures} new treasure${s.treasures === 1 ? '' : 's'} on the sand.`);
     else if (waiting) add('chest', `${waiting} treasure${waiting === 1 ? ' is' : 's are'} still waiting on the sand.`);
     if (s.rested > 0) add('heart', `${s.rested} fish ${s.rested === 1 ? 'is' : 'are'} rested and ready to breed again.`);
-    const fish = st.fish.length;
+    const fish = allFish(st).length;
     add('sprout', fish
       ? `Your ${fish === 1 ? 'fish' : `${fish} fish`} waited patiently: nobody got hungrier while you were away.`
       : 'Your tank is waiting for some new fish.');

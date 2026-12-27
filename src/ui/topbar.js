@@ -6,6 +6,8 @@ import { ICONS, moodFace } from './icons.js';
 import { tankHappiness, moodWord } from '../sim/happiness.js';
 import { levelProgress } from '../sim/progression.js';
 import { xpToNext, MAX_LEVEL } from '../data/economy.js';
+import { tankCount, activeIndex, activeName, tankUsed, tankFishCap, renameTank } from '../sim/tanks.js';
+import { choiceDialog, confirmDialog } from './dialogs.js';
 
 export class TopBar {
   constructor(game) {
@@ -22,11 +24,20 @@ export class TopBar {
       </div>
       <div class="tb-pill tb-coins" title="Coins"><span class="tb-icon">${ICONS.coin}</span><b>0</b></div>
       <div class="tb-pill tb-pearls" title="Pearls"><span class="tb-icon">${ICONS.pearl}</span><b>0</b></div>
-      <button class="tb-pill tb-mood" title="Tank mood"><span class="tb-icon"></span><b>–</b></button>`;
+      <button class="tb-pill tb-mood" title="Tank mood"><span class="tb-icon"></span><b>–</b></button>
+      <div class="tb-pill tb-tank" hidden>
+        <button class="tb-arrow tb-prev" aria-label="Previous tank">‹</button>
+        <button class="tb-tank-name" title="Your tanks"></button>
+        <button class="tb-arrow tb-next" aria-label="Next tank">›</button>
+      </div>`;
     document.body.appendChild(this.el);
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.el.querySelector('.tb-level').addEventListener('click', () => this.showLevelInfo());
     this.el.querySelector('.tb-mood').addEventListener('click', () => this.showMoodInfo());
+    this.el.querySelector('.tb-prev').addEventListener('click', () => this.stepTank(-1));
+    this.el.querySelector('.tb-next').addEventListener('click', () => this.stepTank(1));
+    this.el.querySelector('.tb-tank-name').addEventListener('click', () => this.tankMenu());
+    this.tankKey = '';
     this.lastMood = null;
     this.shown = { coins: null, pearls: null };
     this.ring = this.el.querySelector('.ring-fg');
@@ -54,6 +65,38 @@ export class TopBar {
     this.game.toasts.show(`${mood} ${glass} Tap a fish to see what makes it happy.`, { icon: 'smile', ms: 5500 });
   }
 
+  stepTank(d) {
+    const st = this.game.state;
+    const n = tankCount(st);
+    if (n < 2) return;
+    this.game.switchTank((activeIndex(st) + d + n) % n);
+  }
+
+  async tankMenu() {
+    const st = this.game.state;
+    const n = tankCount(st), a = activeIndex(st);
+    const choices = [];
+    for (let i = 0; i < n; i++) {
+      if (i === a) continue;
+      choices.push({ label: `${st.tanks[i].name} (${tankUsed(st, i)}/${tankFishCap(st, i)} fish)`, value: i, tone: 'primary' });
+    }
+    choices.push({ label: 'Rename this tank', value: 'rename' });
+    const v = await choiceDialog({
+      title: activeName(st),
+      body: `${tankUsed(st, a)}/${tankFishCap(st, a)} fish. Tanks you are not looking at are paused: nobody gets hungry there.`,
+      choices, dismiss: null,
+    });
+    if (v === 'rename') {
+      const input = document.createElement('input');
+      input.className = 'text-input';
+      input.maxLength = 14;
+      input.value = activeName(st);
+      setTimeout(() => { input.focus(); input.select(); }, 60);
+      const ok = await confirmDialog({ title: 'Rename tank', body: input, confirm: 'Save' });
+      if (ok) { renameTank(st, a, input.value); this.game.events.emit('save:request'); this.tankKey = ''; }
+    } else if (typeof v === 'number') this.game.switchTank(v);
+  }
+
   /** World-space point of the counter a treasure kind flies to. */
   targetFor(kind) {
     const el = this.el.querySelector(kind === 'pearl' ? '.tb-pearls' : kind === 'coin' ? '.tb-coins' : '.tb-level');
@@ -77,6 +120,14 @@ export class TopBar {
       pill.querySelector('b').textContent = mood === null ? '–' : `${mood}%`;
     }
     this.el.querySelector('.tb-mood').classList.toggle('dirty', (st.cleanliness ?? 100) < 60);
+    const n = tankCount(st);
+    const key = `${n}|${activeIndex(st)}|${activeName(st)}`;
+    if (key !== this.tankKey) {
+      this.tankKey = key;
+      const pill = this.el.querySelector('.tb-tank');
+      pill.hidden = n < 2;
+      pill.querySelector('.tb-tank-name').textContent = activeName(st);
+    }
     for (const key of ['coins', 'pearls']) {
       const target = p[key];
       let v = this.shown[key];

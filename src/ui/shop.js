@@ -102,7 +102,7 @@ export class ShopPanel extends SidePanel {
 
     const banner = document.createElement('p');
     banner.className = 'note note-warn shop-full';
-    banner.textContent = 'Your tank is full. Sell a fish, or get a bigger tank in the Tank tab.';
+    banner.textContent = 'This tank is full. Sell a fish, move one to another tank, or make room in the Tank tab.';
     this.body.appendChild(banner);
     const grid = document.createElement('div');
     grid.className = 'tile-grid';

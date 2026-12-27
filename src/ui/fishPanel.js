@@ -15,7 +15,8 @@ import { TRICK_LEVEL } from '../data/traits.js';
 import { RARITY } from '../data/species.js';
 import { fishSaleValue, TREASURES } from '../data/economy.js';
 import { canProduce } from '../sim/treasures.js';
-import { confirmDialog, detailsList } from './dialogs.js';
+import { confirmDialog, detailsList, choiceDialog } from './dialogs.js';
+import { tankCount, activeIndex, tankUsed, tankFishCap } from '../sim/tanks.js';
 import { FISH_ART, paletteFor, morphName } from '../render/fishArt.js';
 import {
   speciesOf, stageOf, STAGE_LABEL, secondsToNextStage, formatDuration, sizeCm,
@@ -82,6 +83,7 @@ export class FishPanel {
         </div>
         <div class="fp-row fp-treasure-row"><span>Treasure</span><b class="fp-treasure"></b></div>
         <div class="fp-extra"></div>
+        <button class="btn btn-ghost btn-small fp-move" hidden>${ICONS.tank} Move to another tank</button>
       </div>
       <div class="fp-actions">
         <button class="btn btn-love fp-pet">${ICONS.heart} Pet</button>
@@ -93,6 +95,7 @@ export class FishPanel {
     this.$('.panel-close').addEventListener('click', () => this.close());
     this.$('.fp-rename').addEventListener('click', () => this.rename());
     this.$('.fp-sell').addEventListener('click', () => this.sell());
+    this.$('.fp-move').addEventListener('click', () => this.move());
     this.$('.fp-pet').addEventListener('click', () => { if (this.fish) { this.game.wellbeing.pet(this.fish); this.refresh(); } });
     this.$('.fp-treat').addEventListener('click', () => { if (this.fish) this.game.hospital.treat(this.fish); this.update?.(); });
     this.$('.fp-star').addEventListener('click', () => {
@@ -162,6 +165,22 @@ export class FishPanel {
   }
 
   get isOpen() { return !!this.fish; }
+
+  async move() {
+    const f = this.fish;
+    if (!f) return;
+    const st = this.game.state;
+    const choices = [];
+    for (let i = 0; i < tankCount(st); i++) {
+      if (i === activeIndex(st)) continue;
+      const used = tankUsed(st, i), cap = tankFishCap(st, i);
+      choices.push({ label: `${st.tanks[i].name} (${used}/${cap})`, value: used < cap ? i : `full${i}`, tone: used < cap ? 'primary' : 'ghost' });
+    }
+    choices.push({ label: 'Cancel', value: null });
+    const v = await choiceDialog({ title: `Move ${f.name}`, body: 'Pick a tank. Fish keep everything: friendship, tricks and records.', choices });
+    if (typeof v === 'string') this.game.toasts.show(`${st.tanks[Number(v.slice(4))].name} is full.`, { icon: 'warn', tone: 'warn' });
+    else if (typeof v === 'number' && this.game.fishById(f.id)) this.game.moveFish(f, v);
+  }
 
   async sell() {
     const f = this.fish;
@@ -330,6 +349,7 @@ export class FishPanel {
     const extra = this.$('.fp-extra');
     for (const fn of this.extraRows) fn(f, extra);
 
+    this.$('.fp-move').hidden = tankCount(this.game.state) < 2;
     const v = fishSaleValue(f);
     this.$('.fp-sell').innerHTML = `Sell for <span class="price">${ICONS.coin}<b>${v.coins}</b></span>` +
       (v.pearls ? ` <span class="price">${ICONS.pearl}<b>${v.pearls}</b></span>` : '');

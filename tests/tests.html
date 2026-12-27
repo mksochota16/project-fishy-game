@@ -54,6 +54,8 @@ import { HelperSystem } from '../src/sim/helpers.js';
 import { speciesStats, fishStats } from '../src/data/stats.js';
 import { bestBuddy, BUDDY_MIN } from '../src/sim/buddy.js';
 import { FoodSystem, ROT_DIRT } from '../src/sim/food.js';
+import { allFish, swapTank, addTank, moveFishTo, tankCount, tankFishCap, splitIntoTanks, MAX_TANKS } from '../src/sim/tanks.js';
+import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from '../src/data/economy.js';
 import { recordPearl } from '../src/minigames/manager.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae } from '../src/render/algae.js';
@@ -415,7 +417,7 @@ test('upgrades: capacity steps; helpers: buy, tiers, switch, feeder', () => {
   st.player.coins = 100000; st.player.pearls = 1000; st.player.level = 50;
   const g = fakeGame(st);
   for (let i = 0; i < 12; i++) g.tank.buyCap('fishCap');
-  assert(fishCapacity(st) === 40 && g.tank.nextCap('fishCap') === null, `fish cap ${fishCapacity(st)}`);
+  assert(fishCapacity(st) === 15 && g.tank.nextCap('fishCap') === null, `fish cap ${fishCapacity(st)}`);
   g.drawBehindFish = []; g.drawAboveFish = []; g.drawOnGlass = [];
   const hs = new HelperSystem(g);
   assert(hs.buy('feeder') && hs.tier('feeder') === 1, 'feeder bought');
@@ -783,13 +785,13 @@ test('economy: growth is at most 6 h of play for every species', () => {
 test('economy: away-cap grows with the tank; piles respect caps', () => {
   const st = newGameState();
   assert(treasureCapTotal(st) === TREASURE_CAP_TOTAL, 'small tank uses the minimum');
-  st.upgrades.fishCap = 10;
-  assert(treasureCapTotal(st) === 2 * fishCapacity(st) && fishCapacity(st) === 40, `40 fish -> ${treasureCapTotal(st)}`);
-  st.fish = Array.from({ length: 40 }, () => createFish('stripe_dart', { growth: 1, hunger: 10 }));
+  st.upgrades.fishCap = 4;
+  assert(treasureCapTotal(st) === 2 * fishCapacity(st) && fishCapacity(st) === 15, `15 fish -> ${treasureCapTotal(st)}`);
+  st.fish = Array.from({ length: 15 }, () => createFish('stripe_dart', { growth: 1, hunger: 10 }));
   const now = Date.now();
   for (const f of st.fish) f.nextTreasureAt = now - 1e9;
   catchUpTreasures(st, now);
-  assert(st.treasures.length === 80, `a long absence with 40 fish gives 80 treasures, got ${st.treasures.length}`);
+  assert(st.treasures.length === 30, `a long absence with 15 fish gives 30 treasures, got ${st.treasures.length}`);
   const pileSp = SPECIES.find((s) => (s.treasure.count || 1) > 1);
   const st2 = newGameState();
   st2.fish = [createFish(pileSp.id, { growth: 1, hunger: 10 })];
@@ -898,6 +900,105 @@ test('food: uneaten food rotting on the sand calls onRot once per piece', () => 
   assert(food.items.length === 0, 'food gone');
   assert(rotted === 2, `rotted ${rotted}`);
   assert(ROT_DIRT > 0 && ROT_DIRT < 2, 'small dirt per piece');
+});
+
+const loadFixture = async (name) => (await fetch(`fixtures/${name}`, { cache: 'no-store' })).json();
+const decorTotal = (st) => st.decor.length + st.tanks.reduce((n, t) => n + (t.decor?.length || 0), 0)
+  + Object.values(st.decorStore).reduce((a, b) => a + b, 0);
+
+test('save v2 → v3: a 41-fish tank becomes several tanks without losing anything', async () => {
+  const raw = await loadFixture('save-v2-40fish.json');
+  assert(raw.version === 2 && raw.fish.length === 41, 'fixture is a v2 save with 41 fish');
+  const before = { ids: raw.fish.map((f) => f.id).sort(), decor: raw.decor.length + Object.values(raw.decorStore || {}).reduce((a, b) => a + b, 0),
+    coins: raw.player.coins, pearls: raw.player.pearls, level: raw.player.level, disc: raw.discovered.length, ach: Object.keys(raw.achievements).length };
+  const st = normalize(migrate(JSON.parse(JSON.stringify(raw)))).state;
+  const fish = allFish(st);
+  assert(fish.length === 41, `fish kept: ${fish.length}`);
+  assert(JSON.stringify(fish.map((f) => f.id).sort()) === JSON.stringify(before.ids), 'same fish ids');
+  assert(tankCount(st) === 3, `tanks: ${tankCount(st)}`);
+  let room = 0;
+  for (let i = 0; i < tankCount(st); i++) {
+    room += tankFishCap(st, i);
+    const n = i === st.activeTank ? st.fish.length : st.tanks[i].fish.length;
+    assert(n <= tankFishCap(st, i), `tank ${i + 1} fits its fish (${n}/${tankFishCap(st, i)})`);
+  }
+  assert(room >= 40, `room never shrinks: ${room}`);
+  // every species lives in one tank
+  const where = {};
+  st.fish.forEach((f) => (where[f.speciesId] ||= new Set()).add(0));
+  st.tanks.forEach((t, i) => (t.fish || []).forEach((f) => (where[f.speciesId] ||= new Set()).add(i)));
+  assert(Object.values(where).every((s) => s.size === 1), 'pairs stay together');
+  assert(decorTotal(st) === before.decor, `decorations kept: ${decorTotal(st)} vs ${before.decor}`);
+  assert(st.player.coins === before.coins && st.player.pearls === before.pearls && st.player.level === before.level, 'wallet and level kept');
+  assert(st.discovered.length === before.disc && Object.keys(st.achievements).length === before.ach, 'dex and achievements kept');
+  const named = fish.find((f) => f.bests?.shark === 33);
+  assert(named && named.plays === 12, 'per-fish records kept');
+  assert(st.flags.tanksGiven === 3, 'player gets a notice');
+});
+
+test('save v2 → v3: a new player keeps one tank', async () => {
+  const raw = await loadFixture('save-v2-new.json');
+  const st = normalize(migrate(raw)).state;
+  assert(tankCount(st) === 1 && st.fish.length === 1 && st.activeTank === 0, 'one tank, one fish');
+  assert(tankFishCap(st, 0) >= 6, `room at least the old 6: ${tankFishCap(st, 0)}`);
+  assert(!st.flags.tanksGiven, 'no notice');
+});
+
+test('tanks: a multi-tank save survives a round trip, on any tank', () => {
+  const st = newGameState();
+  st.player.level = 40;
+  addTank(st); addTank(st);
+  st.tanks[1].fish.push(createFish('moon_disc', { growth: 1, sex: 'm' }));
+  st.tanks[2].theme = 'reef';
+  swapTank(st, 2);
+  st.fish.push(createFish('stripe_dart', { growth: 0.5 }));
+  st.tanks[0].name; // tank 1 is stored now
+  const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
+  assert(back.activeTank === 2 && tankCount(back) === 3, 'active tank kept');
+  assert(back.theme === 'reef' && back.fish.length === 1 && back.fish[0].speciesId === 'stripe_dart', 'live tank kept');
+  assert(back.tanks[0].fish.length === 1 && back.tanks[0].fish[0].speciesId === 'sunny_dotfish', 'tank 1 stored with its fish');
+  assert(back.tanks[1].fish[0].speciesId === 'moon_disc', 'tank 2 stored');
+  assert(!('m' in back.tanks[0].fish[0]), 'no motion data saved');
+  assert(allFish(back).length === 3, 'three fish in total');
+});
+
+test('tanks: a tank you are not looking at is paused', () => {
+  const st = newGameState();
+  const now = 1_000_000_000;
+  addTank(st, now - 60_000);
+  const f = createFish('moon_disc', { growth: 1 });
+  f.breedReadyAt = now - 50_000;       // 10 s of rest left when the tank was left
+  f.nextTreasureAt = now - 30_000;     // 30 s until treasure when left
+  st.tanks[1].fish.push(f);
+  st.tanks[1].leftAt = now - 60_000;
+  swapTank(st, 1, now);
+  assert(st.fish[0] === f, 'tank 2 on screen');
+  assert(f.breedReadyAt === now + 10_000, `rest left unchanged: ${f.breedReadyAt - now}`);
+  assert(f.nextTreasureAt === now + 30_000, `treasure timer unchanged: ${f.nextTreasureAt - now}`);
+  assert(st.tanks[0].fish.length === 1 && st.tanks[0].leftAt === now, 'tank 1 stored and paused');
+});
+
+test('tanks: moving fish respects room; extra tanks stop at 4', () => {
+  const st = newGameState();
+  addTank(st);
+  const cap = tankFishCap(st, 1);
+  for (let i = 0; i < cap; i++) st.fish.push(createFish('stripe_dart'));
+  const moved = st.fish.slice(1, cap + 1);
+  for (const f of moved) assert(moveFishTo(st, f, 1) === null, 'moved');
+  assert(st.tanks[1].fish.length === cap, 'target full');
+  assert(moveFishTo(st, st.fish[0], 1) !== null, 'full tank refuses');
+  addTank(st); addTank(st);
+  assert(addTank(st) === -1 && tankCount(st) === MAX_TANKS, 'at most 4 tanks');
+});
+
+test('tanks: splitting old saves never shrinks room', () => {
+  for (const [oldFish, n] of [[6, 1], [15, 15], [22, 20], [40, 40], [40, 12]]) {
+    const data = { fish: Array.from({ length: n }, (_, i) => ({ id: 'f' + i, speciesId: i % 3 ? 'stripe_dart' : 'moon_disc' })), decor: [], decorStore: {} };
+    const { tanks } = splitIntoTanks(data, oldFish, 6);
+    const room = tanks.reduce((a, t) => a + FISH_CAP_STEPS[t.upgrades.fishCap], 0);
+    assert(room >= oldFish, `room ${room} >= ${oldFish}`);
+    assert(tanks.reduce((a, t) => a + t.fish.length, 0) === n, 'all fish placed');
+  }
 });
 
 for (const [name, fn] of queue) {

@@ -52,14 +52,15 @@ export function treasureValue(species, kind) {
 
 // ---------- treasure caps ----------
 export const TREASURE_CAP_PER_FISH = 8;   // per fish, times its pile size
-export const TREASURE_CAP_TOTAL = 40;     // minimum for the whole tank
+export const TREASURE_CAP_TOTAL = 20;     // minimum for one tank (2 per fish slot above that)
 /** Treasures that can wait on the sand at once: grows with the tank (2 per fish slot). */
 export const treasureCapTotal = (state) => Math.max(TREASURE_CAP_TOTAL, 2 * fishCapacity(state));
 export const treasureCapFish = (species) => TREASURE_CAP_PER_FISH * (species.treasure.count || 1);
 
 // ---------- capacity ----------
-export const FISH_CAP_STEPS = [6, 8, 10, 12, 15, 18, 22, 26, 30, 35, 40];
-export const DECOR_CAP_STEPS = [6, 9, 12, 16, 20, 25, 30, 35, 40, 45];
+/** Per tank. Fish are drawn large, so one tank holds up to 15; buy more tanks for more. */
+export const FISH_CAP_STEPS = [5, 7, 9, 12, 15];
+export const DECOR_CAP_STEPS = [6, 9, 12, 16, 20];
 export const fishCapacity = (state) => FISH_CAP_STEPS[Math.min(state.upgrades?.fishCap ?? 0, FISH_CAP_STEPS.length - 1)];
 export const decorCapacity = (state) => DECOR_CAP_STEPS[Math.min(state.upgrades?.decorCap ?? 0, DECOR_CAP_STEPS.length - 1)];
 

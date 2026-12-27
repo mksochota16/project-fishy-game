@@ -5,27 +5,16 @@ import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from './economy.js';
 
 /** Price of the next capacity step (index = current step). */
 export const FISH_CAP_PRICES = [
-  { coins: 200, level: 2 },
-  { coins: 450, level: 5 },
-  { coins: 800, level: 9 },
-  { coins: 1400, pearls: 5, level: 13 },
-  { coins: 2200, pearls: 10, level: 18 },
-  { coins: 3000, pearls: 20, level: 24 },
-  { coins: 5000, pearls: 30, level: 31 },
-  { coins: 7000, pearls: 40, level: 37 },
-  { coins: 8500, pearls: 50, level: 41 },
-  { coins: 10500, pearls: 65, level: 47 },
+  { coins: 300, level: 2 },
+  { coins: 900, level: 5 },
+  { coins: 2200, pearls: 5, level: 10 },
+  { coins: 4500, pearls: 12, level: 15 },
 ];
 export const DECOR_CAP_PRICES = [
-  { coins: 120, level: 2 },
-  { coins: 300, level: 4 },
-  { coins: 550, level: 7 },
-  { coins: 900, pearls: 3, level: 11 },
-  { coins: 1500, pearls: 8, level: 16 },
-  { coins: 2400, pearls: 15, level: 22 },
-  { coins: 3400, pearls: 22, level: 27 },
-  { coins: 4600, pearls: 30, level: 33 },
-  { coins: 6200, pearls: 40, level: 43 },
+  { coins: 200, level: 2 },
+  { coins: 600, level: 4 },
+  { coins: 1500, pearls: 3, level: 9 },
+  { coins: 3000, pearls: 8, level: 14 },
 ];
 
 export const CAP_UPGRADES = {

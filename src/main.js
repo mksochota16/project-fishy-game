@@ -13,11 +13,13 @@ import { Game } from './game.js';
 import { SaveStore } from './save/storage.js';
 import { SaveManager, elapsedSince } from './save/saveManager.js';
 import { newGameState, normalize } from './save/schema.js';
+import { parseImport } from './save/exportImport.js';
 import { migrate } from './save/migrate.js';
 import { SettingsPanel } from './ui/settings.js';
 import { Sound } from './audio/sound.js';
 import { hookUpSound } from './audio/hookup.js';
 import { WelcomeBack } from './ui/welcomeBack.js';
+import { alertDialog } from './ui/dialogs.js';
 import { Tutorial } from './ui/tutorial.js';
 import { Keeper, registerServiceWorker } from './ui/install.js';
 
@@ -90,6 +92,11 @@ async function loadOrCreate() {
       game.toasts.show('Your save could not be read, so a new aquarium was started. You can restore a backup in Settings.', { icon: 'warn', tone: 'warn', ms: 8000 });
     }
   }
+  // sandbox: load a save file as if it were imported (?fresh&debug&load=tests/fixtures/x.json)
+  if (params.has('debug') && params.has('load')) {
+    const res = parseImport(await (await fetch(params.get('load'), { cache: 'no-store' })).text());
+    if (res.ok) state = res.state; else console.warn('load failed', res.error);
+  }
   if (!state) { state = newGameState(); isNew = true; }
 
   const away = elapsedSince(state.savedAt);
@@ -121,6 +128,15 @@ async function boot() {
   }
 
   devHooks();
+  // old saves that were split into several tanks get a short explanation, once
+  const given = game.state.flags.tanksGiven;
+  if (given > 1) {
+    game.state.flags.tanksGiven = 0;
+    setTimeout(() => alertDialog('Your fish got bigger!',
+      `Fish are now drawn twice as big, so they are easier to see. One tank holds fewer of them now, so your fish moved into ${given} tanks, free of charge. Nobody was left behind. Switch tanks with the arrows at the top of the screen.`,
+      'Take a look'), 1500);
+  }
+
   registerServiceWorker(params); // after the save is loaded, so it never slows the first paint
   if (params.has('swStatus')) {
     setTimeout(async () => {
@@ -192,7 +208,7 @@ function devHooks() {
       }
     }
     if (params.has('decorAll')) {
-      st.upgrades.decorCap = 6;
+      st.upgrades.decorCap = 4;
       for (const t of (params.get('decorAll') || 'castle,archRock,clam,chest,kelpTall,seaFan,starfish,conch,cave,anchor').split(',')) game.tank.placeNew(t);
     }
     if (params.has('statsDemo')) {
@@ -202,6 +218,7 @@ function devHooks() {
     }
     if (params.has('foods')) st.foods = { shrimp: 5, krill: 3, golden: 2 };
     if (params.has('clean')) st.cleanliness = Number(params.get('clean'));
+    if (params.has('tank')) { st.flags.tanksGiven = 0; game.switchTank(Number(params.get('tank'))); }
     if (params.has('happy')) {
       // happy=N for all fish, or happy=a,b,c per fish
       const vals = params.get('happy').split(',').map(Number);

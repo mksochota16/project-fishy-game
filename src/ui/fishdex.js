@@ -7,6 +7,7 @@
 import { speciesStats, statBarsHtml } from '../data/stats.js';
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
+import { allFish } from '../sim/tanks.js';
 import { RARITY, SPECIES_BY_ID } from '../data/species.js';
 import { TEMPER, PERSONALITIES } from '../data/traits.js';
 import { TREASURES } from '../data/economy.js';
@@ -57,7 +58,7 @@ export class FishdexPanel extends SidePanel {
 
   key() {
     const st = this.game.state;
-    return JSON.stringify([this.view, this.filter, st.discovered.length, (st.seen || []).length, st.fish.length, st.player.pearls,
+    return JSON.stringify([this.view, this.filter, st.discovered.length, (st.seen || []).length, allFish(st).length, st.player.pearls,
       st.dexRewards.claimed.length, st.dexRewards.badges.length, this.view ? JSON.stringify(st.dex[this.view] || {}) : '']);
   }
 
@@ -112,7 +113,7 @@ export class FishdexPanel extends SidePanel {
     const grid = document.createElement('div');
     grid.className = 'dex-grid';
     const list = DEX_ORDER.filter((sp) => {
-      if (this.filter === 'owned') return st.fish.some((f) => f.speciesId === sp.id);
+      if (this.filter === 'owned') return allFish(st).some((f) => f.speciesId === sp.id);
       if (this.filter === 'missing') return !st.discovered.includes(sp.id);
       if (this.filter === 'rare') return sp.breedingOnly;
       return true;
@@ -125,7 +126,7 @@ export class FishdexPanel extends SidePanel {
     }
     for (const sp of list) {
       const s = this.status(sp);
-      const owned = st.fish.filter((f) => f.speciesId === sp.id).length;
+      const owned = allFish(st).filter((f) => f.speciesId === sp.id).length;
       const card = document.createElement('button');
       card.className = `dex-card dex-${s} r-${sp.rarity}`;
       const named = s !== 'unknown' || !sp.breedingOnly;
@@ -243,7 +244,7 @@ export class FishdexPanel extends SidePanel {
 
     // records
     const rec = wrap.querySelector('.de-records .de-dl');
-    const owned = st.fish.filter((f) => f.speciesId === sp.id).length;
+    const owned = allFish(st).filter((f) => f.speciesId === sp.id).length;
     const rrows = [
       ['In your tank', String(owned)],
       ['Owned so far', String(e.owned || 0)],

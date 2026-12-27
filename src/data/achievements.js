@@ -6,6 +6,7 @@ import { SPECIES } from './species.js';
 import { THEMES_INFO } from './upgrades.js';
 import { HELPERS } from './helpers.js';
 import { friendLevel } from './traits.js';
+import { allFish } from '../sim/tanks.js';
 
 const ownedThemes = (s) => s.themesOwned.length;
 const stat = (k) => (s) => s.stats[k] || 0;
@@ -54,7 +55,7 @@ export const ACHIEVEMENTS = [
   ...tiers('tricks', ['Clever fish', 'Trick trainer', 'Circus of the sea'], 'Teach your fish {n} tricks',
     stat('tricks'), [1, 10, 30], [{ coins: 80, pearls: 1 }, { coins: 500, pearls: 5 }, { coins: 1500, pearls: 15 }]),
   ...tiers('friends', ['Best friends', 'Beloved by all'], 'Have {n} best-friend fish',
-    (s) => s.fish.filter((f) => friendLevel(f.friendship || 0) >= 5).length, [1, 6], [{ coins: 500, pearls: 5 }, { coins: 2500, pearls: 25 }]),
+    (s) => allFish(s).filter((f) => friendLevel(f.friendship || 0) >= 5).length, [1, 6], [{ coins: 500, pearls: 5 }, { coins: 2500, pearls: 25 }]),
   ...tiers('contests', ['Showtime', 'Crowd favourite', 'Grand champion'], 'Win {n} contests',
     stat('wins'), [1, 10, 30], [{ coins: 150, pearls: 2 }, { coins: 800, pearls: 8 }, { coins: 3000, pearls: 30 }]),
   ...tiers('trophies', ['Trophy shelf', 'Hall of fame'], 'Win {n} different contest trophies',
@@ -76,7 +77,7 @@ export const ACHIEVEMENTS = [
   ...tiers('says', ['Good memory', 'Perfect memory'], 'Repeat a sequence of {n} in Fish says',
     best('says'), [6, 10], [{ coins: 150, pearls: 2 }, { coins: 700, pearls: 6 }]),
   ...tiers('buddy', ['Playmates', 'Best buddies'], 'Play {n} games with the same fish',
-    (s) => Math.max(0, ...s.fish.map((f) => f.plays || 0)), [10, 25], [{ coins: 150, pearls: 1 }, { coins: 600, pearls: 5 }]),
+    (s) => Math.max(0, ...allFish(s).map((f) => f.plays || 0)), [10, 25], [{ coins: 150, pearls: 1 }, { coins: 600, pearls: 5 }]),
   {
     id: 'allstars', group: 'allstars', name: 'Arcade star', desc: 'Get 3 stars in every minigame',
     progress: (s) => [Object.values(s.games || {}).filter((g) => g.stars >= 3).length, GAME_COUNT], reward: { coins: 2000, pearls: 20 },

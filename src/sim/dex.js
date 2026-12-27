@@ -9,6 +9,7 @@
 import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
 import { sizeCm } from './fish.js';
 import { conditionList } from './rareRules.js';
+import { allFish } from './tanks.js';
 
 /** Dex numbering: shop fish in unlock order, then breeding-only fish. */
 export const DEX_ORDER = [
@@ -104,9 +105,10 @@ export function nextHintPrice(state, sp) {
 export function rebuildDex(state) {
   state.dex ||= {};
   for (const id of state.discovered) entry(state, id);
-  for (const f of state.fish) {
+  const every = allFish(state);
+  for (const f of every) {
     const e = entry(state, f.speciesId);
-    e.owned = Math.max(e.owned, state.fish.filter((x) => x.speciesId === f.speciesId).length);
+    e.owned = Math.max(e.owned, every.filter((x) => x.speciesId === f.speciesId).length);
     const k = variantKey(f.morph, f.shiny);
     if (!e.v.includes(k)) e.v.push(k);
   }

@@ -16,9 +16,10 @@ import { normalizeContests } from '../sim/contests.js';
 import { THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
 import { SAND_Y } from '../render/background.js';
 import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
+import { MAX_TANKS, defaultTankName } from '../sim/tanks.js';
 
 export const SAVE_FORMAT = 'fishy-lagoon-save';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'morph', 'shiny', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
@@ -44,6 +45,8 @@ export function newGameState(now = Date.now()) {
     inventory: {},
     discovered: ['sunny_dotfish'],
     cleanliness: 100,
+    tanks: [{ id: 't1', name: 'Tank 1' }],
+    activeTank: 0,
     curiousUntil: 0,
     upgrades: { fishCap: 0, decorCap: 0, autoFeeder: false },
     themesOwned: ['lagoon'],
@@ -68,6 +71,12 @@ export function newGameState(now = Date.now()) {
   };
 }
 
+function stripFish(f) {
+  const o = {};
+  for (const k of FISH_FIELDS) o[k] = f[k];
+  return o;
+}
+
 /** Strip transient fields and wrap state for storage. */
 export function serialize(state, now = Date.now()) {
   const data = {
@@ -75,11 +84,8 @@ export function serialize(state, now = Date.now()) {
     version: SAVE_VERSION,
     ...state,
     savedAt: now,
-    fish: state.fish.map((f) => {
-      const o = {};
-      for (const k of FISH_FIELDS) o[k] = f[k];
-      return o;
-    }),
+    fish: state.fish.map(stripFish),
+    tanks: (state.tanks || []).map((t) => (Array.isArray(t.fish) ? { ...t, fish: t.fish.map(stripFish) } : { id: t.id, name: t.name })),
   };
   data.checksum = checksum(data);
   return data;
@@ -146,15 +152,13 @@ function normalizeHelpers(data) {
   return out;
 }
 
-export function normalize(data) {
-  if (!data || typeof data !== 'object') throw new Error('This file is not a Fishy Lagoon save.');
-  if (data.format !== SAVE_FORMAT) throw new Error('This file is not a Fishy Lagoon save.');
-  if (!Array.isArray(data.fish)) throw new Error('The save is missing its fish list.');
-  const warnings = [];
-  const base = newGameState();
-
+/**
+ * Validate one tank's contents (the on-screen tank on the save root, or a
+ * stored tank record). Unknown species and decorations are dropped.
+ */
+function normalizeTank(data, warnings) {
   const fish = [];
-  for (const f of data.fish) {
+  for (const f of Array.isArray(data.fish) ? data.fish : []) {
     if (!f || !SPECIES_BY_ID[f.speciesId]) { warnings.push('Skipped a fish of an unknown species.'); continue; }
     const d = createFish(f.speciesId);
     fish.push({
@@ -209,22 +213,7 @@ export function normalize(data) {
       seed: num(d.seed, 1),
       flip: !!d.flip,
     }));
-  if (data.theme && !THEME_BY_ID[data.theme]) warnings.push('Unknown tank theme was reset.');
-
-  const player = data.player || {};
-  const state = {
-    createdAt: num(data.createdAt, Date.now(), 0),
-    savedAt: num(data.savedAt, Date.now(), 0),
-    playSeconds: num(data.playSeconds, 0, 0),
-    player: {
-      coins: Math.floor(num(player.coins, base.player.coins, 0)),
-      pearls: Math.floor(num(player.pearls, base.player.pearls, 0)),
-      xp: Math.floor(num(player.xp, 0, 0)),
-      level: Math.floor(num(player.level, 1, 1, 99)),
-    },
-    fish: alive,
-    decor,
-    eggs: (Array.isArray(data.eggs) ? data.eggs : [])
+  const eggs = (Array.isArray(data.eggs) ? data.eggs : [])
       .filter((e) => e && SPECIES_BY_ID[e.speciesId] && SPECIES_BY_ID[e.parentSpecies])
       .slice(0, 40)
       .map((e) => ({
@@ -239,14 +228,8 @@ export function normalize(data) {
         y: num(e.y, SAND_Y + 20, SAND_Y, 900),
         progress: num(e.progress, 0, 0, 1),
         hatchMin: num(e.hatchMin, SPECIES_BY_ID[e.speciesId].hatchMin, 1, 600),
-      })),
-    theme: THEME_BY_ID[data.theme] ? data.theme : 'lagoon',
-    cleanliness: num(data.cleanliness, 100, 0, 100),
-    games: Object.fromEntries(Object.entries(data.games && typeof data.games === 'object' ? data.games : {})
-      .filter(([k, v]) => /^[a-z]{2,12}$/.test(k) && v && typeof v === 'object')
-      .map(([k, v]) => [k, { best: Math.floor(num(v.best, 0, 0, 1e6)), plays: Math.floor(num(v.plays, 0, 0, 1e7)), lastAt: num(v.lastAt, 0, 0), pearlDay: typeof v.pearlDay === 'string' ? v.pearlDay.slice(0, 10) : '', stars: Math.floor(num(v.stars, 0, 0, 3)) }])),
-    curiousUntil: num(data.curiousUntil, 0, 0),
-    treasures: (Array.isArray(data.treasures) ? data.treasures : [])
+      }));
+  const treasures = (Array.isArray(data.treasures) ? data.treasures : [])
       .filter((t) => t && TREASURES[t.kind])
       .slice(0, 120)
       .map((t) => ({
@@ -258,10 +241,79 @@ export function normalize(data) {
         y: num(t.y, SAND_Y + 20, -50, 900),
         restY: num(t.restY, SAND_Y + 20, SAND_Y, 900),
         landed: !!t.landed,
-      })),
+      }));
+  return {
+    fish: alive, decor, eggs, treasures,
+    theme: THEME_BY_ID[data.theme] ? data.theme : 'lagoon',
+    cleanliness: num(data.cleanliness, 100, 0, 100),
     upgrades: {
       fishCap: Math.floor(num(data.upgrades?.fishCap, 0, 0, 20)),
       decorCap: Math.floor(num(data.upgrades?.decorCap, 0, 0, 20)),
+    },
+  };
+}
+
+/** Every fish in a normalized state, all tanks. */
+const allFishOf = (state) => [...state.fish, ...state.tanks.flatMap((t) => t.fish || [])];
+
+/**
+ * Stored tanks: the record at activeTank only names the tank on screen; the
+ * others are full tanks. A broken list falls back to a single tank.
+ */
+function normalizeTanks(data, state, warnings) {
+  const list = Array.isArray(data.tanks) ? data.tanks.filter((t) => t && typeof t === 'object').slice(0, MAX_TANKS) : [];
+  let active = Math.floor(num(data.activeTank, 0, 0, MAX_TANKS - 1));
+  if (!list.length) { state.tanks = [{ id: 't1', name: defaultTankName(0) }]; state.activeTank = 0; return; }
+  if (active >= list.length) { active = 0; warnings.push('The tank on screen was reset to tank 1.'); }
+  const ids = new Set();
+  state.tanks = list.map((t, i) => {
+    let id = typeof t.id === 'string' && /^[a-z0-9]{1,8}$/.test(t.id) && !ids.has(t.id) ? t.id : `t${i + 1}`;
+    while (ids.has(id)) id += 'x';
+    ids.add(id);
+    const name = typeof t.name === 'string' && t.name.trim() ? t.name.trim().slice(0, 14) : defaultTankName(i);
+    if (i === active) return { id, name };
+    const n = normalizeTank(t, warnings);
+    return { id, name, ...n, leftAt: num(t.leftAt, Date.now(), 0) };
+  });
+  state.activeTank = active;
+}
+
+export function normalize(data) {
+  if (!data || typeof data !== 'object') throw new Error('This file is not a Fishy Lagoon save.');
+  if (data.format !== SAVE_FORMAT) throw new Error('This file is not a Fishy Lagoon save.');
+  if (!Array.isArray(data.fish)) throw new Error('The save is missing its fish list.');
+  const warnings = [];
+  const base = newGameState();
+
+  const live = normalizeTank(data, warnings);
+  if (data.theme && !THEME_BY_ID[data.theme]) warnings.push('Unknown tank theme was reset.');
+
+  const player = data.player || {};
+  const state = {
+    createdAt: num(data.createdAt, Date.now(), 0),
+    savedAt: num(data.savedAt, Date.now(), 0),
+    playSeconds: num(data.playSeconds, 0, 0),
+    player: {
+      coins: Math.floor(num(player.coins, base.player.coins, 0)),
+      pearls: Math.floor(num(player.pearls, base.player.pearls, 0)),
+      xp: Math.floor(num(player.xp, 0, 0)),
+      level: Math.floor(num(player.level, 1, 1, 99)),
+    },
+    fish: live.fish,
+    decor: live.decor,
+    eggs: live.eggs,
+    treasures: live.treasures,
+    theme: live.theme,
+    cleanliness: live.cleanliness,
+    activeTank: 0,
+    tanks: [],
+    games: Object.fromEntries(Object.entries(data.games && typeof data.games === 'object' ? data.games : {})
+      .filter(([k, v]) => /^[a-z]{2,12}$/.test(k) && v && typeof v === 'object')
+      .map(([k, v]) => [k, { best: Math.floor(num(v.best, 0, 0, 1e6)), plays: Math.floor(num(v.plays, 0, 0, 1e7)), lastAt: num(v.lastAt, 0, 0), pearlDay: typeof v.pearlDay === 'string' ? v.pearlDay.slice(0, 10) : '', stars: Math.floor(num(v.stars, 0, 0, 3)) }])),
+    curiousUntil: num(data.curiousUntil, 0, 0),
+    upgrades: {
+      fishCap: live.upgrades.fishCap,
+      decorCap: live.upgrades.decorCap,
       autoFeeder: !!data.upgrades?.autoFeeder,
     },
     helpers: normalizeHelpers(data),
@@ -291,7 +343,8 @@ export function normalize(data) {
     settings: { ...base.settings, ...(data.settings || {}) },
     meta: { ...base.meta, ...(data.meta || {}) },
   };
-  for (const f of state.fish) if (!state.discovered.includes(f.speciesId)) state.discovered.push(f.speciesId);
+  normalizeTanks(data, state, warnings);
+  for (const f of allFishOf(state)) if (!state.discovered.includes(f.speciesId)) state.discovered.push(f.speciesId);
   rebuildDex(state); // fills in records for saves from before the Fishdex
   return { state, warnings };
 }
@@ -302,7 +355,8 @@ export function summarize(data) {
     level: data.player?.level ?? 1,
     coins: data.player?.coins ?? 0,
     pearls: data.player?.pearls ?? 0,
-    fishCount: Array.isArray(data.fish) ? data.fish.length : 0,
+    fishCount: (Array.isArray(data.fish) ? data.fish.length : 0)
+      + (Array.isArray(data.tanks) ? data.tanks.reduce((s, t) => s + (Array.isArray(t?.fish) ? t.fish.length : 0), 0) : 0),
     savedAt: data.savedAt ?? 0,
   };
 }
