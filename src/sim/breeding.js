@@ -18,24 +18,16 @@ import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
 import { fishCapacity } from '../data/economy.js';
 import { paletteFor } from '../render/fishArt.js';
 import { newId, formatDuration } from './fish.js';
+import { matchingRecipes, isHybridPair, RARE_CHANCE } from './rareRules.js';
 
 export const BREED_MIN_HEALTH = 80;
 export const BREED_MAX_HUNGER = 50;
 export const SHINY_CHANCE = 0.05;
 export const SHINY_CHANCE_SHINY_PARENT = 0.25;
-export const LEGENDARY_CHANCE = 0.15;
 
 export const XP_BREED = 15;
 export const XP_HATCH = 5;
 export const XP_LEGENDARY = 50;
-
-/** Conditions for breeding-only legendaries (see species.js `condition`). */
-const CONDITIONS = {
-  premiumFood: ({ a, b, now }) => (a.boostUntil || 0) > now || (b.boostUntil || 0) > now,
-  twilightTheme: ({ state }) => state.theme === 'twilight',
-  decor10: ({ state }) => state.decor.length >= 10,
-  level20: ({ state }) => state.player.level >= 20,
-};
 
 /** Both parents very happy: +1 egg and better odds of shiny and rare babies. */
 export const veryHappyPair = (a, b) => (a.happiness ?? 60) >= VERY_HAPPY && (b.happiness ?? 60) >= VERY_HAPPY;
@@ -52,7 +44,7 @@ export function breedStatus(f, now = Date.now()) {
 
 export function canPair(a, b, now = Date.now()) {
   if (a === b) return 'That is the same fish';
-  if (a.speciesId !== b.speciesId) return 'Partners must be the same species';
+  if (a.speciesId !== b.speciesId && !isHybridPair(a, b)) return `${b.name} isn't interested. Partners must be the same species.`;
   if (a.sex === b.sex) return `Both are ${a.sex === 'm' ? 'male' : 'female'}`;
   const sb = breedStatus(b, now);
   if (!sb.ready) return `${b.name}: ${sb.reason.toLowerCase()}`;
@@ -63,18 +55,25 @@ export function readyPartners(state, f, now = Date.now()) {
   return state.fish.filter((o) => !canPair(f, o, now));
 }
 
-/** Decide what hatches from a pair. Pure apart from randomness. */
+/**
+ * Decide what hatches from one egg. Pure apart from randomness.
+ * A rare fish needs its recipe's parents and conditions (checked now), then
+ * a roll: 15% legendary, 5% mythic, ×1.5 for a very happy pair, plus krill boost.
+ * Hybrid pairs that don't roll a rare fish hatch as one of the parents' species.
+ */
 export function rollOffspring(state, a, b, now = Date.now(), boost = 0) {
   const happyBoost = veryHappyPair(a, b) ? 1.5 : 1;
-  let speciesId = a.speciesId;
-  for (const sp of SPECIES) {
-    if (!sp.breedingOnly || sp.parent !== a.speciesId) continue;
-    const cond = CONDITIONS[sp.condition];
-    if (cond && cond({ state, a, b, now }) && chance((LEGENDARY_CHANCE + boost) * happyBoost)) { speciesId = sp.id; break; }
+  let speciesId = a.speciesId === b.speciesId || chance(0.5) ? a.speciesId : b.speciesId;
+  let special = false;
+  for (const r of matchingRecipes(state, a, b, now)) {
+    if (!r.met) continue;
+    const base = RARE_CHANCE[r.species.rarity] ?? 0.15;
+    const extra = r.species.rarity === 'mythic' ? boost / 3 : boost;
+    if (chance((base + extra) * happyBoost)) { speciesId = r.species.id; special = true; break; }
   }
   const shinyParent = a.shiny || b.shiny;
   const pShiny = (shinyParent ? SHINY_CHANCE_SHINY_PARENT : SHINY_CHANCE) * happyBoost + boost * 0.5;
-  return { speciesId, morph: 0, shiny: chance(pShiny) };
+  return { speciesId, morph: 0, shiny: chance(pShiny), special };
 }
 
 /** Reset cooldowns that point implausibly far into the future (clock moved back). */
@@ -163,7 +162,7 @@ export class BreedingSystem {
     const left = (1 - e.progress) * e.hatchMin * 60;
     const msg = e.progress >= 1
       ? `This egg is ready to hatch, but the tank is full. Make room for the baby!`
-      : `${sp.name} egg: hatches in about ${formatDuration(left)} of play`;
+      : `${e.special ? 'A glimmering egg: something rare is inside! ' : `${sp.name} egg: `}Hatches in about ${formatDuration(left / (this.game.helpers?.eggSpeed() || 1))} of play`;
     this.game.toasts.show(msg, { icon: 'sprout' });
     return true;
   }
@@ -193,6 +192,7 @@ export class BreedingSystem {
         speciesId: child.speciesId,
         morph: child.morph,
         shiny: child.shiny,
+        special: !!child.special,
         parentSpecies: a.speciesId,
         parents: [a.id, b.id],
         xf: (baseX + (i - (n - 1) / 2) * 26 + rand(-6, 6)) / worldW,
@@ -273,9 +273,10 @@ export class BreedingSystem {
     f.m.ty = e.y - 200;
     for (let k = 0; k < 8; k++) game.particles.spawnBubble(x + rand(-12, 12), e.y - 10, rand(2, 5), k * 0.05);
     const sp = SPECIES_BY_ID[e.speciesId];
-    game.xp(sp.rarity === 'legendary' ? XP_LEGENDARY : XP_HATCH);
-    if (sp.rarity === 'legendary') {
-      game.toasts.show(`Amazing! A legendary ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', ms: 8000 });
+    const rare = sp.rarity === 'legendary' || sp.rarity === 'mythic';
+    game.xp(sp.rarity === 'mythic' ? XP_LEGENDARY * 2 : rare ? XP_LEGENDARY : XP_HATCH);
+    if (rare) {
+      game.toasts.show(`${sp.rarity === 'mythic' ? 'Incredible! A MYTHIC' : 'Amazing! A legendary'} ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', ms: 9000 });
     } else if (e.shiny) {
       game.toasts.show(`A rare shiny ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', ms: 7000 });
     } else {
@@ -286,7 +287,8 @@ export class BreedingSystem {
       st.stats.shiny++;
       if (!st.shinies.includes(e.speciesId)) st.shinies.push(e.speciesId);
     }
-    if (sp.rarity === 'legendary') st.stats.legendary++;
+    if (rare) st.stats.legendary++;
+    if (sp.rarity === 'mythic') st.stats.mythic = (st.stats.mythic || 0) + 1;
     game.events.emit('egg:hatched', f, e);
     game.events.emit('save:request');
   }
@@ -338,6 +340,22 @@ export class BreedingSystem {
       }
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
       ctx.beginPath(); ctx.ellipse(-4, -5, 3, 2, -0.6, 0, TAU); ctx.fill();
+      if (e.special) {
+        // a rare fish inside: the egg glimmers with rainbow sparkles
+        ctx.strokeStyle = `hsla(${(t * 90) % 360}, 90%, 70%, 0.9)`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 0, 11.5, 13.5, 0, 0, TAU); ctx.stroke();
+        for (let k = 0; k < 3; k++) {
+          const ph = t * 1.7 + k * 2.1 + e.xf * 30;
+          const tw = Math.max(0, Math.sin(ph * 2));
+          if (tw < 0.05) continue;
+          const sx = Math.cos(ph) * 15, sy = Math.sin(ph * 1.3) * 16;
+          ctx.fillStyle = `rgba(255,255,255,${tw})`;
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) { const an = (i / 8) * TAU, rr = (i % 2 ? 1 : 4) * tw; ctx.lineTo(sx + Math.cos(an) * rr, sy + Math.sin(an) * rr); }
+          ctx.closePath(); ctx.fill();
+        }
+      }
       // progress ring
       ctx.strokeStyle = 'rgba(255,255,255,0.8)';
       ctx.lineWidth = 2.5;

@@ -33,6 +33,7 @@ export const PALETTES = {
   stripeDart: {
     base:  { body: '#7bd567', back: '#4fb04f', belly: '#cff3a8', stripe: '#2e8b57', fin: '#ffd23f' },
     shiny: { body: '#6fd8e8', back: '#3fb0c9', belly: '#d7f8ff', stripe: '#1f5f9b', fin: '#ff8a3d' },
+    neon:  { body: '#1f2440', back: '#141830', belly: '#3a4070', stripe: '#3affe8', fin: '#ff4fd8', shimmer: true },
   },
   cherryGuppy: {
     base:  { body: '#ff4f62', belly: '#ffa2ab', tail: '#ffc23a', tailRay: '#ff9126', fin: '#ffd85c' },

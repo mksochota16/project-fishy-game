@@ -200,6 +200,7 @@ export function normalize(data) {
         speciesId: e.speciesId,
         morph: Math.floor(num(e.morph, 0, 0, 2)),
         shiny: !!e.shiny,
+        special: !!e.special,
         parentSpecies: e.parentSpecies,
         parents: Array.isArray(e.parents) ? e.parents.slice(0, 2) : [],
         xf: num(e.xf, 0.5, 0, 1),

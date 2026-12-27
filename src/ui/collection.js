@@ -2,6 +2,7 @@
  * Collection: every species (owned, discovered, buyable, locked, breeding-only)
  * and achievements with rewards to claim.
  */
+import { parentsText } from '../sim/rareRules.js';
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
 import { SPECIES, RARITY } from '../data/species.js';
@@ -111,7 +112,7 @@ export class CollectionPanel extends SidePanel {
       chip.textContent = r.label;
       chip.style.background = r.color;
       tile.querySelector('.col-status').textContent = status;
-      tile.querySelector('.tile-desc').textContent = sp.breedingOnly && !discovered ? sp.hint : discovered ? sp.desc : '';
+      tile.querySelector('.tile-desc').textContent = sp.breedingOnly && !discovered ? `Hatches from ${parentsText(sp.breed)} under special conditions.` : discovered ? sp.desc : '';
       drawPortrait(tile.querySelector('canvas'), sp, { silhouette: !discovered });
       if (shiny) {
         const s = document.createElement('span');

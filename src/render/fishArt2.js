@@ -42,6 +42,7 @@ export const PALETTES2 = {
   pearlbackGrouper: {
     base:  { body: '#3f7fd6', belly: '#a2cbf6', top: '#2f66b8', pearl: '#eaf5ff', fin: '#2f62b0', lip: '#2a58a0' },
     shiny: { body: '#d65a5a', belly: '#f6b2a2', top: '#b84040', pearl: '#fff4d6', fin: '#a83a3a', lip: '#8f2f2f' },
+    crowned: { body: '#2a8f7a', belly: '#a8ecd8', top: '#1f6a5a', pearl: '#ffe680', fin: '#c89a2a', lip: '#1a5a4a', shimmer: true },
   },
   starlightRay: {
     base:  { body: '#2c3f8f', top: '#3d55b5', wingUnder: '#1d2b66', tail: '#2c3f8f', mouth: '#b8c4ff' },
@@ -50,6 +51,7 @@ export const PALETTES2 = {
   crystalFinling: {
     base:  { body: 'rgba(220,250,255,0.45)', fin: 'rgba(220,250,255,0.35)', edge: 'rgba(255,255,255,0.9)', bone: 'rgba(120,200,230,0.6)', heart: '#ff9ec2' },
     shiny: { body: 'rgba(255,225,245,0.5)', fin: 'rgba(255,225,245,0.4)', edge: 'rgba(255,255,255,0.95)', bone: 'rgba(230,140,200,0.6)', heart: '#8fe8ff' },
+    prism: { body: 'rgba(240,250,255,0.4)', fin: 'rgba(255,240,255,0.35)', edge: 'rgba(255,255,255,0.95)', bone: 'rgba(200,170,255,0.6)', heart: '#ffe066', prism: true },
   },
   leafyDrifter: {
     base:  { body: '#cfcf5a', ring: '#a9a93e', leaf: '#7fb84a', leaf2: '#a6d65a', fin: '#e8f0a0' },
@@ -616,6 +618,12 @@ function crystalFinling(ctx, p, a) {
     ctx.beginPath();
     ctx.moveTo(sx - 4, -22); ctx.lineTo(sx + 8, -22); ctx.lineTo(sx - 8, 22); ctx.lineTo(sx - 20, 22);
     ctx.fill();
+    if (p.prism) {
+      ctx.globalAlpha *= 0.45;
+      ctx.fillStyle = rainbow(ctx, a.t, -36, 36);
+      ctx.fillRect(-40, -24, 80, 48);
+      ctx.globalAlpha /= 0.45;
+    }
     circle(ctx, p.heart, 2, 4, 4 + shimmer);
   });
   eye(ctx, 20, -5, 8, a.blink, a.sad, p.body);

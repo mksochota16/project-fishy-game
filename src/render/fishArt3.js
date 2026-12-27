@@ -9,22 +9,22 @@ import { ell, fillEll, circle, eye, smile, clipped } from './fishKit.js';
 export const PALETTES3 = {
   pebbleGoby:   { base: { body: '#c9b28c', belly: '#efe3c8', spot: '#8a6c4a', fin: '#e9a45c', dot: '#5fb6e8', mouth: '#7a5a3a' } },
   mintMolly:    { base: { body: '#7fe0b8', belly: '#e4fff2', back: '#4fc39a', fin: '#2fa880', edge: '#ffe066', mouth: '#2e8f6a' } },
-  emberWrasse:  { base: { body: '#ff7a3c', belly: '#ffc08a', head: '#ffd23f', line: '#4fb8ff', fin: '#ff5a3c', mouth: '#a8401f' } },
+  emberWrasse:  { base: { body: '#ff7a3c', belly: '#ffc08a', head: '#ffd23f', line: '#4fb8ff', fin: '#ff5a3c', mouth: '#a8401f' }, phoenix: { body: '#ff3b2a', belly: '#ffb03a', head: '#ffe14a', line: '#fff4b0', fin: '#ff7a1a', mouth: '#8a1a0a', shimmer: true } },
   tigerBarb:    { base: { body: '#ffcf4a', belly: '#fff0b0', band: '#2b2b3a', fin: '#ff5a4a', mouth: '#b04a2a' } },
-  pufferPom:    { base: { body: '#ffd65c', belly: '#fff6d8', spot: '#a8743a', fin: '#ffb347', mouth: '#a8743a' } },
-  curlySeahorse:{ base: { body: '#ff9a4a', belly: '#ffd2a0', ridge: '#e8742a', fin: '#ffe2b0', snout: '#ff8a3a' } },
-  glassAngel:   { base: { body: '#dff3ff', stripe: '#a8cfe8', fin: '#c8ecff', edge: '#7ab8e0', mouth: '#7a9fb8' } },
-  jellyBell:    { base: { bell: '#ffa8d8', rim: '#ff7ec0', inner: '#ffe0f2', tent: '#ffc4e6', glow: '#fff0ff' } },
+  pufferPom:    { base: { body: '#ffd65c', belly: '#fff6d8', spot: '#a8743a', fin: '#ffb347', mouth: '#a8743a' }, harlequin: { body: '#3a8fe8', belly: '#dff0ff', spot: '#ffd23f', fin: '#ffd23f', mouth: '#1a4a8a' } },
+  curlySeahorse:{ base: { body: '#ff9a4a', belly: '#ffd2a0', ridge: '#e8742a', fin: '#ffe2b0', snout: '#ff8a3a' }, twin: { body: '#a77ce8', belly: '#e0c8ff', ridge: '#7f54c8', fin: '#bff0ff', snout: '#9a6ae0', twin: true } },
+  glassAngel:   { base: { body: '#dff3ff', stripe: '#a8cfe8', fin: '#c8ecff', edge: '#7ab8e0', mouth: '#7a9fb8' }, snow: { body: '#ffffff', stripe: '#cfe8ff', fin: '#eaf6ff', edge: '#8fc8ff', mouth: '#8aa8c8' } },
+  jellyBell:    { base: { bell: '#ffa8d8', rim: '#ff7ec0', inner: '#ffe0f2', tent: '#ffc4e6', glow: '#fff0ff' }, moonlit: { bell: '#bcd4ff', rim: '#8ab0ff', inner: '#eef4ff', tent: '#d4e4ff', glow: '#ffffff' } },
   flutterfin:   { base: { body: '#ffe04a', belly: '#fffbe0', band: '#2b2b3a', fin: '#ffb83a', spot: '#2b2b3a', mouth: '#a8801f' } },
-  paddleTurtle: { base: { shell: '#5fae6a', plate: '#8fd18a', rim: '#3f8a4f', skin: '#a8e0a0', spot: '#6fbf72', mouth: '#2f6a3a' } },
-  sapphireTang: { base: { body: '#2f6fe8', belly: '#7fb0ff', mark: '#1a2a5a', tail: '#ffd23f', fin: '#2a5ac8', mouth: '#1a3a8a' } },
+  paddleTurtle: { base: { shell: '#5fae6a', plate: '#8fd18a', rim: '#3f8a4f', skin: '#a8e0a0', spot: '#6fbf72', mouth: '#2f6a3a' }, pearl: { shell: '#f4e6f0', plate: '#ffffff', rim: '#d8b8d0', skin: '#ffe0ec', spot: '#f0c0d8', mouth: '#a8708a', shimmer: true } },
+  sapphireTang: { base: { body: '#2f6fe8', belly: '#7fb0ff', mark: '#1a2a5a', tail: '#ffd23f', fin: '#2a5ac8', mouth: '#1a3a8a' }, royal: { body: '#7a3ad8', belly: '#c8a0ff', mark: '#2a0a5a', tail: '#ffcc33', fin: '#5a2ab0', mouth: '#3a1a7a', shimmer: true } },
   thornyLionet: { base: { body: '#ff6a5a', stripe: '#fff2e8', spine: '#ff8a7a', web: 'rgba(255,190,170,0.55)', fin: '#ffb0a0', mouth: '#a8302a' } },
-  lanternAngler:{ base: { body: '#5a4a8a', belly: '#8a7ac0', spot: '#7a6ab0', fin: '#6a5aa0', lure: '#fff27a', lureCore: '#ffffff', tooth: '#ffffff', mouth: '#2a1a4a' } },
-  speckledMoray:{ base: { body: '#8ab84a', belly: '#d8f0a0', spot: '#3a5a2a', fin: '#a8d060', mouth: '#2a3a1a' } },
-  paintboxDragonet: { base: { body: '#ff8a3a', swirl: '#3ab8ff', swirl2: '#3ad8a0', fin: '#ff5a8a', edge: '#ffe04a', mouth: '#8a3a1a' } },
-  hammerPup:    { base: { body: '#8aa8c0', back: '#6a88a8', belly: '#f0f6fa', fin: '#7a98b8', mouth: '#4a6a88' } },
-  giantSunfloat:{ base: { body: '#b8c8d8', back: '#98aac0', belly: '#eef4fa', spot: '#d8e4f0', fin: '#8aa0b8', mouth: '#6a8098' } },
-  velvetManta:  { base: { top: '#2a3a5a', belly: '#eef2fa', edge: '#4a5a8a', spot: '#ffffff', mouth: '#1a2a4a' } },
+  lanternAngler:{ base: { body: '#5a4a8a', belly: '#8a7ac0', spot: '#7a6ab0', fin: '#6a5aa0', lure: '#fff27a', lureCore: '#ffffff', tooth: '#ffffff', mouth: '#2a1a4a' }, abyss: { body: '#1a1f3a', belly: '#2f3a6a', spot: '#3a4a8a', fin: '#2a3060', lure: '#7ae8ff', lureCore: '#ffffff', lureGlow: 'rgba(120,230,255,0.9)', tooth: '#dff8ff', mouth: '#05060f' } },
+  speckledMoray:{ base: { body: '#8ab84a', belly: '#d8f0a0', spot: '#3a5a2a', fin: '#a8d060', mouth: '#2a3a1a' }, leviathan: { body: '#173a4a', belly: '#2f6a7a', spot: '#7affd8', fin: '#1f5a6a', mouth: '#05141a' } },
+  paintboxDragonet: { base: { body: '#ff8a3a', swirl: '#3ab8ff', swirl2: '#3ad8a0', fin: '#ff5a8a', edge: '#ffe04a', mouth: '#8a3a1a' }, aurora: { body: '#3ad8a0', swirl: '#b06aff', swirl2: '#ff7ad8', fin: '#6ad8ff', edge: '#e0fff4', mouth: '#1a5a4a', shimmer: true } },
+  hammerPup:    { base: { body: '#8aa8c0', back: '#6a88a8', belly: '#f0f6fa', fin: '#7a98b8', mouth: '#4a6a88' }, storm: { body: '#4a5568', back: '#2d3748', belly: '#cbd5e0', fin: '#3a4558', mouth: '#1a202c', bolt: '#ffe066' } },
+  giantSunfloat:{ base: { body: '#b8c8d8', back: '#98aac0', belly: '#eef4fa', spot: '#d8e4f0', fin: '#8aa0b8', mouth: '#6a8098' }, solar: { body: '#ffc23a', back: '#ff9a1a', belly: '#fff0a8', spot: '#fff8d0', fin: '#ff8a1a', mouth: '#a8500a', shimmer: true } },
+  velvetManta:  { base: { top: '#2a3a5a', belly: '#eef2fa', edge: '#4a5a8a', spot: '#ffffff', mouth: '#1a2a4a' }, celestial: { top: '#141a4a', belly: '#c8d4ff', edge: '#2a3a8a', spot: '#fff6b0', mouth: '#0a0f2a', stars: true } },
 };
 
 const finTri = (ctx, color, x0, y0, x1, y1, x2, y2) => {
@@ -174,6 +174,11 @@ function curlySeahorse(ctx, p, a) {
   ctx.strokeStyle = p.body; ctx.lineWidth = 10; ctx.lineCap = 'round';
   const curl = Math.sin(a.t * 1.2) * 3;
   ctx.beginPath(); ctx.moveTo(-2, 22); ctx.quadraticCurveTo(-12, 46, 2, 54 + curl); ctx.quadraticCurveTo(14, 58, 12, 46); ctx.quadraticCurveTo(8, 40, 2, 46); ctx.stroke();
+  if (p.twin) {
+    ctx.strokeStyle = p.ridge; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(-4, 20); ctx.quadraticCurveTo(-22, 36, -20, 50 - curl); ctx.quadraticCurveTo(-18, 60, -10, 56); ctx.quadraticCurveTo(-6, 50, -12, 48); ctx.stroke();
+    ctx.strokeStyle = p.body; ctx.lineWidth = 10;
+  }
   // body
   ctx.fillStyle = p.body;
   ctx.beginPath(); ctx.moveTo(-6, -30); ctx.quadraticCurveTo(-22, -4, -6, 26); ctx.quadraticCurveTo(14, 14, 10, -14); ctx.quadraticCurveTo(8, -26, -6, -30); ctx.closePath(); ctx.fill();
@@ -377,7 +382,7 @@ function lanternAngler(ctx, p, a) {
   // lure glow
   const lx = 36 + Math.sin(a.t * 1.6) * 4, ly = -50 + Math.cos(a.t * 2) * 3;
   const g = ctx.createRadialGradient(lx, ly, 1, lx, ly, 30);
-  g.addColorStop(0, 'rgba(255,250,170,0.9)');
+  g.addColorStop(0, p.lureGlow || 'rgba(255,250,170,0.9)');
   g.addColorStop(1, 'rgba(255,240,120,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lx, ly, 30, 0, TAU); ctx.fill();
   ctx.strokeStyle = p.fin; ctx.lineWidth = 3; ctx.lineCap = 'round';
@@ -469,7 +474,14 @@ function hammerPup(ctx, p, a) {
   ctx.beginPath(); ctx.moveTo(-30, -6); ctx.lineTo(-26, -16); ctx.lineTo(-22, -6); ctx.closePath(); ctx.fill();
   const body = () => { ctx.beginPath(); ctx.moveTo(-44, 0); ctx.quadraticCurveTo(-30, -14, 6, -14); ctx.quadraticCurveTo(28, -12, 34, -4); ctx.lineTo(34, 6); ctx.quadraticCurveTo(26, 12, 4, 13); ctx.quadraticCurveTo(-30, 12, -44, 0); ctx.closePath(); };
   body(); ctx.fillStyle = p.body; ctx.fill();
-  clipped(ctx, body, () => { fillEll(ctx, p.belly, 0, 12, 40, 8); fillEll(ctx, p.back, -4, -14, 40, 6); for (const x of [14, 18, 22]) { ctx.strokeStyle = p.back; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, -4); ctx.lineTo(x - 2, 6); ctx.stroke(); } });
+  clipped(ctx, body, () => {
+    fillEll(ctx, p.belly, 0, 12, 40, 8); fillEll(ctx, p.back, -4, -14, 40, 6);
+    if (p.bolt) {
+      const fl = 0.6 + 0.4 * Math.max(0, Math.sin(a.t * 5));
+      ctx.strokeStyle = p.bolt; ctx.globalAlpha *= fl; ctx.lineWidth = 2.6; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(-34, -4); ctx.lineTo(-22, 2); ctx.lineTo(-16, -6); ctx.lineTo(-4, 2); ctx.lineTo(4, -5); ctx.lineTo(16, 1); ctx.stroke();
+      ctx.globalAlpha /= fl;
+    } for (const x of [14, 18, 22]) { ctx.strokeStyle = p.back; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, -4); ctx.lineTo(x - 2, 6); ctx.stroke(); } });
   // pectoral
   ctx.save(); ctx.translate(4, 8); ctx.rotate(0.5 + Math.sin(a.fin) * 0.15); ctx.fillStyle = p.fin; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-18, 18); ctx.lineTo(4, 6); ctx.closePath(); ctx.fill(); ctx.restore();
   // hammer head (seen from the side: a wide flat bar with eyes at the ends)
@@ -518,11 +530,15 @@ function velvetManta(ctx, p, a) {
   // body
   const body = () => { ctx.beginPath(); ctx.moveTo(-34, 0); ctx.quadraticCurveTo(-20, -14, 14, -12); ctx.quadraticCurveTo(34, -8, 38, 0); ctx.quadraticCurveTo(34, 8, 14, 10); ctx.quadraticCurveTo(-20, 12, -34, 0); ctx.closePath(); };
   body(); ctx.fillStyle = p.top; ctx.fill();
-  clipped(ctx, body, () => { fillEll(ctx, p.belly, 4, 10, 36, 6); });
+  clipped(ctx, body, () => {
+    fillEll(ctx, p.belly, 4, 10, 36, 6);
+    if (p.stars) for (let i = 0; i < 6; i++) { const tw = 0.5 + 0.5 * Math.sin(a.t * 2.4 + i * 2.3); circle(ctx, p.spot, -26 + i * 10, -6 + (i % 3) * 3, 0.8 + tw * 1.2); }
+  });
   // near wing
   const wing = () => { ctx.beginPath(); ctx.moveTo(-18, 0); ctx.quadraticCurveTo(-4, 20 + flap * 20, 12, 38 + flap * 30); ctx.quadraticCurveTo(14, 16, 26, 4); ctx.closePath(); };
   wing(); ctx.fillStyle = p.top; ctx.fill();
   clipped(ctx, wing, () => {
+    if (p.stars) for (let i = 0; i < 9; i++) { const tw = 0.5 + 0.5 * Math.sin(a.t * 3 + i * 1.7); circle(ctx, p.spot, -12 + (i * 37) % 34, 2 + (i * 23) % 30 + flap * 10 * ((i % 3) / 3), 0.8 + tw * 1.4); }
     fillEll(ctx, p.belly, 8, 26 + flap * 20, 14, 10);
     for (const [x, y] of [[0, 8], [6, 14], [-6, 12]]) circle(ctx, p.spot, x, y + flap * 6, 1.6);
   });

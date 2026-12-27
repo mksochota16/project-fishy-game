@@ -67,5 +67,6 @@ export function fishSaleValue(f) {
   if (f.shiny) { coins *= 3; pearls += 2; }
   if (f.morph) coins *= 1.3;
   if (sp.rarity === 'legendary') pearls += 5;
+  if (sp.rarity === 'mythic') pearls += 12;
   return { coins: Math.max(1, Math.round(coins)), pearls };
 }

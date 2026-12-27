@@ -30,7 +30,7 @@ import { SaveStore } from '../src/save/storage.js';
 import { fishCapacity, fishSaleValue, xpToNext, coinValue, TREASURE_CAP_PER_FISH, TREASURE_CAP_TOTAL } from '../src/data/economy.js';
 import { addXp } from '../src/sim/progression.js';
 import { catchUpTreasures } from '../src/sim/treasures.js';
-import { SPECIES_BY_ID } from '../src/data/species.js';
+import { SPECIES, SPECIES_BY_ID } from '../src/data/species.js';
 import { Tank } from '../src/sim/tank.js';
 import { ACHIEVEMENTS, achStatus, visibleAchievements, readyCount } from '../src/data/achievements.js';
 import { unlocksAt } from '../src/sim/progression.js';
@@ -40,6 +40,8 @@ import {
 } from '../src/sim/happiness.js';
 import { friendLevel, FRIEND_LEVELS, PERSONALITY_IDS } from '../src/data/traits.js';
 import { trickSlots, learnNext, canLearn } from '../src/sim/tricks.js';
+import { matchingRecipes, recipeText } from '../src/sim/rareRules.js';
+import { isNewMoon, isFullMoon, moonPhase } from '../src/core/moon.js';
 import { HelperSystem } from '../src/sim/helpers.js';
 
 const out = document.getElementById('out');
@@ -310,6 +312,9 @@ test('pairing: same species, opposite sex, partner ready', () => {
   assert(canPair(m, f) === null, 'valid pair rejected');
   assert(canPair(m, m2), 'same sex accepted');
   assert(canPair(m, other), 'different species accepted');
+  const pp = createFish('puffer_pom', { growth: 1, hunger: 20, sex: 'm' });
+  const bx = createFish('spotted_boxfish', { growth: 1, hunger: 20, sex: 'f' });
+  assert(canPair(pp, bx) === null && canPair(bx, pp) === null, 'known hybrid pair rejected');
   assert(canPair(m, { ...f, growth: 0.5 }), 'unready partner accepted');
 });
 
@@ -578,6 +583,71 @@ test('helpers: old auto-feeder becomes the feeder helper; bad entries dropped', 
   assert(st.helpers.crab.tier === 3, 'tier clamped to max');
   assert(!st.helpers.bogus && !st.helpers.snail, 'unknown / zero-tier dropped');
   assert(st.helpers.octopus.on === false && st.helpers.octopus.opts.starred === true && !('room' in st.helpers.octopus.opts), 'options sanitised');
+});
+
+
+test('moon: known new and full moons', () => {
+  assert(isFullMoon(new Date(Date.UTC(2024, 0, 25, 18))), 'full moon 25 Jan 2024');
+  assert(isNewMoon(new Date(Date.UTC(2024, 0, 11, 12))), 'new moon 11 Jan 2024');
+  const q = new Date(Date.UTC(2024, 0, 18, 3));
+  assert(!isFullMoon(q) && !isNewMoon(q), 'first quarter is neither');
+  assert(isFullMoon(new Date(Date.UTC(2026, 11, 24, 2))), 'full moon 24 Dec 2026');
+});
+
+test('rare recipes: every one is reachable, and not by accident', () => {
+  const rares = SPECIES.filter((sp) => sp.breedingOnly);
+  assert(rares.length === 20, `20 breeding-only fish (got ${rares.length})`);
+  // a date that fails every time-based condition: weekday afternoon in April, half moon
+  let bad = new Date(2027, 3, 13, 16, 30);
+  while (isNewMoon(bad) || isFullMoon(bad) || bad.getDay() === 0 || bad.getDay() === 6) bad = new Date(bad.getTime() + 86400e3);
+  for (const sp of rares) {
+    const r = sp.breed;
+    assert(r && (r.parents || r.hybrid), `${sp.id} has a recipe`);
+    const [pa, pb] = r.hybrid || [r.parents[0], r.parents[0]];
+    const mk = (id, sex) => createFish(id, { growth: 1, sex, hunger: 10 });
+    // set up a world that satisfies every condition
+    const st = newGameState();
+    const a = mk(pa, 'm'), b = mk(pb, 'f');
+    st.fish = [a, b];
+    const w = r.when || {};
+    if (w.theme) st.theme = w.theme;
+    if (w.decor) for (const t of w.decor) st.decor.push({ id: 'd' + t, type: t, xf: 0.5, flip: false });
+    if (w.decorCount) while (st.decor.length < w.decorCount) st.decor.push({ id: 'f' + st.decor.length, type: 'rock', xf: 0.5, flip: false });
+    if (w.clean) st.cleanliness = 100;
+    if (w.level) st.player.level = w.level;
+    if (w.bothFriend) a.friendship = b.friendship = FRIEND_LEVELS[w.bothFriend - 1];
+    if (w.bothHappy) a.happiness = b.happiness = 95;
+    if (w.bothShiny) a.shiny = b.shiny = true;
+    // find a moment that fits the time conditions (scan hour by hour)
+    let when = new Date(2027, 0, 1, 0, 30);
+    const timeKeys = ['night', 'dawn', 'noon', 'months', 'weekend', 'moon'].filter((k) => k in w);
+    for (let i = 0; i < 24 * 365 * 3 && timeKeys.length; i++) {
+      const ok = matchingRecipes(st, a, b, when.getTime()).find((m) => m.species === sp);
+      if (ok && ok.failed.every((f) => !timeKeys.includes(f.key))) break;
+      when = new Date(when.getTime() + 3600e3);
+    }
+    if (w.treat) a.boostUntil = when.getTime() + 60000;
+    const hit = matchingRecipes(st, a, b, when.getTime()).find((m) => m.species === sp);
+    assert(hit && hit.met, `${sp.id} reachable (failed: ${hit ? hit.failed.map((f) => f.key).join(',') : 'no match'})`);
+    assert(recipeText(sp).startsWith('Hatches from'), `${sp.id} recipe text`);
+    // a plain tank at an ordinary moment does not qualify (unless the recipe has no conditions)
+    if (Object.keys(w).length) {
+      const st2 = newGameState();
+      const a2 = mk(pa, 'm'), b2 = mk(pb, 'f');
+      st2.fish = [a2, b2, mk('sunny_dotfish', 'm')];
+      const miss = matchingRecipes(st2, a2, b2, bad.getTime()).find((m) => m.species === sp);
+      assert(miss && !miss.met, `${sp.id} met in a plain tank`);
+    }
+  }
+});
+
+test('hybrids: babies are a parent species unless the rare one rolls', () => {
+  const st = newGameState();
+  const a = createFish('stripe_dart', { growth: 1, sex: 'm' });
+  const b = createFish('lantern_tetra', { growth: 1, sex: 'f' });
+  const seen = new Set();
+  for (let i = 0; i < 400; i++) seen.add(rollOffspring(st, a, b, new Date(2027, 3, 14, 15).getTime()).speciesId);
+  assert(seen.has('stripe_dart') && seen.has('lantern_tetra') && !seen.has('neon_dartling'), `daytime hybrid babies: ${[...seen]}`);
 });
 
 for (const [name, fn] of queue) {

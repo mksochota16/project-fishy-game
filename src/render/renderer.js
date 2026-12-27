@@ -129,7 +129,9 @@ export class Renderer {
       sad: opts.dead ? 0 : dis,
       puff: m.puff || 0,
     });
+    if (sp.crown) drawCrown(ctx, FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 }, t);
     ctx.restore();
+    if ((sp.rarity === 'legendary' || sp.rarity === 'mythic') && !opts.dead) drawTwinkles(ctx, m, FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 }, s, t, sp.rarity === 'mythic');
   }
 
   drawSelection(ctx, fish, t) {
@@ -226,5 +228,39 @@ export class Renderer {
     scene.particles.drawBubbles(ctx);
     for (const fn of scene.game?.drawOnGlass || []) fn(ctx, t);
     scene.treasures?.drawOverlay(ctx, t);
+  }
+}
+
+/** A little coral-and-gold crown above the head (mythic royals). Local fish coordinates. */
+function drawCrown(ctx, b, t) {
+  ctx.save();
+  ctx.translate(b.rx * 0.28, -b.ry * 0.92);
+  ctx.rotate(-0.12);
+  ctx.fillStyle = '#ffcf3a';
+  ctx.beginPath();
+  ctx.moveTo(-13, 6); ctx.lineTo(-14, -6); ctx.lineTo(-7, 0); ctx.lineTo(0, -10); ctx.lineTo(7, 0); ctx.lineTo(14, -6); ctx.lineTo(13, 6);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e89a1a';
+  ctx.fillRect(-13, 3, 26, 3);
+  const glow = 0.6 + 0.4 * Math.sin(t * 3);
+  for (const [x, y, c] of [[-14, -6, '#ff5d8f'], [0, -10, '#5fd8ff'], [14, -6, '#ff5d8f']]) {
+    ctx.fillStyle = c; ctx.globalAlpha = glow; ctx.beginPath(); ctx.arc(x, y, 2.4, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+/** Twinkling stars around legendary (gold) and mythic (rainbow) fish. World coordinates. */
+function drawTwinkles(ctx, m, b, s, t, mythic) {
+  const n = mythic ? 4 : 3;
+  for (let i = 0; i < n; i++) {
+    const ph = t * 0.9 + i * (TAU / n) + m.bobPhase;
+    const tw = Math.max(0, Math.sin(t * 2.6 + i * 1.9 + m.bobPhase));
+    if (tw < 0.1) continue;
+    const x = m.x + Math.cos(ph) * (b.rx * s + 10), y = m.y + Math.sin(ph) * (b.ry * s + 8);
+    const r = (mythic ? 6 : 5) * tw;
+    ctx.fillStyle = mythic ? `hsla(${(t * 80 + i * 90) % 360}, 95%, 75%, ${tw})` : `rgba(255,230,120,${tw})`;
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) { const an = (k / 8) * TAU, rr = k % 2 ? r * 0.3 : r; ctx.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); }
+    ctx.closePath(); ctx.fill();
   }
 }
