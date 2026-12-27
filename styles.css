@@ -662,7 +662,8 @@ body.dragging-decor { cursor: grabbing; }
   transition: transform .35s cubic-bezier(.2,1.3,.4,1);
   pointer-events: none;
 }
-.tutorial.show { transform: none; }
+.tutorial:not(.show) { visibility: hidden; transition: transform .35s ease, visibility 0s linear .35s; }
+.tutorial.show { transform: none; visibility: visible; }
 .tutorial.show .tut-bubble, .tutorial.show .tut-pip { pointer-events: auto; }
 .tut-pip { width: 58px; height: 58px; flex: none; animation: pipbob 2.6s ease-in-out infinite; }
 .tut-pip svg { width: 100%; height: 100%; display: block; }
@@ -737,3 +738,51 @@ body.tutorial-on .collect-all { display: none; }
 .tb-mood { position: relative; cursor: pointer; }
 button.tb-pill { border: 0; font: inherit; font-weight: 900; color: inherit; min-width: 64px; }
 .fp-pet svg { width: 18px; height: 18px; flex: none; }
+
+/* ---------- minigames ---------- */
+body.minigame .tools, body.minigame .nav, body.minigame .collect-all, body.minigame .corner-btn { opacity: 0; pointer-events: none; }
+body.minigame .toasts { top: calc(64px + var(--safe-t)); }
+.mg-hud {
+  position: fixed; top: calc(8px + var(--safe-t)); left: 50%; transform: translate(-50%, -140%);
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px;
+  background: var(--pearl); border-radius: 18px; box-shadow: var(--edge); z-index: 30;
+  transition: transform .3s ease; min-width: 320px; flex-wrap: wrap; justify-content: center;
+}
+.mg-hud.show { transform: translate(-50%, 0); }
+.mg-title { font-weight: 900; color: var(--lagoon-deep); font-size: 15px; }
+.mg-score { display: flex; align-items: center; gap: 4px; font-size: 18px; font-weight: 900; min-width: 54px; }
+.mg-score .tb-icon { width: 20px; height: 20px; }
+.mg-time { width: 110px; height: 10px; border-radius: 999px; background: #e3eef3; overflow: hidden; }
+.mg-time i { display: block; height: 100%; background: linear-gradient(90deg, var(--orange), #ffc83d); border-radius: 999px; transition: width .2s linear; }
+.mg-hint { flex-basis: 100%; text-align: center; font-size: 13px; font-weight: 900; color: #d9732a; margin-top: -2px; }
+.mg-count {
+  position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%) scale(.6); opacity: 0;
+  font-size: 96px; font-weight: 900; color: #fff; text-shadow: 0 6px 0 rgba(14,111,140,.5); pointer-events: none; z-index: 31;
+  transition: transform .2s ease, opacity .2s ease;
+}
+.mg-count.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.mg-intro p { margin: 0 0 8px; }
+.mg-stars { display: flex; justify-content: center; gap: 6px; margin: 4px 0 8px; }
+.mg-stars i { width: 46px; height: 46px; filter: grayscale(1) opacity(.3); }
+.mg-stars i.on { filter: none; animation: starpop .4s ease backwards; }
+.mg-stars i:nth-child(2).on { animation-delay: .15s; }
+.mg-stars i:nth-child(3).on { animation-delay: .3s; }
+@keyframes starpop { from { transform: scale(0) rotate(-40deg); } }
+.mg-stars svg, .mg-rewards svg { width: 100%; height: 100%; }
+.mg-final { text-align: center; font-size: 16px; margin: 0 0 8px; }
+.mg-best { background: var(--orange); margin-left: 6px; }
+.mg-rewards { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.mg-rewards li { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
+.mg-rewards li svg { width: 20px; height: 20px; flex: none; }
+/* play panel */
+.play-intro { margin: 0 0 10px; font-size: 14px; color: #4b6f82; }
+.game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.game-card { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 rgba(14,111,140,.18); }
+.game-card.gc-off { opacity: .65; }
+.gc-icon { width: 52px; height: 52px; border-radius: 14px; background: #e3f6fb; display: grid; place-items: center; }
+.gc-icon svg { width: 42px; height: 42px; }
+.gc-text { display: grid; gap: 2px; min-width: 0; }
+.gc-title { font-size: 15px; font-weight: 900; }
+.gc-blurb { font-size: 12px; color: #4b6f82; line-height: 1.3; }
+.gc-meta { font-size: 11px; font-weight: 800; color: #d9732a; }
+.gc-meta:empty { display: none; }

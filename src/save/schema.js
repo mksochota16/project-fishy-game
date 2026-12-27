@@ -46,7 +46,8 @@ export function newGameState(now = Date.now()) {
     decorStore: {},
     foods: {},
     achievements: {},
-    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1 },
+    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0 },
+    games: {},
     shinies: [],
     flags: {},
     settings: { sound: true, music: true, autoFeed: true },
@@ -189,6 +190,9 @@ export function normalize(data) {
       })),
     theme: THEME_BY_ID[data.theme] ? data.theme : 'lagoon',
     cleanliness: num(data.cleanliness, 100, 0, 100),
+    games: Object.fromEntries(Object.entries(data.games && typeof data.games === 'object' ? data.games : {})
+      .filter(([k, v]) => /^[a-z]{2,12}$/.test(k) && v && typeof v === 'object')
+      .map(([k, v]) => [k, { best: Math.floor(num(v.best, 0, 0, 1e6)), plays: Math.floor(num(v.plays, 0, 0, 1e7)), lastAt: num(v.lastAt, 0, 0) }])),
     curiousUntil: num(data.curiousUntil, 0, 0),
     treasures: (Array.isArray(data.treasures) ? data.treasures : [])
       .filter((t) => t && TREASURES[t.kind])

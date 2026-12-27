@@ -77,3 +77,44 @@ export function detailsList(rows, notes = []) {
   }
   return wrap;
 }
+
+/**
+ * A dialog with several buttons. Resolves with the chosen button's `value`,
+ * or `dismiss` when closed with Escape or a tap outside.
+ * @param {{title: string, body?: string|Node, choices: {label: string, value: any, tone?: string}[], dismiss?: any}} o
+ */
+export function choiceDialog({ title, body = '', choices, dismiss = null }) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'overlay';
+    overlay.innerHTML = `<div class="dialog" role="dialog" aria-modal="true">
+      <h2></h2><div class="dialog-body"></div><div class="dialog-actions"></div></div>`;
+    overlay.querySelector('h2').textContent = title;
+    const bodyEl = overlay.querySelector('.dialog-body');
+    if (typeof body === 'string') bodyEl.textContent = body; else bodyEl.appendChild(body);
+    const close = (v) => {
+      overlay.classList.remove('in');
+      setTimeout(() => overlay.remove(), 200);
+      document.removeEventListener('keydown', onKey);
+      resolve(v);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(dismiss); };
+    let last = null;
+    for (const c of choices) {
+      const b = document.createElement('button');
+      b.className = `btn btn-${c.tone || 'ghost'}`;
+      b.textContent = c.label;
+      b.addEventListener('click', () => close(c.value));
+      overlay.querySelector('.dialog-actions').appendChild(b);
+      last = b;
+    }
+    overlay.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (e.target === overlay) close(dismiss);
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+    setTimeout(() => overlay.classList.add('in'), 20);
+    last?.focus();
+  });
+}

@@ -1,0 +1,105 @@
+/**
+ * Play panel: minigames (and, in later sections, daily tasks and contests).
+ * Other modules add tabs with addTab(id, label, render).
+ */
+import { SidePanel } from './sidePanel.js';
+import { ICONS } from './icons.js';
+
+export class PlayPanel extends SidePanel {
+  constructor(game) {
+    super(game, { className: 'play-panel', title: 'Play', wide: true });
+    this.tabs = [{ id: 'games', label: 'Games', render: (el) => this.renderGames(el) }];
+    this.tab = 'games';
+    this.liveMs = 2000;
+    game.hud.addNav('play', 'Play', ICONS.play, () => this.toggle(), 'collection');
+    this.renderTabs();
+  }
+
+  addTab(id, label, render) {
+    this.tabs.push({ id, label, render });
+    this.renderTabs();
+  }
+
+  renderTabs() {
+    this.head.innerHTML = `<div class="seg tabs" role="tablist" aria-label="Play sections">${
+      this.tabs.map((t) => `<button role="tab" data-tab="${t.id}">${t.label}<i class="badge" hidden></i></button>`).join('')}</div>`;
+    this.head.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; this.render(); }));
+  }
+
+  open(tab = null) {
+    if (tab) this.tab = tab;
+    super.open();
+  }
+
+  setTabBadge(id, on) {
+    const b = this.head.querySelector(`[data-tab="${id}"] .badge`);
+    if (b) b.hidden = !on;
+  }
+
+  render() {
+    this.head.querySelectorAll('[data-tab]').forEach((b) => {
+      const on = b.dataset.tab === this.tab;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    this.body.innerHTML = '';
+    const tab = this.tabs.find((t) => t.id === this.tab) || this.tabs[0];
+    tab.render(this.body);
+    this.lastKey = this.key();
+  }
+
+  key() {
+    const st = this.game.state;
+    return JSON.stringify([this.tab, st.player.level, Math.round(st.cleanliness), st.fish.length,
+      Object.values(st.games || {}).map((g) => g.lastAt).join(), this.extraKey?.() || '']);
+  }
+
+  refresh() { if (this.key() !== this.lastKey) this.render(); }
+
+  renderGames(el) {
+    const game = this.game, st = game.state, mgr = game.minigames;
+    const intro = document.createElement('p');
+    intro.className = 'play-intro';
+    intro.textContent = 'Games cheer your fish up and build friendship. Every fish in the tank joins in.';
+    el.appendChild(intro);
+    const grid = document.createElement('div');
+    grid.className = 'game-grid';
+    for (const Cls of mgr.games.values()) {
+      const card = document.createElement('div');
+      card.className = 'game-card';
+      const locked = st.player.level < Cls.unlockLevel;
+      const why = locked ? `Unlocks at level ${Cls.unlockLevel}` : Cls.cannotStart(game);
+      const rec = st.games?.[Cls.id];
+      card.innerHTML = `
+        <div class="gc-icon">${GAME_ICONS[Cls.id] || ICONS.play}</div>
+        <div class="gc-text">
+          <b class="gc-title"></b>
+          <span class="gc-blurb"></span>
+          <span class="gc-meta"></span>
+        </div>
+        <button class="btn btn-primary gc-play">Play</button>`;
+      card.querySelector('.gc-title').textContent = Cls.title;
+      card.querySelector('.gc-blurb').textContent = why || Cls.blurb;
+      const meta = [];
+      if (rec?.best) meta.push(`Best: ${Cls.id === 'glass' ? rec.best + '%' : rec.best}`);
+      if (mgr.tired(Cls.id)) meta.push('Played recently: half rewards');
+      card.querySelector('.gc-meta').textContent = meta.join(' · ');
+      const btn = card.querySelector('.gc-play');
+      btn.disabled = !!why;
+      if (why) card.classList.add('gc-off');
+      btn.addEventListener('click', () => mgr.start(Cls.id));
+      grid.appendChild(card);
+    }
+    el.appendChild(grid);
+  }
+}
+
+/** Small illustrations for the game cards. */
+const GAME_ICONS = {
+  chase: `<svg viewBox="0 0 48 48"><defs><radialGradient id="gcg"><stop offset="0" stop-color="#fffbe0"/><stop offset=".35" stop-color="#ffe680"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient></defs><circle cx="30" cy="18" r="14" fill="url(#gcg)"/><path d="M6 32q8-8 16 0q-8 8-16 0z" fill="#ff9a3c"/><path d="M6 32l-4-4v8z" fill="#ff7a2a"/><circle cx="18" cy="31" r="1.6" fill="#1d2a3a"/></svg>`,
+  bubbles: `<svg viewBox="0 0 48 48"><circle cx="16" cy="30" r="9" fill="#dff6ff" stroke="#fff" stroke-width="2.5"/><circle cx="31" cy="17" r="7" fill="#fff1c2" stroke="#ffc83d" stroke-width="2.5"/><circle cx="36" cy="34" r="5" fill="#dff6ff" stroke="#fff" stroke-width="2"/><circle cx="13" cy="27" r="2" fill="#fff"/></svg>`,
+  glass: `<svg viewBox="0 0 48 48"><rect x="5" y="7" width="38" height="34" rx="6" fill="#bfeaf5"/><circle cx="13" cy="33" r="7" fill="#8fbf5f" opacity=".8"/><circle cx="35" cy="14" r="6" fill="#8fbf5f" opacity=".8"/><path d="M14 14l18 18" stroke="#fff" stroke-width="7" stroke-linecap="round"/><rect x="28" y="28" width="12" height="7" rx="2" transform="rotate(45 34 31)" fill="#ff9a3c"/></svg>`,
+  hoops: `<svg viewBox="0 0 48 48"><ellipse cx="16" cy="24" rx="6" ry="12" fill="none" stroke="#ff5d8f" stroke-width="4"/><ellipse cx="34" cy="20" rx="5" ry="10" fill="none" stroke="#ffc83d" stroke-width="4"/><path d="M4 34q6-5 12 0q-6 5-12 0z" fill="#4fb3e8"/></svg>`,
+  memory: `<svg viewBox="0 0 48 48"><path d="M6 34q8-16 16 0z" fill="#ffb3c7"/><path d="M26 34q8-16 16 0z" fill="#ffb3c7"/><circle cx="34" cy="38" r="4" fill="#fff6e0" stroke="#e8d3a8" stroke-width="1.5"/><path d="M10 34h8M30 34h8" stroke="#e07a98" stroke-width="2"/></svg>`,
+  catch: `<svg viewBox="0 0 48 48"><circle cx="14" cy="10" r="3" fill="#ff9a3c"/><circle cx="26" cy="18" r="3" fill="#ffc83d"/><circle cx="36" cy="8" r="3" fill="#ff9a3c"/><path d="M12 36q10-9 20 0q-10 9-20 0z" fill="#7bd567"/><path d="M12 36l-5-5v10z" fill="#4fb04f"/><circle cx="27" cy="34" r="2" fill="#1d2a3a"/></svg>`,
+};

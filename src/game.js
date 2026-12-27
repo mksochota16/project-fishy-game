@@ -29,6 +29,11 @@ import { InventoryPanel } from './ui/inventory.js';
 import { DecorateMode } from './ui/decorate.js';
 import { addFoodSection } from './ui/foodBag.js';
 import { CollectionPanel } from './ui/collection.js';
+import { PlayPanel } from './ui/play.js';
+import { MinigameManager } from './minigames/manager.js';
+import { LightChase } from './minigames/lightChase.js';
+import { BubblePop } from './minigames/bubblePop.js';
+import { GlassClean } from './minigames/glassClean.js';
 
 const FOOD_SENSE_RADIUS = 520;   // world units a fish can notice food from
 const TAP_SLOP = 12;             // css px of movement still counted as a tap
@@ -68,6 +73,10 @@ export class Game {
     this.decorate = new DecorateMode(this);
     addFoodSection(this);
     this.collection = this.registerPanel(new CollectionPanel(this));
+    this.minigames = new MinigameManager(this);
+    for (const G of [LightChase, BubblePop, GlassClean]) this.minigames.register(G);
+    this.play = this.registerPanel(new PlayPanel(this));
+    this.inputCapture = null; // a running minigame takes all taps
     this.onPanelClosed = () => { this.selectedId = null; };
 
     this.bindEvents();
@@ -312,6 +321,7 @@ export class Game {
       if (!this.state) return;
       try { canvas.setPointerCapture?.(e.pointerId); } catch { /* synthetic or already-released pointer */ }
       const w = this.renderer.toWorld(e.clientX, e.clientY);
+      if (this.inputCapture) { this.inputCapture.down(w, e); down = { capture: true }; return; }
       down = { x: e.clientX, y: e.clientY, moved: false, lastDrop: w, lastTime: performance.now(), handled: false };
       // treasures always win: tapping one collects it, even with the food tool active
       const t = this.treasures.hit(w.x, w.y);
@@ -320,6 +330,7 @@ export class Game {
       if (this.tool === 'feed') this.dropFood(w.x, w.y);
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (down?.capture) { this.inputCapture?.move(this.renderer.toWorld(e.clientX, e.clientY), e); return; }
       if (!down || down.handled) return;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) down.moved = true;
       if (this.tool === 'feed' && this.foodType === 'flakes') {
@@ -333,6 +344,7 @@ export class Game {
       }
     });
     const up = (e) => {
+      if (down?.capture) { down = null; this.inputCapture?.up(this.renderer.toWorld(e.clientX, e.clientY), e); return; }
       if (!down) return;
       const wasTap = !down.moved && !down.handled;
       down = null;
@@ -344,7 +356,7 @@ export class Game {
       else this.closePanels();
     };
     canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', () => { down = null; });
+    canvas.addEventListener('pointercancel', () => { if (down?.capture) this.inputCapture?.up(null); down = null; });
   }
 
   setFoodType(type) {

@@ -27,6 +27,11 @@ export function hookUpSound(game, sound) {
   ev.on('fish:died', play('sad'));
   ev.on('fish:starving', play('warn'));
   ev.on('fish:selected', play('tick'));
+  ev.on('minigame:tick', play('tick'));
+  ev.on('minigame:point', play('coin'));
+  ev.on('minigame:pop', play('plop'));
+  ev.on('minigame:finished', play('goal'));
+  ev.on('fish:petted', play('love'));
 
   // a soft click for every on-screen button
   document.addEventListener('click', (e) => {

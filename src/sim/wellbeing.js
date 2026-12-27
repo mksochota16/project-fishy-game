@@ -71,6 +71,7 @@ export class WellbeingSystem {
     addFriendship(f, 3, this.game.events);
     f.m.pulse = 1;
     for (let i = 0; i < 5; i++) this.game.breeding?.spawnHeart(f.m.x + rand(-20, 20), f.m.y - 20 * f.m.size);
+    this.state.stats.petted = (this.state.stats.petted || 0) + 1;
     this.game.events.emit('fish:petted', f);
     return true;
   }

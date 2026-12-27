@@ -1,0 +1,63 @@
+/**
+ * Base class for minigames. A minigame runs on the live tank: the simulation
+ * keeps going, fish can be steered through `m.goal` (marked goalBy 'game'),
+ * and the game gets world-space pointer input and a draw pass above the fish.
+ *
+ * Subclasses set the static fields and override begin/update/draw/down/move/up.
+ */
+export class Minigame {
+  static id = 'base';
+  static title = 'Minigame';
+  static blurb = '';          // one line for the Play panel
+  static howTo = '';          // shown on the intro card
+  static duration = 40;       // seconds (0 = no time limit)
+  static unlockLevel = 1;
+
+  constructor(manager) {
+    this.mgr = manager;
+    this.game = manager.game;
+    this.score = 0;
+    this.time = 0;
+    this.finished = false;
+    this.hint = '';
+  }
+
+  get state() { return this.game.state; }
+  get worldW() { return this.game.renderer.worldW; }
+
+  /** Fish taking part (they get the fun and friendship). */
+  participants() { return this.state.fish.slice(); }
+
+  /** null if the game can start now, else a short reason. */
+  static cannotStart(game) { return game.state.fish.length ? null : 'You need at least one fish to play.'; }
+
+  /** Score thresholds for 1, 2 and 3 stars (override; may depend on the tank). */
+  starThresholds() { return [10, 20, 30]; }
+
+  stars() {
+    const t = this.starThresholds();
+    return this.score >= t[2] ? 3 : this.score >= t[1] ? 2 : this.score >= t[0] ? 1 : 0;
+  }
+
+  /** Text for the score box (override for percentages etc.). */
+  scoreText() { return String(this.score); }
+
+  begin() {}
+  update(dt, t) {}
+  draw(ctx, t) {}
+  down(w) {}
+  move(w) {}
+  up(w) {}
+
+  /** Called once when the game ends (before rewards). */
+  finish() {}
+
+  steer(f, goal) {
+    f.m.goal = goal;
+    f.m.goalBy = 'game';
+  }
+
+  release() {
+    for (const f of this.state.fish) if (f.m.goalBy === 'game') { f.m.goal = null; f.m.goalBy = null; }
+  }
+}

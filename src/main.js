@@ -219,6 +219,26 @@ function devHooks() {
     if (params.has('shop')) game.shop.open(params.get('shop') || null);
     if (params.has('decorate')) game.decorate.enter();
     if (params.has('collection')) game.collection.open(params.get('collection') || null);
+    if (params.has('play')) game.play.open(params.get('play') || null);
+    if (params.has('minigame')) {
+      // minigame=id[:secondsToFastForward] starts straight away (no intro card)
+      const [mid, ff] = params.get('minigame').split(':');
+      game.minigames.start(mid, { skipIntro: true }).then(() => {
+        if (!ff) return;
+        const mg = game.minigames;
+        mg.count = -1;
+        const demo = params.has('mgDemo'); // drive a fake finger to check scoring
+        const W = renderer.worldW;
+        for (let s = 0; s < Number(ff); s += 1 / 30) {
+          game.update(1 / 30, s);
+          if (!demo || mg.phase !== 'play') continue;
+          const g = mg.active;
+          if (mid === 'chase') { const p = { x: W / 2 + Math.cos(s * 1.4) * W * 0.3, y: 400 + Math.sin(s * 2.1) * 150 }; s < 1 / 29 ? mg.down(p) : mg.move(p); }
+          if (mid === 'bubbles' && g.bubbles.length && Math.round(s * 30) % 9 === 0) mg.down({ x: g.bubbles[0].x, y: g.bubbles[0].y });
+          if (mid === 'glass') { const row = Math.floor(s / 1.2); const p = { x: ((s % 1.2) / 1.2) * W, y: 60 + row * 110 }; (s % 1.2) < 1 / 29 ? mg.down(p) : mg.move(p); }
+        }
+      });
+    }
     if (params.has('dragTest')) {
       // simulate dragging the first decoration 200 css px to the right
       const item = st.decor[0];
@@ -284,6 +304,7 @@ window.__lagoon = { game, renderer, clock, store, saves };
 // and let the hardware Back button close whatever is open first.
 window.fishySaveNow = () => { if (game.state) saves.saveNow(); };
 window.fishyBack = () => {
+  if (game.minigames?.phase === 'play' || game.minigames?.phase === 'countdown') { game.minigames.stop(); return true; }
   const overlay = document.querySelector('.overlay');
   if (overlay) {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
