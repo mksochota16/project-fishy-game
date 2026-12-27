@@ -37,6 +37,9 @@ export function hookUpSound(game, sound) {
   ev.on('helper:bought', play('buy'));
   ev.on('helper:bubbles', play('plop'));
   ev.on('helper:alarm', play('tick'));
+  ev.on('fish:ill', play('warn'));
+  ev.on('fish:cured', play('love'));
+  ev.on('medicine:bought', play('buy'));
   ev.on('fish:trick', play('splash'));
 
   // a soft click for every on-screen button

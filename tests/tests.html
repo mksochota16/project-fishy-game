@@ -42,6 +42,9 @@ import { friendLevel, FRIEND_LEVELS, PERSONALITY_IDS } from '../src/data/traits.
 import { trickSlots, learnNext, canLearn } from '../src/sim/tricks.js';
 import { matchingRecipes, recipeText } from '../src/sim/rareRules.js';
 import { isNewMoon, isFullMoon, moonPhase } from '../src/core/moon.js';
+import { inheritMorph } from '../src/sim/breeding.js';
+import { updateIllness, illnessRisk } from '../src/sim/illness.js';
+import { morphName, paletteFor as palFor } from '../src/render/fishArt.js';
 import { HelperSystem } from '../src/sim/helpers.js';
 
 const out = document.getElementById('out');
@@ -648,6 +651,37 @@ test('hybrids: babies are a parent species unless the rare one rolls', () => {
   const seen = new Set();
   for (let i = 0; i < 400; i++) seen.add(rollOffspring(st, a, b, new Date(2027, 3, 14, 15).getTime()).speciesId);
   assert(seen.has('stripe_dart') && seen.has('lantern_tetra') && !seen.has('neon_dartling'), `daytime hybrid babies: ${[...seen]}`);
+});
+
+
+test('morphs: babies inherit a parent morph 45/45, mutate 10%; every shop fish has 3 distinct looks', () => {
+  const a = createFish('mint_molly', { growth: 1, sex: 'm', morph: 1 });
+  const b = createFish('mint_molly', { growth: 1, sex: 'f', morph: 2 });
+  const n = [0, 0, 0];
+  for (let i = 0; i < 6000; i++) n[inheritMorph(a, b, 'mint_molly')]++;
+  // expected: m0 ~3.3%, m1 ~48.3%, m2 ~48.3%
+  assert(n[0] > 100 && n[0] < 330 && n[1] > 2650 && n[2] > 2650, `morph counts ${n}`);
+  assert(inheritMorph(a, b, 'golden_dotfish') === 0, 'rare fish keep fixed colours');
+  for (const sp of SPECIES.filter((x) => !x.breedingOnly)) {
+    const k = [0, 1, 2].map((m) => JSON.stringify(palFor(sp, m, false)));
+    assert(new Set(k).size === 3, `${sp.id} morphs look different`);
+    assert(morphName(sp, 1) && morphName(sp, 2) && morphName(sp, 0) === 'Classic', `${sp.id} morph names`);
+  }
+});
+
+test('illness: no risk in a clean fed tank, never kills, medicine cures', () => {
+  const st = newGameState();
+  const f = createFish('sunny_dotfish', { growth: 1, hunger: 20 });
+  const r = illnessRisk(f, st);
+  assert(r.finrot === 0 && r.spots === 0 && r.hiccups < 0.001, 'clean fed tank is (almost) risk-free');
+  st.cleanliness = 10; f.hunger = 90;
+  let got = null;
+  for (let i = 0; i < 600 && !got; i++) got = updateIllness(f, st, 60);
+  assert(got && f.illness, 'neglect causes illness');
+  for (let i = 0; i < 600; i++) updateIllness(f, st, 60);
+  assert(f.health >= 30 && f.health <= 31, `health floor ${f.health}`);
+  const back = normalize(migrate(serialize({ ...newGameState(), fish: [f], medicine: 2 }))).state;
+  assert(back.fish[0].illness?.id === f.illness.id && back.medicine === 2, 'illness and medicine saved');
 });
 
 for (const [name, fn] of queue) {

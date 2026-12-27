@@ -7,12 +7,13 @@ import { FOODS } from '../sim/food.js';
 import { PERSONALITIES, friendLevel, friendProgress, FRIEND_NAMES } from '../data/traits.js';
 import { happinessParts, moodWord } from '../sim/happiness.js';
 import { TRICK_BY_ID, trickSlots } from '../sim/tricks.js';
+import { ILLNESSES } from '../sim/illness.js';
 import { TRICK_LEVEL } from '../data/traits.js';
 import { RARITY } from '../data/species.js';
 import { fishSaleValue, TREASURES } from '../data/economy.js';
 import { canProduce } from '../sim/treasures.js';
 import { confirmDialog, detailsList } from './dialogs.js';
-import { FISH_ART, paletteFor } from '../render/fishArt.js';
+import { FISH_ART, paletteFor, morphName } from '../render/fishArt.js';
 import {
   speciesOf, stageOf, STAGE_LABEL, secondsToNextStage, formatDuration, sizeCm,
   hungerLabel, BABY_END,
@@ -61,6 +62,10 @@ export class FishPanel {
         </div>
         <div class="fp-row"><span>Personality</span><b class="fp-pers"></b></div>
         <div class="fp-row"><span>Likes</span><b class="fp-likes"></b></div>
+        <div class="fp-ill" hidden>
+          <div class="fp-ill-text"><b class="fp-ill-name"></b><small class="fp-ill-why"></small></div>
+          <button class="btn btn-primary btn-small fp-treat">Treat</button>
+        </div>
         <div class="fp-row fp-friend-row"><span>Friendship</span><b class="fp-friend"></b></div>
         <div class="fp-row"><span>Tricks</span><b class="fp-tricks"></b></div>
         <div class="fp-train">
@@ -81,6 +86,7 @@ export class FishPanel {
     this.$('.fp-rename').addEventListener('click', () => this.rename());
     this.$('.fp-sell').addEventListener('click', () => this.sell());
     this.$('.fp-pet').addEventListener('click', () => { if (this.fish) { this.game.wellbeing.pet(this.fish); this.refresh(); } });
+    this.$('.fp-treat').addEventListener('click', () => { if (this.fish) this.game.hospital.treat(this.fish); this.update?.(); });
     this.$('.fp-star').addEventListener('click', () => {
       const f = this.fish;
       if (!f) return;
@@ -212,6 +218,13 @@ export class FishPanel {
     const hearts = Array.from({ length: 5 }, (_, i) => `<i class="fh ${i < lvl ? 'on' : ''}">${ICONS.heart}</i>`).join('');
     this.$('.fp-friend').innerHTML = `<span class="fh-row" title="${FRIEND_NAMES[lvl - 1]}">${hearts}</span>` +
       (lvl < 5 ? `<span class="fh-next"><i style="width:${Math.round(friendProgress(f.friendship) * 100)}%"></i></span>` : '');
+    const ill = f.illness ? ILLNESSES[f.illness.id] : null;
+    const illEl = this.$('.fp-ill');
+    illEl.hidden = !ill;
+    if (ill) {
+      this.$('.fp-ill-name').textContent = `${ill.name}: ${ill.symptom.toLowerCase()}`;
+      this.$('.fp-ill-why').textContent = `${ill.cause} Medicine: ${this.game.state.medicine || 0} left.`;
+    }
     const star = this.$('.fp-star');
     star.classList.toggle('on', !!f.starred);
     star.setAttribute('aria-pressed', String(!!f.starred));
@@ -234,7 +247,7 @@ export class FishPanel {
     if (stage !== this.lastStage) { this.drawPortrait(); this.lastStage = stage; }
 
     if (this.$('.fp-name')) this.$('.fp-name').textContent = f.name;
-    this.$('.fp-species').textContent = sp.name;
+    this.$('.fp-species').textContent = (f.morph && !sp.breedingOnly ? `${morphName(sp, f.morph)} ` : '') + sp.name + (f.shiny ? ' (shiny)' : '');
     this.$('.fp-sex').innerHTML = f.sex === 'm' ? ICONS.male : ICONS.female;
     this.$('.fp-sex').title = f.sex === 'm' ? 'Male' : 'Female';
     const r = RARITY[sp.rarity];

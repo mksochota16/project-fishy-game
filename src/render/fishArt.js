@@ -324,7 +324,7 @@ export function paletteFor(species, morph = 0, shiny = false) {
   if (!set) return null;
   let base = set.base;
   if (species.palette && set[species.palette]) base = set[species.palette];
-  else if (morph && set['m' + morph]) base = set['m' + morph];
+  else if (morph && !species.breedingOnly) base = set['m' + morph] || morphPalette(set.base, species.art, morph);
   if (!shiny) return base;
   if (!morph && !species.palette && set.shiny) return set.shiny;
   return shinyLift(base, `${species.art}|${species.palette || morph}`);
@@ -332,3 +332,60 @@ export function paletteFor(species, morph = 0, shiny = false) {
 
 /** Extra palette sets registered by later art modules. */
 export const PALETTES_EXTRA = {};
+
+// ---------- colour morphs ----------
+// Every shop species has two inherited colour morphs besides its base colours.
+// They are made by turning the palette around the colour wheel (and giving
+// pale fish some colour), so each one looks like a natural relative.
+
+const MORPH_SHIFT = { 1: { hue: 48, sat: 1.12, minSat: 0.28, light: 0 }, 2: { hue: 175, sat: 1.05, minSat: 0.38, light: -0.04 } };
+
+function hexToHsl(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  let h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+
+function hslToHex(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  const to = (v) => Math.round(Math.min(255, Math.max(0, (v + m) * 255)));
+  return '#' + ((1 << 24) | (to(r) << 16) | (to(g) << 8) | to(b)).toString(16).slice(1);
+}
+
+const morphCache = new Map();
+export function morphPalette(pal, art, morph) {
+  const key = art + '|' + morph;
+  let out = morphCache.get(key);
+  if (out) return out;
+  const sh = MORPH_SHIFT[morph] || MORPH_SHIFT[1];
+  out = {};
+  for (const [k, v] of Object.entries(pal)) {
+    if (typeof v !== 'string' || v[0] !== '#' || v.length !== 7) { out[k] = v; continue; }
+    const [h, s, l] = hexToHsl(v);
+    // keep near-white and near-black details (bellies, pupils, teeth) recognisable
+    if (l > 0.93 || l < 0.12) { out[k] = v; continue; }
+    out[k] = hslToHex(h + sh.hue, Math.min(1, Math.max(s * sh.sat, l > 0.25 && l < 0.85 ? sh.minSat : s)), Math.min(0.92, Math.max(0.1, l + sh.light)));
+  }
+  morphCache.set(key, out);
+  return out;
+}
+
+const HUE_NAMES = [[15, 'Ruby'], [40, 'Amber'], [62, 'Golden'], [90, 'Lime'], [150, 'Jade'], [185, 'Teal'], [215, 'Azure'], [250, 'Cobalt'], [285, 'Violet'], [320, 'Orchid'], [345, 'Rose'], [360, 'Ruby']];
+
+/** A short colour name for a morph ("Violet", "Jade"…), from its main body colour. */
+export function morphName(species, morph) {
+  if (!morph) return 'Classic';
+  const set = PALETTES[species.art] || PALETTES2[species.art] || PALETTES3[species.art] || PALETTES_EXTRA[species.art];
+  if (!set) return `Morph ${morph}`;
+  const pal = set['m' + morph] || morphPalette(set.base, species.art, morph);
+  const main = pal.body || pal.bell || pal.top || pal.shell || Object.values(pal).find((v) => typeof v === 'string' && v[0] === '#');
+  const [h, s, l] = hexToHsl(main);
+  if (s < 0.15) return l > 0.6 ? 'Pearl' : 'Slate';
+  return HUE_NAMES.find(([lim]) => h < lim)[1];
+}

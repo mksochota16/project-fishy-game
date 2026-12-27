@@ -7,6 +7,7 @@ import { DECOR_ART } from './decorArt.js';
 import { FISH_ART, paletteFor, palePalette, FISH_BOUNDS } from './fishArt.js';
 import { distress, HUNGRY_AT } from '../sim/fish.js';
 import { TAU } from '../core/util.js';
+import { drawSymptoms } from '../sim/illness.js';
 
 import { SPECIES_BY_ID } from '../data/species.js';
 
@@ -129,6 +130,7 @@ export class Renderer {
       sad: opts.dead ? 0 : dis,
       puff: m.puff || 0,
     });
+    if (fish.illness) drawSymptoms(ctx, fish, FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 }, t);
     if (sp.crown) drawCrown(ctx, FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 }, t);
     ctx.restore();
     if ((sp.rarity === 'legendary' || sp.rarity === 'mythic') && !opts.dead) drawTwinkles(ctx, m, FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 }, s, t, sp.rarity === 'mythic');
@@ -153,7 +155,7 @@ export class Renderer {
 
   /** Small thought bubble above fish that need attention. */
   drawIndicator(ctx, fish, t) {
-    const weak = fish.health < 40;
+    const weak = fish.health < 40 || !!fish.illness;
     const hungry = fish.hunger >= HUNGRY_AT;
     const sad = (fish.happiness ?? 60) < 35;
     if (!weak && !hungry && !sad) return;

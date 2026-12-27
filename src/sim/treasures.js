@@ -21,7 +21,7 @@ const UPGRADE = { coin: 'shell', shell: 'glowstone', glowstone: 'gem', gem: 'gol
 const intervalMs = (sp, f) => sp.treasure.everyMin * 60000 * (f ? treasureIntervalFactor(f) : 1);
 
 export function canProduce(f) {
-  return f.growth >= 1 && f.health >= 70 && f.hunger < 100;
+  return f.growth >= 1 && f.health >= 70 && f.hunger < 100 && f.illness?.id !== 'hiccups';
 }
 
 function restY() { return SAND_Y + rand(6, 46); }

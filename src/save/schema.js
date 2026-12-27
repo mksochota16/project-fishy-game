@@ -50,6 +50,7 @@ export function newGameState(now = Date.now()) {
     stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0 },
     games: {},
     helpers: {},
+    medicine: 0,
     shinies: [],
     flags: {},
     settings: { sound: true, music: true, autoFeed: true },
@@ -159,7 +160,7 @@ export function normalize(data) {
       happiness: num(f.happiness, 60, 0, 100),
       fun: num(f.fun, 50, 0, 100),
       friendship: num(f.friendship, 0, 0, 5000),
-      illness: f.illness && typeof f.illness.id === 'string' ? { id: f.illness.id, since: num(f.illness.since, 0, 0) } : null,
+      illness: f.illness && ['finrot', 'spots', 'hiccups'].includes(f.illness.id) ? { id: f.illness.id, since: num(f.illness.since, 0, 0) } : null,
       tricks: Array.isArray(f.tricks) ? f.tricks.filter((t) => typeof t === 'string').slice(0, 8) : [],
       starred: !!f.starred,
     });
@@ -233,6 +234,7 @@ export function normalize(data) {
       autoFeeder: !!data.upgrades?.autoFeeder,
     },
     helpers: normalizeHelpers(data),
+    medicine: Math.floor(num(data.medicine, 0, 0, 999)),
     themesOwned: Array.from(new Set(['lagoon', ...(Array.isArray(data.themesOwned) ? data.themesOwned : [])]))
       .filter((id) => THEME_BY_ID[id]),
     decorStore: countMap(data.decorStore, (k) => !!DECOR_ART[k]),

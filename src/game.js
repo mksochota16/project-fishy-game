@@ -39,6 +39,7 @@ import { ShellMemory } from './minigames/shellMemory.js';
 import { CatchFood } from './minigames/catchFood.js';
 import { TrickSystem } from './sim/tricks.js';
 import { HelperSystem } from './sim/helpers.js';
+import { Hospital } from './sim/illness.js';
 
 const FOOD_SENSE_RADIUS = 520;   // world units a fish can notice food from
 const TAP_SLOP = 12;             // css px of movement still counted as a tap
@@ -76,6 +77,7 @@ export class Game {
     this.tank = new Tank(this);
     this.wellbeing = new WellbeingSystem(this);
     new HelperSystem(this); // sets this.helpers
+    new Hospital(this);     // sets this.hospital
     this.decorate = new DecorateMode(this);
     addFoodSection(this);
     this.collection = this.registerPanel(new CollectionPanel(this));

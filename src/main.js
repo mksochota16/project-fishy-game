@@ -178,6 +178,7 @@ function devHooks() {
       game.applyTimeAway(3 * 3600e3);
     }
     if (params.has('items')) st.inventory = { shell: 3, gem: 2, glowstone: 1 };
+    if (params.has('sick')) { const ids = params.get('sick').split(','); st.fish.forEach((f, i) => { if (ids[i]) f.illness = { id: ids[i], since: Date.now() }; }); st.medicine = 2; }
     if (params.has('fishCap')) st.upgrades.fishCap = Number(params.get('fishCap'));
     if (params.has('helpers')) {
       for (const tok of (params.get('helpers') || '').split(',')) {

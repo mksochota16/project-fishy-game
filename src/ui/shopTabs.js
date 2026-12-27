@@ -7,6 +7,7 @@ import { DECOR_ITEMS, DECOR_CATEGORIES, DECOR_BY_TYPE, decorRefund } from '../da
 import { CAP_UPGRADES, THEMES_INFO, PREMIUM_FOODS } from '../data/upgrades.js';
 import { HELPERS, HELPER_GROUPS, HELPER_BY_ID } from '../data/helpers.js';
 import { drawHelperIcon } from '../render/helperArt.js';
+import { MEDICINE } from '../sim/illness.js';
 import { drawDecorIcon, drawThemeSwatch, drawFoodIcon } from './portrait.js';
 
 export function priceHtml(price) {
@@ -177,7 +178,27 @@ export function renderFoodTab(panel) {
     ul.appendChild(li);
   }
   intro.appendChild(ul);
+
+  // care: medicine
+  const care = section('Fish care', 'Fish can fall ill if they go hungry for long or the tank gets dirty. One dose of medicine cures any illness.');
+  const cl = document.createElement('ul');
+  cl.className = 'item-list';
+  const li = document.createElement('li');
+  li.className = 'item-row';
+  li.innerHTML = `<span class="item-icon icon-box med-icon">${MED_ICON}</span>
+    <div class="item-info"><b></b><small class="desc"></small><small class="own"></small></div>
+    <div class="item-actions item-actions-col"></div>`;
+  li.querySelector('b').textContent = `${MEDICINE.name} (${MEDICINE.pack} doses)`;
+  li.querySelector('.desc').textContent = MEDICINE.desc;
+  const own = li.querySelector('.own');
+  panel.refreshers.push(() => { own.textContent = `You have ${st.medicine || 0}`; });
+  liveButton(panel, li.querySelector('.item-actions'), () => ({ price: MEDICINE.price, reason: tank.cannotAfford(MEDICINE.price, MEDICINE.level) }), () => g.hospital.buyMedicine());
+  cl.appendChild(li);
+  care.appendChild(cl);
+  panel.body.appendChild(care);
 }
+
+const MED_ICON = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="5" rx="2" fill="#ff5d8f"/><path d="M9 10h14v16a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3z" fill="#bfeaf5"/><path d="M9 14h14v8H9z" fill="#ffffff"/><rect x="14.5" y="15" width="3" height="6" fill="#ff5d8f"/><rect x="13" y="16.5" width="6" height="3" fill="#ff5d8f"/><rect x="12" y="8" width="8" height="3" fill="#8fc9db"/></svg>`;
 
 // ---------- tank ----------
 

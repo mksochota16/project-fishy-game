@@ -17,7 +17,7 @@ const plural = (name) => (name.endsWith('s') ? name : name.endsWith('y') ? name 
 const TABS = [
   { id: 'fish', label: 'Fish' },
   { id: 'decor', label: 'Decor' },
-  { id: 'food', label: 'Food' },
+  { id: 'food', label: 'Food & care' },
   { id: 'tank', label: 'Tank' },
   { id: 'helpers', label: 'Helpers' },
 ];

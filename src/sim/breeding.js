@@ -73,7 +73,18 @@ export function rollOffspring(state, a, b, now = Date.now(), boost = 0) {
   }
   const shinyParent = a.shiny || b.shiny;
   const pShiny = (shinyParent ? SHINY_CHANCE_SHINY_PARENT : SHINY_CHANCE) * happyBoost + boost * 0.5;
-  return { speciesId, morph: 0, shiny: chance(pShiny), special };
+  return { speciesId, morph: inheritMorph(a, b, speciesId), shiny: chance(pShiny), special };
+}
+
+export const MORPH_MUTATION = 0.1;
+
+/** A baby takes a parent's colour morph (45% each) or mutates to a random one (10%). Rare fish keep fixed colours. */
+export function inheritMorph(a, b, speciesId) {
+  if (SPECIES_BY_ID[speciesId]?.breedingOnly) return 0;
+  const from = [a, b].filter((p) => p.speciesId === speciesId).map((p) => p.morph || 0);
+  if (!from.length) return 0;
+  if (chance(MORPH_MUTATION)) return randInt(0, 2);
+  return from[randInt(0, from.length - 1)];
 }
 
 /** Reset cooldowns that point implausibly far into the future (clock moved back). */
