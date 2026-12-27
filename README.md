@@ -2,6 +2,8 @@
 
 A cartoon aquarium game for phones (landscape), built as a plain-JavaScript web app with no build step and no dependencies. All art and audio are generated in code.
 
+What's in it: 50 fish species (30 in the shop, 20 rare ones bred under special conditions, including hybrids and Mythic fish), colour morphs and shinies, happiness, friendship and tricks, six minigames, helpers (creatures, machines and gadgets), a Fishdex, a fish hospital, day and night, eight tank themes, daily tasks, visitors and contests, across 50 levels.
+
 - Design: [`game-design.md`](game-design.md) (source of truth), original brief in [`project-idea.md`](project-idea.md)
 - Plan: [`docs/implementation-plan.md`](docs/implementation-plan.md)
 
@@ -72,11 +74,13 @@ General:
 
 Sandbox helpers (only together with `?fresh`):
 
-- `level=N`, `coins=N`, `spawn=species[:growth[:m|f[:shiny]]],...`, `treasures`, `items`, `foods`
-- `shop[=fish|decor|food|tank]`, `bag`, `collection[=goals]`, `decorate`, `decorAll[=type,...]`, `theme=twilight`
+- `level=N`, `coins=N`, `spawn=species[:growth[:m|f[:shiny|m1|m2]]],...`, `treasures`, `items`, `foods`
+- `fishCap=N`, `helpers=id:tier,...`, `sick=finrot,spots,...`, `clean=N`, `happy=N`, `friend=N`, `ff=N` (fast-forward N seconds of play)
+- `shop[=fish|decor|food|tank|helpers]`, `bag`, `collection`, `fishdex[=speciesId]`, `play[=games|daily|contests]`, `decorate`, `decorAll[=type,...]`, `theme=arctic`
+- `minigame=id[:seconds]` with `mgDemo` (a fake finger plays), `hour=H` (force the clock for day and night), `visitor=chest|school|storm|baby|merchant` (+ `merchantOpen`), `contest=beauty|speed|tricks`
 - `court` (last two fish start courting), `pairing`, `selectLast`, `statsDemo`, `askInstall`, `askBackup`
 - `dragTest`, `tutTest`: scripted checks for decorate dragging and the tutorial flow
 
 ## Tests
 
-Open http://localhost:8000/tests/tests.html in a browser. Tests use their own storage and never touch your save. `tests/gallery.html` shows every fish species (add `?variant=shiny`).
+Open http://localhost:8000/tests/tests.html in a browser. Tests use their own storage and never touch your save. `tests/gallery.html`, `tests/gallery3.html` (`?all=1`, `?rare=1`, `&shiny=1`) show fish art; `tests/decor-gallery.html` shows every decoration.

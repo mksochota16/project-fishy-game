@@ -252,3 +252,15 @@ Every helper has tiers and an on/off switch. Helpers only act while the game is 
 - The unlock table covers almost every level; the unlock-coverage test allows at most 5 empty levels.
 - Capacity goes up to 40 fish and 45 decorations.
 - New achievements cover minigames, friendship, the Fishdex, contests, helpers and hybrids.
+
+### As built (2.0 milestones 10–20)
+
+Small decisions made while building, on top of the confirmed design above:
+- **Collection → Goals.** The fish list moved into the Fishdex, so the old Collection panel is now called Goals (achievements only).
+- **Fishdex hints.** Parents are revealed for free once you own one of the parent species; a clue costs 3 pearls (then 12 for the full recipe, scaled for Mythic). Completion rewards at 25/50/75/100% and a 3-pearl colour badge per species.
+- **Day and night.** Dark from about 21:30 to 04:30 with a ramp at dusk and dawn; warm tint around 19:30 and 06:00. Sleepy fish rest near the sand unless hungry or chasing food. Settings → "Day and night follow your clock" turns it off.
+- **Themes.** Arctic Shelf (level 22), Volcanic Vents (25), Sunken City (34), Candy Reef (39), each with distant scenery and a themed decoration set (4 per set, 3 for arctic and volcanic), plus sea glass, moss balls and a tiny lighthouse.
+- **Daily tasks** give coins scaled by level, XP, and pearls on one task a day; finishing all three adds 2 pearls.
+- **Visitors** every 8–15 minutes of play. The merchant sells a decoration from up to 8 levels ahead (25% more), a mystery egg, a colour potion (3 pearls: the next eggs laid get a colour neither parent has) and medicine at 80%.
+- **Contests.** Beauty (level 6), Speed (10), Trick show (14, needs a fish with tricks). Fees 40/120/300/600+2 pearls; first prize 150 / 400+3 / 900+6 / 1800+12 and a trophy decoration the first time per tier. Second place gets 40% of the prize, third gets the fee back. Every entry is a fun day out (+fun, +friendship).
+- **Tips.** One-time contextual toasts the first time Play, the Fishdex, Helpers, contests, night, algae, illness, eggs, unhappiness and visitors come up.

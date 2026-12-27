@@ -1,9 +1,11 @@
 /**
  * Achievements: long-term goals with coin/pearl rewards, claimed from the
- * Collection. `progress(state)` returns [current, target].
+ * Goals panel. `progress(state)` returns [current, target].
  */
 import { SPECIES } from './species.js';
 import { THEMES_INFO } from './upgrades.js';
+import { HELPERS } from './helpers.js';
+import { friendLevel } from './traits.js';
 
 const ownedThemes = (s) => s.themesOwned.length;
 const stat = (k) => (s) => s.stats[k] || 0;
@@ -26,8 +28,8 @@ export const ACHIEVEMENTS = [
     stat('collected'), [20, 250, 1500], [{ coins: 40 }, { coins: 250 }, { coins: 800, pearls: 6 }]),
   ...tiers('breed', ['First love', 'Matchmaker', 'Family tree'], 'Breed fish {n} times',
     stat('bred'), [1, 10, 40], [{ coins: 60, pearls: 1 }, { coins: 250, pearls: 3 }, { coins: 700, pearls: 10 }]),
-  ...tiers('species', ['Curious', 'Naturalist', 'Marine biologist', 'Living encyclopedia'], 'Discover {n} species',
-    (s) => s.discovered.length, [4, 10, 20, 30], [{ coins: 80 }, { coins: 250, pearls: 3 }, { coins: 900, pearls: 8 }, { coins: 2500, pearls: 25 }]),
+  ...tiers('species', ['Curious', 'Naturalist', 'Marine biologist', 'Living encyclopedia', 'Keeper of every fin'], 'Discover {n} species',
+    (s) => s.discovered.length, [4, 10, 20, 35, 50], [{ coins: 80 }, { coins: 250, pearls: 3 }, { coins: 900, pearls: 8 }, { coins: 2500, pearls: 25 }, { coins: 8000, pearls: 60 }]),
   ...tiers('shiny', ['Something sparkly', 'Shiny collector'], 'Hatch {n} rare shiny fish',
     stat('shiny'), [1, 5], [{ pearls: 5 }, { coins: 500, pearls: 12 }]),
   ...tiers('legend', ['Legend of the lagoon', 'Myth maker'], 'Hatch {n} legendary fish',
@@ -35,11 +37,33 @@ export const ACHIEVEMENTS = [
   ...tiers('decor', ['Cosy corner', 'Interior designer', 'Underwater palace'], 'Have {n} decorations in your tank',
     (s) => s.decor.length, [5, 12, 25], [{ coins: 50 }, { coins: 300, pearls: 3 }, { coins: 900, pearls: 10 }]),
   ...tiers('crowd', ['Company', 'Busy lagoon', 'Full house'], 'Have {n} fish in your tank at once',
-    stat('maxFish'), [3, 10, 20], [{ coins: 40 }, { coins: 300, pearls: 3 }, { coins: 900, pearls: 10 }]),
+    stat('maxFish'), [3, 10, 20, 35], [{ coins: 40 }, { coins: 300, pearls: 3 }, { coins: 900, pearls: 10 }, { coins: 2500, pearls: 20 }]),
   ...tiers('earn', ['Pocket money', 'Savings', 'Fortune'], 'Earn {n} coins from selling and treasures',
     stat('earned'), [500, 5000, 40000], [{ pearls: 2 }, { pearls: 5 }, { pearls: 15 }]),
   ...tiers('level', ['Getting started', 'Seasoned keeper', 'Lagoon legend'], 'Reach level {n}',
-    (s) => s.player.level, [10, 20, 30], [{ coins: 300 }, { coins: 1000, pearls: 5 }, { coins: 3000, pearls: 30 }]),
+    (s) => s.player.level, [10, 20, 30, 40, 50], [{ coins: 300 }, { coins: 1000, pearls: 5 }, { coins: 3000, pearls: 20 }, { coins: 5000, pearls: 30 }, { coins: 10000, pearls: 60 }]),
+  ...tiers('mythic', ['Myth come true', 'Mythic menagerie'], 'Hatch {n} mythic fish',
+    stat('mythic'), [1, 4], [{ coins: 2000, pearls: 25 }, { coins: 6000, pearls: 60 }]),
+  ...tiers('hybrid', ['Mix and match', 'Hybrid hobbyist'], 'Hatch {n} hybrid fish',
+    stat('hybrid'), [1, 4], [{ coins: 600, pearls: 8 }, { coins: 2000, pearls: 20 }]),
+  ...tiers('games', ['Playtime', 'Game night', 'Arcade champion'], 'Play {n} games with your fish',
+    stat('games'), [5, 50, 250], [{ coins: 60 }, { coins: 400, pearls: 4 }, { coins: 1500, pearls: 15 }]),
+  ...tiers('tricks', ['Clever fish', 'Trick trainer', 'Circus of the sea'], 'Teach your fish {n} tricks',
+    stat('tricks'), [1, 10, 30], [{ coins: 80, pearls: 1 }, { coins: 500, pearls: 5 }, { coins: 1500, pearls: 15 }]),
+  ...tiers('friends', ['Best friends', 'Beloved by all'], 'Have {n} best-friend fish',
+    (s) => s.fish.filter((f) => friendLevel(f.friendship || 0) >= 5).length, [1, 6], [{ coins: 500, pearls: 5 }, { coins: 2500, pearls: 25 }]),
+  ...tiers('contests', ['Showtime', 'Crowd favourite', 'Grand champion'], 'Win {n} contests',
+    stat('wins'), [1, 10, 30], [{ coins: 150, pearls: 2 }, { coins: 800, pearls: 8 }, { coins: 3000, pearls: 30 }]),
+  ...tiers('trophies', ['Trophy shelf', 'Hall of fame'], 'Win {n} different contest trophies',
+    (s) => Object.values(s.contests || {}).reduce((n, r) => n + (r.trophies?.length || 0), 0), [4, 12], [{ coins: 800, pearls: 8 }, { coins: 5000, pearls: 50 }]),
+  ...tiers('helpers', ['A little help', 'Busy workshop', 'Fully automated'], 'Own {n} different helpers',
+    (s) => Object.values(s.helpers || {}).filter((h) => h.tier > 0).length, [1, 5, HELPERS.length], [{ coins: 80 }, { coins: 600, pearls: 5 }, { coins: 3000, pearls: 30 }]),
+  ...tiers('medic', ['Fish doctor', 'Head of the hospital'], 'Treat {n} sick fish',
+    stat('treated'), [1, 10], [{ coins: 60 }, { coins: 500, pearls: 5 }]),
+  ...tiers('daily', ['Daily routine', 'Dedicated keeper', 'Lagoon regular'], 'Finish {n} daily tasks',
+    stat('tasks'), [10, 60, 300], [{ coins: 200, pearls: 2 }, { coins: 900, pearls: 10 }, { coins: 3000, pearls: 30 }]),
+  ...tiers('visitors', ['Welcoming host', 'Popular spot'], 'Meet {n} visitors',
+    stat('visitors'), [5, 40], [{ coins: 150, pearls: 2 }, { coins: 1000, pearls: 10 }]),
   {
     id: 'themes_all', group: 'themes', name: 'Every colour of the sea', desc: `Own all ${THEMES_INFO.length} tank themes`,
     progress: (s) => [ownedThemes(s), THEMES_INFO.length], reward: { coins: 800, pearls: 10 },

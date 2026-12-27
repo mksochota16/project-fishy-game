@@ -45,6 +45,7 @@ import { FishdexPanel } from './ui/fishdex.js';
 import { DailySystem } from './sim/daily.js';
 import { ContestSystem } from './sim/contests.js';
 import { VisitorSystem } from './sim/visitors.js';
+import { Tips } from './ui/tips.js';
 import { renderDaily, renderContests, dailyKey, contestsKey } from './ui/playTabs.js';
 import { Hospital } from './sim/illness.js';
 
@@ -97,6 +98,7 @@ export class Game {
     new DailySystem(this); // sets this.daily
     new ContestSystem(this); // sets this.contests
     new VisitorSystem(this); // sets this.visitors
+    new Tips(this); // sets this.tips
     this.play.addTab('daily', 'Daily', (el) => renderDaily(el, this));
     this.play.addTab('contests', 'Contests', (el) => renderContests(el, this));
     this.play.extraKey = () => dailyKey(this.state) + contestsKey(this.state);

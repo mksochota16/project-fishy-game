@@ -44,6 +44,7 @@ export class ShopPanel extends SidePanel {
 
   showTab(id) {
     this.tab = id;
+    this.game.events.emit('shop:tab', id);
     this.render();
     this.body.scrollTop = 0;
   }

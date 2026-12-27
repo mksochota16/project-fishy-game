@@ -310,6 +310,7 @@ export class BreedingSystem {
     }
     if (rare) st.stats.legendary++;
     if (sp.rarity === 'mythic') st.stats.mythic = (st.stats.mythic || 0) + 1;
+    if (sp.breed?.hybrid) st.stats.hybrid = (st.stats.hybrid || 0) + 1;
     game.events.emit('egg:hatched', f, e);
     game.events.emit('save:request');
   }
