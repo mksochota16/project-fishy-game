@@ -1,0 +1,184 @@
+/**
+ * Runs happiness, fun, friendship and tank cleanliness every frame (play time),
+ * and turns moods into behaviour: happy fish flip and sparkle, unhappy fish
+ * sulk near decorations. Also draws the algae on the glass.
+ */
+import { rand, chance, pick } from '../core/rng.js';
+import { TAU, clamp } from '../core/util.js';
+import { SAND_Y } from '../render/background.js';
+import { AlgaeLayer } from '../render/algae.js';
+import { HIDING_DECOR, TRICK_LEVEL } from '../data/traits.js';
+import {
+  tankContext, updateHappiness, updateCleanliness, addFun, addFriendship, UNHAPPY, VERY_HAPPY,
+} from './happiness.js';
+
+const PET_COOLDOWN = 90; // seconds between pets of the same fish
+
+export class WellbeingSystem {
+  constructor(game) {
+    this.game = game;
+    this.ctx = null;
+    this.ctxTimer = 0;
+    this.sparkles = [];
+    this.algae = new AlgaeLayer();
+    this.filter = 1;          // machines (filter) lower this
+    this.pendingSad = [];
+    game.systems.push(this);
+    game.drawAboveFish.push((ctx, t) => this.drawSparkles(ctx, t));
+    game.drawOnGlass.push((ctx) => this.drawAlgae(ctx));
+
+    const ev = game.events;
+    const curious = () => { if (game.state) game.state.curiousUntil = Date.now() + 30 * 60e3; };
+    ev.on('decor:changed', curious);
+    ev.on('theme:bought', curious);
+    ev.on('state:loaded', () => { this.ctx = null; this.algae.count = -1; });
+    ev.on('fish:unhappy', (f) => this.queueSad(f));
+    ev.on('fish:friendship', (f, lvl, name) => {
+      const extra = lvl === TRICK_LEVEL ? ' They can now learn tricks.' : lvl === 5 ? ' Best friends drop extra-valuable treasures.' : '';
+      game.toasts.show(`${f.name} is now your ${name.toLowerCase()}!${extra}`, { icon: 'heart', tone: 'good', ms: 5000 });
+      ev.emit('save:request');
+    });
+    ev.on('fish:ate', (f, food) => {
+      // a liked treat, or any treat for a greedy fish, is fun
+      if (food.type === 'flakes') return;
+      const liked = (f.likes || []).some((l) => l.kind === 'food' && l.id === food.type);
+      if (liked || f.personality === 'greedy') addFun(f, liked ? 12 : 6, ev);
+    });
+  }
+
+  get state() { return this.game.state; }
+
+  queueSad(f) {
+    this.pendingSad.push(f.name);
+    if (this.pendingSad.length > 1) return;
+    setTimeout(() => {
+      const names = this.pendingSad;
+      this.pendingSad = [];
+      const who = names.length === 1 ? `${names[0]} is` : names.length === 2 ? `${names[0]} and ${names[1]} are` : `${names.length} fish are`;
+      this.game.toasts.show(`${who} feeling down. Feed, play, clean or decorate to cheer them up.`, { icon: 'sad', ms: 5500 });
+    }, 2000);
+  }
+
+  /** Tap "Pet" in the info panel: a little fun and friendship, with a cooldown. */
+  pet(f) {
+    const now = performance.now() / 1000;
+    if (f.m.petAt && now - f.m.petAt < PET_COOLDOWN) {
+      this.game.toasts.show(`${f.name} just had a cuddle. Try again in a moment.`, { icon: 'heart', ms: 2200 });
+      return false;
+    }
+    f.m.petAt = now;
+    addFun(f, 8, this.game.events);
+    addFriendship(f, 3, this.game.events);
+    f.m.pulse = 1;
+    for (let i = 0; i < 5; i++) this.game.breeding?.spawnHeart(f.m.x + rand(-20, 20), f.m.y - 20 * f.m.size);
+    this.game.events.emit('fish:petted', f);
+    return true;
+  }
+
+  update(dt, simDt, t) {
+    const st = this.state;
+    this.ctxTimer -= dt;
+    if (!this.ctx || this.ctxTimer <= 0) {
+      this.ctxTimer = 1;
+      this.ctx = tankContext(st);
+      this.ctx.comfortBonus = this.game.helpers?.comfortBonus?.() || 0;
+      this.checkAlgaeWarning();
+    }
+    for (const f of st.fish) updateHappiness(f, simDt, this.ctx, this.game.events);
+    updateCleanliness(st, simDt, this.filter);
+    this.behave(dt, t);
+
+    for (let i = this.sparkles.length - 1; i >= 0; i--) {
+      const s = this.sparkles[i];
+      s.t += dt;
+      s.y -= 10 * dt;
+      if (s.t > s.life) this.sparkles.splice(i, 1);
+    }
+  }
+
+  checkAlgaeWarning() {
+    const st = this.state, c = st.cleanliness;
+    if (c < 50 && !st.flags.algaeWarned) {
+      st.flags.algaeWarned = true;
+      this.game.toasts.show('The glass is turning green. Play Glass cleaning to wipe it off!', { icon: 'brush', ms: 5500 });
+    } else if (c > 75 && st.flags.algaeWarned) st.flags.algaeWarned = false;
+  }
+
+  /** Happy flips and sparkles; unhappy fish sulk by a decoration. */
+  behave(dt, t) {
+    const game = this.game, st = this.state;
+    for (const f of st.fish) {
+      const m = f.m;
+      const h = f.happiness;
+      // flips (a full roll), animated through m.roll
+      if (m.flipT !== undefined) {
+        m.flipT += dt / 0.9;
+        const k = Math.min(1, m.flipT);
+        m.roll = (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2) * TAU * m.facing;
+        if (m.flipT >= 1) { m.flipT = undefined; m.roll = 0; }
+      } else if (h >= VERY_HAPPY && !m.foodId && !m.goal && f.growth > 0.15 && chance(dt / 45)) {
+        m.flipT = 0;
+        for (let i = 0; i < 3; i++) this.spawnSparkle(m.x + rand(-30, 30), m.y + rand(-20, 20));
+      }
+      if (h >= 85 && chance(dt * 0.25)) this.spawnSparkle(m.x + rand(-35, 35) * m.size, m.y + rand(-25, 15) * m.size);
+
+      // sulking: drift slowly to a decoration and hide there for a while
+      if (h < UNHAPPY && !m.foodId && (!m.goal || m.goalBy === 'sulk')) {
+        m.sulkT = (m.sulkT ?? rand(2, 6)) - dt;
+        if (m.sulkT <= 0) {
+          if (m.goalBy === 'sulk') {
+            m.goal = null; m.goalBy = null;
+            m.sulkT = rand(4, 8);
+          } else {
+            const spot = this.hideSpot();
+            if (spot) {
+              m.goal = { x: spot.x, y: spot.y, speed: 0.45 };
+              m.goalBy = 'sulk';
+            }
+            m.sulkT = rand(7, 12);
+          }
+        }
+      } else if (m.goalBy === 'sulk') {
+        m.goal = null; m.goalBy = null; m.sulkT = undefined;
+      }
+    }
+  }
+
+  hideSpot() {
+    const decor = this.state.decor;
+    if (!decor.length) return null;
+    const hiding = decor.filter((d) => HIDING_DECOR.has(d.type));
+    const d = pick(hiding.length ? hiding : decor);
+    const b = this.game.renderer.decorBox(d);
+    return { x: b.cx + rand(-0.35, 0.35) * b.w, y: clamp(b.by - b.h * rand(0.3, 0.7), 200, SAND_Y - 50) };
+  }
+
+  spawnSparkle(x, y) {
+    this.sparkles.push({ x, y, t: 0, life: rand(0.6, 1.1), s: rand(4, 8) });
+  }
+
+  drawSparkles(ctx) {
+    for (const s of this.sparkles) {
+      const k = s.t / s.life;
+      const r = s.s * Math.sin(k * Math.PI);
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(k * 2);
+      ctx.fillStyle = `rgba(255,250,200,${0.9 * (1 - k * 0.5)})`;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU, rr = i % 2 ? r * 0.35 : r;
+        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  drawAlgae(ctx) {
+    if (!this.state) return;
+    if (!this.wiping) this.algae.update(this.state.cleanliness, this.game.renderer.worldW);
+    this.algae.draw(ctx);
+  }
+}

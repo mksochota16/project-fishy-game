@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Import check</title></head>
+<body style="font:14px monospace;padding:10px">
+<pre id="out">checking…</pre>
+<script>
+  // Loads every module and prints the first import/syntax error (headless screenshots can't show the console).
+  const hold = new URLSearchParams(location.search).get('hold');
+  if (hold) document.write(`<img src="/__delay?ms=${Number(hold)}" hidden alt="">`);
+</script>
+<script type="module">
+const out = document.getElementById('out');
+const q = new URLSearchParams(location.search).get('m');
+const mods = q ? q.split(',').map((m) => '../src/' + m) : ['../src/game.js', '../src/save/schema.js', '../src/save/saveManager.js', '../src/ui/settings.js'];
+const lines = ['started'];
+out.textContent = lines.join('\n');
+for (const m of mods) {
+  try { await import(m); lines.push('ok   ' + m); out.textContent = lines.join('\n'); }
+  catch (e) { lines.push('FAIL ' + m + '\n  ' + e.name + ': ' + e.message + '\n  ' + (e.fileName || '') + ':' + (e.lineNumber || '') + '\n' + (e.stack || '')); }
+}
+out.textContent = lines.join('\n');
+</script>
+</body></html>

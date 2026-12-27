@@ -35,6 +35,10 @@ import { Tank } from '../src/sim/tank.js';
 import { ACHIEVEMENTS, achStatus, visibleAchievements, readyCount } from '../src/data/achievements.js';
 import { unlocksAt } from '../src/sim/progression.js';
 import { breedStatus, canPair, rollOffspring, fixCooldowns } from '../src/sim/breeding.js';
+import {
+  tankContext, happinessTarget, updateHappiness, updateCleanliness, addFun, treasureIntervalFactor,
+} from '../src/sim/happiness.js';
+import { friendLevel, FRIEND_LEVELS, PERSONALITY_IDS } from '../src/data/traits.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
@@ -314,7 +318,7 @@ test('offspring: ~5% shiny, legendary only when its condition is met', () => {
   let shiny = 0, legendary = 0;
   for (let i = 0; i < 4000; i++) {
     const o = rollOffspring(st, a, b);
-    if (o.variant === 'shiny') shiny++;
+    if (o.shiny) shiny++;
     if (o.speciesId !== 'sunny_dotfish') legendary++;
   }
   assert(legendary === 0, 'legendary without condition');
@@ -335,11 +339,11 @@ test('cooldowns survive a clock moved backwards', () => {
 test('eggs survive a save round-trip and junk eggs are dropped', () => {
   const st = newGameState();
   st.eggs = [
-    { id: 'e1', speciesId: 'sunny_dotfish', variant: 'shiny', parentSpecies: 'sunny_dotfish', parents: ['a', 'b'], xf: 0.4, y: 820, progress: 0.5, hatchMin: 10 },
+    { id: 'e1', speciesId: 'sunny_dotfish', shiny: true, parentSpecies: 'sunny_dotfish', parents: ['a', 'b'], xf: 0.4, y: 820, progress: 0.5, hatchMin: 10 },
     { id: 'e2', speciesId: 'nope', parentSpecies: 'nope' },
   ];
   const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
-  assert(back.eggs.length === 1 && back.eggs[0].variant === 'shiny' && back.eggs[0].progress === 0.5, 'egg data');
+  assert(back.eggs.length === 1 && back.eggs[0].shiny === true && back.eggs[0].progress === 0.5, 'egg data');
 });
 
 // ---------- tank: decor, upgrades, themes, food ----------
@@ -458,9 +462,99 @@ test('achievements: unique ids, progress clamps, tiers unlock in order', () => {
   assert(back.achievements.feed_1 && back.stats.fed === 400, 'saved');
 });
 
+
+// ---------- happiness (2.0) ----------
+test('save v1 migrates: shiny variant becomes the shiny flag, new fields get defaults', () => {
+  const st = newGameState();
+  const v1 = JSON.parse(JSON.stringify(serialize(st)));
+  v1.version = 1;
+  v1.fish = v1.fish.map((f) => { const o = { ...f, variant: 'shiny' }; delete o.shiny; delete o.morph; delete o.happiness; delete o.personality; return o; });
+  delete v1.cleanliness;
+  delete v1.checksum;
+  const { state } = normalize(migrate(v1));
+  const f = state.fish[0];
+  assert(f.shiny === true && f.morph === 0, 'shiny/morph');
+  assert(f.happiness === 60 && PERSONALITY_IDS.includes(f.personality) && Array.isArray(f.likes), 'defaults');
+  assert(state.cleanliness === 100, 'cleanliness default');
+});
+
+test('happiness: care, play and comfort move the target', () => {
+  const st = newGameState();
+  const f = st.fish[0];
+  f.personality = 'lazy'; f.likes = [{ kind: 'decor', id: 'chest' }];
+  f.hunger = 10; f.health = 100; f.fun = 0;
+  const base = happinessTarget(f, tankContext(st));
+  f.fun = 100;
+  const played = happinessTarget(f, tankContext(st));
+  assert(Math.abs(played - base - 25) < 0.6, `fun adds 25: ${base} -> ${played}`);
+  f.hunger = 100;
+  assert(happinessTarget(f, tankContext(st)) < played - 35, 'starving hurts a lot');
+  f.hunger = 10;
+  st.cleanliness = 0;
+  assert(happinessTarget(f, tankContext(st)) <= played - 19, 'algae hurts');
+  st.cleanliness = 100;
+  st.decor.push({ id: 'x', type: 'chest', x: 0.5, d: 0.5, seed: 1, flip: false });
+  assert(happinessTarget(f, tankContext(st)) > played + 5, 'liked decoration helps');
+});
+
+test('happiness drifts slowly toward its target (play time only)', () => {
+  const st = newGameState();
+  const f = st.fish[0];
+  f.happiness = 20; f.fun = 100; f.hunger = 10; f.health = 100;
+  const ctx = tankContext(st);
+  const target = happinessTarget(f, ctx);
+  updateHappiness(f, 60, ctx);
+  assert(f.happiness > 20 && f.happiness < 23, `about 1.5/min up: ${f.happiness}`);
+  for (let i = 0; i < 200; i++) { f.fun = 100; updateHappiness(f, 60, ctx); } // keep playing
+  assert(Math.abs(f.happiness - target) < 15, `reaches target region: ${f.happiness} vs ${target}`);
+});
+
+test('fun drains over ~2 h; playful fish drain faster and gain more', () => {
+  const a = createFish('sunny_dotfish', { fun: 100 }); a.personality = 'lazy';
+  const b = createFish('sunny_dotfish', { fun: 100 }); b.personality = 'playful';
+  const ctx = tankContext(newGameState());
+  updateHappiness(a, 3600, ctx); updateHappiness(b, 3600, ctx);
+  assert(Math.abs(a.fun - 75) < 1 && Math.abs(b.fun - 25) < 1, `lazy ${a.fun}, playful ${b.fun}`);
+  a.fun = 0; b.fun = 0;
+  addFun(a, 20); addFun(b, 20);
+  assert(a.fun === 20 && b.fun === 30, 'playful gains 1.5x');
+});
+
+test('happiness effects: treasures, breeding block, friendship levels', () => {
+  const f = createFish('sunny_dotfish', { growth: 1, hunger: 10 });
+  f.happiness = 90; assert(treasureIntervalFactor(f) === 0.75, 'happy faster');
+  f.happiness = 20; assert(treasureIntervalFactor(f) === 1.5, 'unhappy slower');
+  assert(!breedStatus(f).ready && /unhappy/i.test(breedStatus(f).reason), 'unhappy fish cannot breed');
+  f.happiness = 60; assert(breedStatus(f).ready, 'content fish can breed');
+  assert(friendLevel(0) === 1 && friendLevel(FRIEND_LEVELS[4]) === 5 && friendLevel(FRIEND_LEVELS[2] - 1) === 2, 'levels');
+});
+
+test('very happy parents: more shiny babies', () => {
+  const st = newGameState();
+  const a = createFish('sunny_dotfish', { growth: 1, sex: 'm', happiness: 95 });
+  const b = createFish('sunny_dotfish', { growth: 1, sex: 'f', happiness: 95 });
+  let shiny = 0;
+  for (let i = 0; i < 4000; i++) if (rollOffspring(st, a, b).shiny) shiny++;
+  assert(shiny > 220 && shiny < 400, `~7.5% shiny: ${shiny}/4000`);
+});
+
+test('cleanliness drops ~100 over 3 h with 6 fish; the filter slows it', () => {
+  const st = newGameState();
+  while (st.fish.length < 6) st.fish.push(createFish('sunny_dotfish'));
+  updateCleanliness(st, 3 * 3600);
+  assert(st.cleanliness < 5, `dirty after 3 h: ${st.cleanliness}`);
+  st.cleanliness = 100;
+  updateCleanliness(st, 3 * 3600, 0.5);
+  assert(st.cleanliness > 45 && st.cleanliness < 60, `filter halves it: ${st.cleanliness}`);
+});
+
 for (const [name, fn] of queue) {
   const li = document.createElement('li');
-  try { await fn(); li.className = 'pass'; li.textContent = '✓ ' + name; pass++; }
+  try {
+    // one hanging test (e.g. IndexedDB stuck in a headless browser) must not block the rest
+    await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error('timed out after 6 s')), 6000))]);
+    li.className = 'pass'; li.textContent = '✓ ' + name; pass++;
+  }
   catch (e) { li.className = 'fail'; li.textContent = '✗ ' + name + ' — ' + e.message; fail++; }
   out.appendChild(li);
 }

@@ -1,7 +1,11 @@
 /**
  * Fish information panel: opens when a fish is tapped. Live-updates while open.
  */
-import { ICONS } from './icons.js';
+import { ICONS, moodFace } from './icons.js';
+import { DECOR_BY_TYPE } from '../data/decor.js';
+import { FOODS } from '../sim/food.js';
+import { PERSONALITIES, friendLevel, friendProgress, FRIEND_NAMES } from '../data/traits.js';
+import { happinessParts, moodWord } from '../sim/happiness.js';
 import { RARITY } from '../data/species.js';
 import { fishSaleValue, TREASURES } from '../data/economy.js';
 import { canProduce } from '../sim/treasures.js';
@@ -9,7 +13,7 @@ import { confirmDialog, detailsList } from './dialogs.js';
 import { FISH_ART, paletteFor } from '../render/fishArt.js';
 import {
   speciesOf, stageOf, STAGE_LABEL, secondsToNextStage, formatDuration, sizeCm,
-  hungerLabel, moodOf, BABY_END,
+  hungerLabel, BABY_END,
 } from '../sim/fish.js';
 
 export class FishPanel {
@@ -47,11 +51,19 @@ export class FishPanel {
           <div class="fp-bar-label"><span>${ICONS.heart} Health</span><em class="fp-health-note"></em></div>
           <div class="bar"><i class="fp-health bar-fill health"></i></div>
         </div>
-        <div class="fp-row"><span>Mood</span><b class="fp-mood"></b></div>
+        <div class="fp-bar-row">
+          <div class="fp-bar-label"><span><i class="fp-face"></i> Happiness</span><em class="fp-happy-note"></em></div>
+          <div class="bar"><i class="fp-happy bar-fill"></i></div>
+          <div class="fp-why"></div>
+        </div>
+        <div class="fp-row"><span>Personality</span><b class="fp-pers"></b></div>
+        <div class="fp-row"><span>Likes</span><b class="fp-likes"></b></div>
+        <div class="fp-row fp-friend-row"><span>Friendship</span><b class="fp-friend"></b></div>
         <div class="fp-row fp-treasure-row"><span>Treasure</span><b class="fp-treasure"></b></div>
         <div class="fp-extra"></div>
       </div>
       <div class="fp-actions">
+        <button class="btn btn-love fp-pet">${ICONS.heart} Pet</button>
         <button class="btn btn-ghost fp-sell"></button>
       </div>`;
     document.body.appendChild(this.el);
@@ -60,6 +72,11 @@ export class FishPanel {
     this.$('.panel-close').addEventListener('click', () => this.close());
     this.$('.fp-rename').addEventListener('click', () => this.rename());
     this.$('.fp-sell').addEventListener('click', () => this.sell());
+    this.$('.fp-pet').addEventListener('click', () => { if (this.fish) { this.game.wellbeing.pet(this.fish); this.refresh(); } });
+    this.$('.fp-pers').addEventListener('click', () => {
+      const p = PERSONALITIES[this.fish?.personality];
+      if (p) this.game.toasts.show(`${p.label}: ${p.desc}`, { icon: 'smile', ms: 4500 });
+    });
     this.extraRows = []; // other modules (breeding) add rows: (fish, container) => void
     // taps on the panel must not reach the aquarium
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -94,7 +111,7 @@ export class FishPanel {
     const sp = speciesOf(f);
     const notes = [];
     if (this.game.state.fish.length === 1) notes.push({ text: 'This is your last fish. Your lagoon will be empty until you buy another.', tone: 'warn' });
-    if (f.variant === 'shiny') notes.push({ text: 'This is a rare shiny fish!', tone: 'warn' });
+    if (f.shiny) notes.push({ text: 'This is a rare shiny fish!', tone: 'warn' });
     if (f.growth < 1) notes.push({ text: 'Fish are worth more once they are fully grown.' });
     const ok = await confirmDialog({
       title: `Sell ${f.name}?`,
@@ -142,7 +159,36 @@ export class FishPanel {
     // portrait shows the fish at a readable size, scaled a little by its stage
     const k = 1.25 * (0.75 + 0.25 * Math.min(1, f.growth / BABY_END));
     g.setTransform(k, 0, 0, k, c.width / 2 + 4, c.height / 2);
-    art(g, paletteFor(sp, f.variant), { tail: 0.15, fin: 0.5, blink: 0, t: 0, sad: 0 });
+    art(g, paletteFor(sp, f.morph || 0, f.shiny), { tail: 0.15, fin: 0.5, blink: 0, t: 0, sad: 0 });
+  }
+
+  refreshMood(f) {
+    const h = Math.round(f.happiness);
+    this.$('.fp-face').innerHTML = moodFace(h);
+    const bar = this.$('.fp-happy');
+    bar.style.width = `${h}%`;
+    bar.dataset.level = h >= 70 ? 'ok' : h >= 35 ? 'warn' : 'bad';
+    this.$('.fp-happy-note').textContent = `${moodWord(h)} · ${h}%`;
+    // the biggest reasons, good and bad
+    const ctx = this.game.wellbeing.ctx;
+    const why = this.$('.fp-why');
+    if (ctx) {
+      const parts = happinessParts(f, ctx).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 4);
+      const html = parts.map((q) => `<span class="why ${q.value > 0 ? 'up' : 'down'}">${q.label} ${q.value > 0 ? '+' : '−'}${Math.abs(q.value)}</span>`).join('');
+      if (why.innerHTML !== html) why.innerHTML = html;
+    }
+    const p = PERSONALITIES[f.personality];
+    this.$('.fp-pers').textContent = p ? p.label : '—';
+    this.$('.fp-likes').textContent = (f.likes || []).map((l) =>
+      l.kind === 'decor' ? (DECOR_BY_TYPE[l.id]?.name || l.id) : (FOODS[l.id]?.name || l.id)).join(', ') || '—';
+    const lvl = friendLevel(f.friendship);
+    const hearts = Array.from({ length: 5 }, (_, i) => `<i class="fh ${i < lvl ? 'on' : ''}">${ICONS.heart}</i>`).join('');
+    this.$('.fp-friend').innerHTML = `<span class="fh-row" title="${FRIEND_NAMES[lvl - 1]}">${hearts}</span>` +
+      (lvl < 5 ? `<span class="fh-next"><i style="width:${Math.round(friendProgress(f.friendship) * 100)}%"></i></span>` : '');
+    const cd = f.m?.petAt ? Math.max(0, 90 - (performance.now() / 1000 - f.m.petAt)) : 0;
+    const pet = this.$('.fp-pet');
+    pet.disabled = cd > 0;
+    pet.innerHTML = cd > 0 ? `${ICONS.heart} Pet (${Math.ceil(cd)}s)` : `${ICONS.heart} Pet`;
   }
 
   refresh() {
@@ -159,7 +205,7 @@ export class FishPanel {
     this.$('.fp-sex').title = f.sex === 'm' ? 'Male' : 'Female';
     const r = RARITY[sp.rarity];
     const rar = this.$('.fp-rarity');
-    rar.textContent = f.variant === 'shiny' ? `${r.label} · Shiny` : r.label;
+    rar.textContent = f.shiny ? `${r.label} · Shiny` : r.label;
     rar.style.background = r.color;
 
     this.$('.fp-age').textContent = formatDuration(f.ageSec);
@@ -183,7 +229,7 @@ export class FishPanel {
     this.$('.fp-health').style.width = `${Math.round(f.health)}%`;
     this.$('.fp-health').dataset.level = f.health < 30 ? 'bad' : f.health < 70 ? 'warn' : 'ok';
     this.$('.fp-health-note').textContent = `${Math.round(f.health)}%`;
-    this.$('.fp-mood').textContent = moodOf(f);
+    this.refreshMood(f);
 
     // treasure production
     const tr = TREASURES[sp.treasure.kind];

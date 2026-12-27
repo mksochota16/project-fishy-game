@@ -15,6 +15,8 @@ export const ICONS = {
   hunger: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#ffb347"/><path d="M7 11l3-3 2 2 3-1 2 3-3 3-3-1-2 2z" fill="#e8742a"/></svg>`,
   sprout: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V11" stroke="#3d8530" stroke-width="2.5" stroke-linecap="round"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8z" fill="#7cc45a"/><path d="M12 10c0-4 3-7 8-7 0 4-3 7-8 7z" fill="#5bab45"/></svg>`,
   warn: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z" fill="#ffb02e"/><path d="M12 9v5" stroke="#1d3a4f" stroke-width="2.5" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1.4" fill="#1d3a4f"/></svg>`,
+  smile: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffd166"/><circle cx="8.5" cy="10" r="1.5" fill="#6b4a12"/><circle cx="15.5" cy="10" r="1.5" fill="#6b4a12"/><path d="M7.5 14c2.4 3 6.6 3 9 0" stroke="#6b4a12" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="6.5" cy="13.5" r="1.6" fill="#ff9e8a" opacity=".6"/><circle cx="17.5" cy="13.5" r="1.6" fill="#ff9e8a" opacity=".6"/></svg>`,
+  sparkle: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z" fill="#ffd23f"/><circle cx="19" cy="4.5" r="1.6" fill="#ffd23f"/><circle cx="5" cy="19" r="1.2" fill="#ffd23f"/></svg>`,
   sad: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9fb3c8"/><circle cx="8.5" cy="10" r="1.5" fill="#1d3a4f"/><circle cx="15.5" cy="10" r="1.5" fill="#1d3a4f"/><path d="M8 17c2-2 6-2 8 0" stroke="#1d3a4f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`,
   gear: `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13.5 3h5l.8 3.6 2.6 1.1 3.1-2 3.5 3.5-2 3.1 1.1 2.6 3.6.8v5l-3.6.8-1.1 2.6 2 3.1-3.5 3.5-3.1-2-2.6 1.1-.8 3.6h-5l-.8-3.6-2.6-1.1-3.1 2-3.5-3.5 2-3.1-1.1-2.6L3 18.5v-5l3.6-.8 1.1-2.6-2-3.1 3.5-3.5 3.1 2 2.6-1.1z" fill="#1597b8"/><circle cx="16" cy="16" r="5" fill="#f7feff"/></svg>`,
   coin: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10" fill="#e8a412"/><circle cx="12" cy="11.5" r="10" fill="#ffd23f"/><circle cx="12" cy="11.5" r="6.8" fill="#ffe48a"/><path d="M12 7l1.3 2.9 3.1.3-2.4 2 .8 3.1L12 13.6l-2.8 1.7.8-3.1-2.4-2 3.1-.3z" fill="#f0b51e"/></svg>`,
@@ -46,3 +48,11 @@ export const ICONS = {
   male: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="14" r="6" stroke="#3a8fe0" stroke-width="3" fill="none"/><path d="M14.5 9.5L20 4M15 4h5v5" stroke="#3a8fe0" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   female: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6" stroke="#ef5d9c" stroke-width="3" fill="none"/><path d="M12 15v7M8.5 19h7" stroke="#ef5d9c" stroke-width="3" stroke-linecap="round"/></svg>`,
 };
+
+/** A small face whose mouth follows happiness (0–100). */
+export function moodFace(h) {
+  const k = Math.max(-1, Math.min(1, (h - 50) / 40));
+  const fill = h >= 70 ? '#ffd166' : h >= 35 ? '#ffe3a3' : '#9fb3c8';
+  const cy = 15 - k * 1.5, ctrl = cy + k * 5;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="${fill}"/><circle cx="8.5" cy="10" r="1.5" fill="#3a3a2a"/><circle cx="15.5" cy="10" r="1.5" fill="#3a3a2a"/><path d="M7.5 ${cy}Q12 ${ctrl} 16.5 ${cy}" stroke="#3a3a2a" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+}

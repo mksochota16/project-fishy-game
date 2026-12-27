@@ -71,3 +71,184 @@
 ### Kept from the spec as written
 All other spec content stays the same: the visual style rules, the swimming behaviour (natural, two-way movement that is attracted to food), the info panel fields, the shop tiles, the navigation items, the "no dead buttons" rule, and the quality bar.
 
+
+
+## 2.0 expansion (confirmed December 2026)
+
+The user confirmed these additions in three rounds of questions. Where they differ from the sections above, these win.
+
+### Happiness (0–100 per fish; tank average shown in the top bar)
+- **Target and drift.** Happiness moves toward a target at about 1 point per play-minute. The target is 50 plus:
+  - **care:** hungry −10, starving −30, sick −20, healthy and fed +10
+  - **play:** a per-fish `fun` meter, 0–100, adds up to +25. Minigames and petting fill it; it drains to 0 over about 2 h of play.
+  - **comfort:**
+    - decorations vs. capacity: up to +8
+    - a favourite decoration in the tank: +6
+    - crowded (over 85% of capacity): −10
+    - algae: 0 to −20
+  - **social and personality:** schooling species with 3+ of their kind +10, alone −10; personality modifiers below.
+- **Personalities** (random per fish; each species has a weighted range shown in the Fishdex):
+  - playful: fun drains 1.5× faster, minigames give 1.5× more
+  - shy: needs a hiding spot (cave, plants, rocks) +8, dislikes crowding at 2×
+  - greedy: hunger penalties are 1.5×, premium food gives +fun
+  - lazy: fun drains at 0.5×
+  - social: +1 per other fish, up to +10
+  - curious: +8 for 30 min after decorations change or a theme switch
+  - Each fish also has 1–2 **likes** (a decoration type or a food).
+- **Effects:**
+  - **happiness 70 and up:** treasures come 25% faster with a better chance of rarer kinds; playful idle behaviour (flips, sparkles).
+  - **80 and up:** +1 egg and ×1.5 shiny and rare-fish chance.
+  - **below 35:** no breeding, treasures 50% slower, sulks near decorations.
+- **Friendship (levels 1–5 per fish):**
+  - Points come from time spent at happiness 60+ and from minigames.
+  - Level 3 unlocks a trick slot. Level 5 is "Best friend": +25% treasure value and a heart badge.
+  - Friendship never drops.
+- **Cleanliness (tank, 100 → 0):** drops over about 3 h of play, faster with more fish. It shows as green algae spots and a tint. It feeds into happiness and the risk of illness.
+
+### Minigames: a new "Play" panel (tabs: Games · Daily · Contests)
+Each game lasts 30–90 s on the live tank. Rewards: fun and friendship for the fish involved, plus small coins and XP. Playing the same game again within 10 min gives less.
+1. **Light chase:** drag a glowing dot and fish chase it. Points when fish touch it.
+2. **Bubble pop:** fish blow bubbles in a rhythm; tap them in time for combos.
+3. **Glass cleaning:** a scratch-off wipe of algae. Restores cleanliness, and chosen fish get a big fun boost from it.
+4. **Hoop training:** pick a fish, then drag it through the hoops that appear. Clearing a course teaches a **trick** (loop, spin, splash-jump, wave, barrel roll, dance). Fish with friendship 3+ perform learned tricks on their own when happy. Tricks count in contests.
+5. **Shell memory:** a fish hides a pearl under one of 3–5 shells that shuffle; find it. Rounds get harder.
+6. **Catch the food:** steer a fish left and right to catch falling treats and dodge pebbles.
+
+### Automation: Shop → new "Helpers" tab
+Every helper has tiers and an on/off switch. Helpers only act while the game is open.
+- **Creatures** (living and animated in the tank; they don't count toward fish capacity):
+  - Hermit crab: walks the sand and collects treasures.
+  - Snail: eats algae.
+  - Cleaner shrimp: plays with idle fish and keeps their fun topped up.
+  - Octopus: pairs ready same-species couples. Options: only starred fish; stop when the tank is nearly full.
+  - Seahorse nurse: treats sick fish from your medicine stock.
+- **Machines:**
+  - Auto-feeder (existing): adds tiers and an option to use premium food.
+  - Filter: algae builds at ×0.5, or ×0.25 at the next tier.
+  - Bubble toy: a small fun boost every few minutes.
+  - Incubator: eggs hatch 50% faster.
+  - Treasure sorter: auto-sells the treasure kinds you pick.
+- **Gadgets:**
+  - Food timer: feeds only fish that are actually hungry.
+  - Mood lamp: a +5 comfort aura.
+  - Egg alarm: a gentle toast when an egg is about to hatch.
+
+### Fish roster: 50 in total (#001–#050)
+- **18 new shop fish** (30 in the shop), unlocked across levels 2–46, each with its own silhouette and swim style:
+  - **New swim styles:** bottom-hop, jelly-pulse, upright, glide, hide-in-cave.
+  - **The fish:**
+
+    | Fish | Rarity | Level | Notes |
+    |---|---|---|---|
+    | Pebble Goby | common | 2 | sits on the sand and hops |
+    | Mint Molly | common | 3 | |
+    | Ember Wrasse | common | 4 | |
+    | Tigerstripe Barb | common | 6 | |
+    | Puffer Pom | uncommon | 8 | puffs up when tapped |
+    | Curly Seahorse | uncommon | 9 | upright |
+    | Glass Angel | uncommon | 11 | |
+    | Jelly Bell | uncommon | 13 | pulses, nocturnal glow |
+    | Flutterfin Butterfly | uncommon | 14 | |
+    | Paddle Turtle | rare | 16 | |
+    | Sapphire Tang | rare | 19 | |
+    | Thorny Lionet | rare | 23 | |
+    | Lantern Angler | rare | 26 | glowing lure, nocturnal |
+    | Speckled Moray | rare | 29 | hides in caves |
+    | Paintbox Dragonet | rare | 32 | |
+    | Hammer Pup | rare | 36 | |
+    | Giant Sunfloat | rare | 40 | |
+    | Velvet Manta | rare | 46 | glides |
+
+- **16 new rare fish** (20 breeding-only in total), plus a new top rarity, **Mythic**. Conditions are checked when the eggs are laid, and a matching egg glimmers.
+  - Legendary: 15% chance when the conditions are met. Mythic: 5%. Happiness and krill boost both.
+  - **Legendary:**
+
+    | Fish | Parents | Conditions |
+    |---|---|---|
+    | Phoenix Wrasse | Ember Wrasse | Volcano decoration + Volcanic theme |
+    | Moonlit Jelly | Jelly Bell | laid at night (22:00–05:00) |
+    | Snowdrift Angel | Glass Angel | Arctic theme, in December–February |
+    | Twin-tail Seahorse | Curly Seahorse | both parents friendship 4+ |
+    | Pearl Turtle | Paddle Turtle | clam + treasure chest in the tank, cleanliness 90+ |
+    | Harlequin Puffer | hybrid: Puffer Pom × Spotted Boxfish | — |
+    | Neon Dartling | hybrid: Stripe Dart × Lantern Tetra | at night |
+    | Royal Tang | Sapphire Tang | both parents happiness 90+, on a weekend |
+
+  - **Mythic:**
+
+    | Fish | Parents | Conditions |
+    |---|---|---|
+    | Abyss King | Lantern Angler | Twilight theme, new moon, at night |
+    | Celestial Manta | Velvet Manta | full moon, both parents happiness 90+ |
+    | Aurora Dragonet | Paintbox Dragonet | both parents shiny, at dawn (05:00–07:00) |
+    | Deep Leviathan | hybrid: Ribbon Eel × Speckled Moray | Sunken City theme + shipwreck |
+    | Solar Sunfloat | Giant Sunfloat | June–August, 11:00–14:00, cleanliness 90+ |
+    | Storm Hammer | Hammer Pup | only Hammer Pups in the tank, both parents friendship 5 |
+    | Prismfin | hybrid: Rainbow Fanfin × Crystal Finling | — |
+    | Crowned Grouper | Pearlback Grouper | both parents friendship 5, level 45+, 20+ decorations |
+
+- **Moon phase** is calculated from the date, so it needs no network.
+- **Hybrid pairing:** cross-species pairing is allowed only for listed hybrid pairs. Other cross-species pairs get "Not interested".
+
+### Inherited colours
+- Every species has 3 **morphs** (base plus two named ones, e.g. "Sunset" and "Midnight").
+- **Shiny** becomes a separate flag that adds sparkle and a palette lift.
+- A baby gets one parent's morph (45% each) or mutates to a random morph (10%).
+- Shiny chance: 5% normally, 25% if a parent is shiny.
+- Fishdex variants: 3 morphs × shiny = 6 per species.
+- Old saves: the `variant: 'shiny'` value becomes `morph: 0, shiny: true`.
+
+### Fish hospital
+- **Illnesses:**
+  - Fin rot: from long hunger or a dirty tank.
+  - Spotty itch: from a dirty tank.
+  - Bubble hiccups: rare and random, and stops treasures.
+- **Symptoms are visible:** ragged fins, spots, or hiccup bubbles.
+- An untreated illness drains health slowly, down to a minimum of 30. It never kills a fish on its own.
+- **Medicine:** bought in Shop → Food (renamed "Food & care"). Use it from the fish panel's "Treat" button, or let the seahorse nurse do it.
+
+### Fishdex (replaces the Collection's Fish tab; nav button "Fishdex")
+- **Grid:** numbered cards #001–#050. Undiscovered fish show as silhouettes; states are "seen" (via a visitor or a contest) and "owned".
+- **Entry page:**
+  - animated portrait and description
+  - stats: size, speed, growth time, rarity, temperament (personality range), favourite decorations and food
+  - how to get it
+  - records: owned now, ever owned, bred, biggest, first found
+  - variants grid: 3 morphs × shiny
+- **Hints reveal in steps** for rare fish:
+  - "???"
+  - the parents, once you own an adult of the parent species
+  - one condition, at a set level or for pearls
+  - the full recipe, for more pearls
+- **Completion rewards:** 25 / 50 / 75 / 100% discovered, plus a badge per species with all 6 variants found.
+
+### Extras
+- **Day and night:**
+  - Lighting follows the device clock: dawn glow, day, warm evening, night.
+  - At night most fish sleep (slow, "Zzz") while nocturnal fish glow.
+  - A Settings option keeps it always day.
+- **Daily tasks:**
+  - 3 tasks a day from a pool, e.g. "Play Bubble pop twice" or "Collect 10 shells".
+  - They refresh at local midnight and give coins, pearls and XP.
+  - No streaks, and nothing is lost by skipping a day.
+- **Visitors and events** (every ~8–15 min of play, never during panels, dialogs or the tutorial):
+  - travelling merchant fish: rare decorations, medicine, a morph potion, a mystery egg
+  - drifting treasure chest
+  - wild school passing through: tap fish for coins
+  - bubble storm
+  - lost baby: a free fish asks to stay
+- **Contests** (Play → Contests):
+  - Beauty show: scores size, morph and shiny, happiness, friendship.
+  - Speed race: animated; scores species speed, friendship and training.
+  - Trick show: scores the tricks a fish knows.
+  - Bronze → Silver → Gold → Champion tiers, an entry fee, and one entry per contest every 2 h of real time.
+  - Prizes: coins, pearls, and **trophy decorations**.
+- **More decorations and themes:**
+  - 4 new themes: Arctic Shelf, Volcanic Vents, Sunken City, Candy Reef.
+  - About 20 new decorations, with themed sets (ice crystals, lava rocks, bubbling vent, columns, statue head, candy coral, lollipop kelp) plus trophies.
+
+### Progression
+- MAX_LEVEL rises 30 → 50, with the XP curve retuned to about 2–3 months of casual play.
+- The unlock table covers almost every level; the unlock-coverage test allows at most 5 empty levels.
+- Capacity goes up to 40 fish and 45 decorations.
+- New achievements cover minigames, friendship, the Fishdex, contests, helpers and hybrids.

@@ -11,13 +11,15 @@ import { clamp } from '../core/util.js';
 import { TREASURES } from '../data/economy.js';
 import { THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
 import { SAND_Y } from '../render/background.js';
+import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
 
 export const SAVE_FORMAT = 'fishy-lagoon-save';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
-const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'variant', 'growth', 'ageSec', 'hunger', 'health',
+const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'morph', 'shiny', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
-  'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil'];
+  'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil',
+  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
 export function newGameState(now = Date.now()) {
@@ -37,6 +39,8 @@ export function newGameState(now = Date.now()) {
     theme: 'lagoon',
     inventory: {},
     discovered: ['sunny_dotfish'],
+    cleanliness: 100,
+    curiousUntil: 0,
     upgrades: { fishCap: 0, decorCap: 0, autoFeeder: false },
     themesOwned: ['lagoon'],
     decorStore: {},
@@ -110,7 +114,8 @@ export function normalize(data) {
       id: typeof f.id === 'string' ? f.id : d.id,
       name: typeof f.name === 'string' && f.name.trim() ? f.name.slice(0, 16) : d.name,
       sex: f.sex === 'm' || f.sex === 'f' ? f.sex : d.sex,
-      variant: typeof f.variant === 'string' ? f.variant : 'base',
+      morph: Math.floor(num(f.morph, 0, 0, 2)),
+      shiny: !!f.shiny,
       growth: num(f.growth, 0, 0, 1),
       ageSec: num(f.ageSec, 0, 0),
       hunger: num(f.hunger, 20, 0, 100),
@@ -127,6 +132,16 @@ export function normalize(data) {
       boostUntil: num(f.boostUntil, 0, 0),
       loveUntil: num(f.loveUntil, 0, 0),
       growUntil: num(f.growUntil, 0, 0),
+      personality: PERSONALITIES[f.personality] ? f.personality : d.personality,
+      likes: Array.isArray(f.likes)
+        ? f.likes.filter((l) => l && ((l.kind === 'decor' && DECOR_ART[l.id]) || (l.kind === 'food' && LIKE_FOODS.includes(l.id)))).slice(0, 2)
+        : d.likes,
+      happiness: num(f.happiness, 60, 0, 100),
+      fun: num(f.fun, 50, 0, 100),
+      friendship: num(f.friendship, 0, 0, 5000),
+      illness: f.illness && typeof f.illness.id === 'string' ? { id: f.illness.id, since: num(f.illness.since, 0, 0) } : null,
+      tricks: Array.isArray(f.tricks) ? f.tricks.filter((t) => typeof t === 'string').slice(0, 8) : [],
+      starred: !!f.starred,
     });
   }
   // a dead (health 0) fish should not be restored
@@ -163,7 +178,8 @@ export function normalize(data) {
       .map((e) => ({
         id: typeof e.id === 'string' ? e.id : newId(),
         speciesId: e.speciesId,
-        variant: e.variant === 'shiny' ? 'shiny' : 'base',
+        morph: Math.floor(num(e.morph, 0, 0, 2)),
+        shiny: !!e.shiny,
         parentSpecies: e.parentSpecies,
         parents: Array.isArray(e.parents) ? e.parents.slice(0, 2) : [],
         xf: num(e.xf, 0.5, 0, 1),
@@ -172,6 +188,8 @@ export function normalize(data) {
         hatchMin: num(e.hatchMin, SPECIES_BY_ID[e.speciesId].hatchMin, 1, 600),
       })),
     theme: THEME_BY_ID[data.theme] ? data.theme : 'lagoon',
+    cleanliness: num(data.cleanliness, 100, 0, 100),
+    curiousUntil: num(data.curiousUntil, 0, 0),
     treasures: (Array.isArray(data.treasures) ? data.treasures : [])
       .filter((t) => t && TREASURES[t.kind])
       .slice(0, 60)

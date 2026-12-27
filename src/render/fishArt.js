@@ -297,9 +297,35 @@ export function palePalette(pal, key, amount) {
   return out;
 }
 
-export function paletteFor(species, variant = 'base') {
-  const set = PALETTES[species.art] || PALETTES2[species.art];
-  if (!set) return null;
-  if (species.palette && set[species.palette]) return set[species.palette];
-  return set[variant] || set.base;
+const liftCache = new Map();
+/** A brighter, pinker "shiny" take on a palette, for morphs without a hand-made shiny. */
+function shinyLift(pal, key) {
+  let out = liftCache.get(key);
+  if (!out) {
+    out = {};
+    for (const [k, v] of Object.entries(pal)) out[k] = typeof v === 'string' && v[0] === '#' ? mixHex(v, '#ffd6f2', 0.35) : v;
+    out.shimmer = true;
+    liftCache.set(key, out);
+  }
+  return out;
 }
+
+/**
+ * Palette for a species colour morph (0 = base, 1/2 = inherited morphs `m1`/`m2`)
+ * and the separate shiny flag. Breeding-only species with a fixed `palette` keep it.
+ * (Old callers may still pass 'shiny'/'base' as the second argument.)
+ */
+export function paletteFor(species, morph = 0, shiny = false) {
+  if (typeof morph === 'string') { shiny = morph === 'shiny'; morph = 0; }
+  const set = PALETTES[species.art] || PALETTES2[species.art] || PALETTES_EXTRA[species.art];
+  if (!set) return null;
+  let base = set.base;
+  if (species.palette && set[species.palette]) base = set[species.palette];
+  else if (morph && set['m' + morph]) base = set['m' + morph];
+  if (!shiny) return base;
+  if (!morph && !species.palette && set.shiny) return set.shiny;
+  return shinyLift(base, `${species.art}|${species.palette || morph}`);
+}
+
+/** Extra palette sets registered by later art modules. */
+export const PALETTES_EXTRA = {};

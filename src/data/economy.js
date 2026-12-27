@@ -64,7 +64,8 @@ export function fishSaleValue(f) {
   const health = 0.5 + 0.5 * (f.health / 100);
   let coins = sp.sellBase * stage * health;
   let pearls = 0;
-  if (f.variant === 'shiny') { coins *= 3; pearls += 2; }
+  if (f.shiny) { coins *= 3; pearls += 2; }
+  if (f.morph) coins *= 1.3;
   if (sp.rarity === 'legendary') pearls += 5;
   return { coins: Math.max(1, Math.round(coins)), pearls };
 }

@@ -6,6 +6,7 @@
 import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
 import { rand, pick } from '../core/rng.js';
 import { clamp, approach } from '../core/util.js';
+import { randomPersonality, randomLikes } from '../data/traits.js';
 
 export const HUNGRY_AT = 60;        // shows as hungry
 export const SEEKS_FOOD_ABOVE = 15; // below this a fish ignores food (full)
@@ -43,7 +44,8 @@ export function createFish(speciesId, opts = {}) {
     speciesId,
     name: opts.name || randomName(opts.takenNames),
     sex: opts.sex || (Math.random() < 0.5 ? 'm' : 'f'),
-    variant: opts.variant || 'base',
+    morph: opts.morph ?? 0,               // colour morph 0..2 (inherited)
+    shiny: !!(opts.shiny || opts.variant === 'shiny'),
     growth: opts.growth ?? 0,
     ageSec: 0,
     hunger: opts.hunger ?? 20,
@@ -55,6 +57,14 @@ export function createFish(speciesId, opts = {}) {
     nextTreasureAt: 0,
     breedReadyAt: 0,
     parents: opts.parents || null,
+    personality: opts.personality || randomPersonality(speciesId),
+    likes: opts.likes || randomLikes(),
+    happiness: opts.happiness ?? 60,
+    fun: opts.fun ?? 50,
+    friendship: 0,                        // points; see data/traits.js friendLevel
+    illness: null,                        // { id, since } while ill
+    tricks: [],
+    starred: false,
   };
 }
 

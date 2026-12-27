@@ -5,7 +5,14 @@
 import { SAVE_VERSION } from './schema.js';
 
 const STEPS = {
-  // 1: (data) => ({ ...data, version: 2, newField: defaultValue }),
+  // v2: colour variant split into an inherited morph plus a separate shiny flag;
+  // new fields (happiness, personality, …) get defaults in normalize().
+  1: (data) => ({
+    ...data,
+    version: 2,
+    fish: (data.fish || []).map((f) => (f ? { ...f, morph: 0, shiny: f.variant === 'shiny' } : f)),
+    eggs: (data.eggs || []).map((e) => (e ? { ...e, morph: 0, shiny: e.variant === 'shiny' } : e)),
+  }),
 };
 
 export function migrate(data) {

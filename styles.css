@@ -713,3 +713,27 @@ body.tutorial-on .collect-all { display: none; }
   .tool-btn.active .tool-icon, .rotate-card svg { animation: none; }
   .panel, .toast { transition: none; }
 }
+
+/* ---------- happiness & friendship (fish panel) ---------- */
+.fp-face { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; }
+.fp-face svg { width: 100%; height: 100%; }
+.fp-why { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.why { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; }
+.why.up { background: #e3f7d9; color: #3d7f2b; }
+.why.down { background: #ffe6e0; color: #b4472f; }
+.fp-pers { cursor: help; text-decoration: underline dotted rgba(0,0,0,.3); text-underline-offset: 3px; }
+.fp-likes { text-align: right; max-width: 60%; }
+.fp-friend { display: flex; align-items: center; gap: 6px; }
+.fh-row { display: inline-flex; gap: 1px; }
+.fh { width: 14px; height: 14px; display: inline-block; filter: grayscale(1) opacity(.35); }
+.fh.on { filter: none; }
+.fh svg { width: 100%; height: 100%; }
+.fh-next { width: 34px; height: 6px; border-radius: 999px; background: #e3eef3; overflow: hidden; display: inline-block; }
+.fh-next i { display: block; height: 100%; background: #ff7aa8; border-radius: 999px; }
+.fp-pet:disabled { opacity: .6; }
+/* ---------- top bar mood ---------- */
+.tb-mood .tb-icon svg { width: 22px; height: 22px; }
+.tb-mood.dirty::after { content: ''; position: absolute; right: -2px; top: -2px; width: 10px; height: 10px; border-radius: 50%; background: #7bb35a; border: 2px solid #fff; }
+.tb-mood { position: relative; cursor: pointer; }
+button.tb-pill { border: 0; font: inherit; font-weight: 900; color: inherit; min-width: 64px; }
+.fp-pet svg { width: 18px; height: 18px; flex: none; }

@@ -10,6 +10,7 @@
  * Offspring: usually the parents' species; small chance of a rare shiny
  * colour variant; certain pairs can hatch a breeding-only legendary.
  */
+import { UNHAPPY, VERY_HAPPY } from './happiness.js';
 import { rand, randInt, chance } from '../core/rng.js';
 import { TAU } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
@@ -36,10 +37,14 @@ const CONDITIONS = {
   level20: ({ state }) => state.player.level >= 20,
 };
 
+/** Both parents very happy: +1 egg and better odds of shiny and rare babies. */
+export const veryHappyPair = (a, b) => (a.happiness ?? 60) >= VERY_HAPPY && (b.happiness ?? 60) >= VERY_HAPPY;
+
 export function breedStatus(f, now = Date.now()) {
   if (f.growth < 1) return { ready: false, reason: 'Needs to grow up first' };
   if (f.health < BREED_MIN_HEALTH) return { ready: false, reason: 'Needs to be healthy' };
   if (f.hunger >= BREED_MAX_HUNGER) return { ready: false, reason: 'Too hungry: feed first' };
+  if ((f.happiness ?? 60) < UNHAPPY) return { ready: false, reason: 'Too unhappy: play with them first' };
   const rest = (f.breedReadyAt || 0) - now;
   if (rest > 0) return { ready: false, reason: `Resting for ${formatDuration(rest / 1000)}`, restMs: rest };
   return { ready: true, reason: 'Ready to breed' };
@@ -60,15 +65,16 @@ export function readyPartners(state, f, now = Date.now()) {
 
 /** Decide what hatches from a pair. Pure apart from randomness. */
 export function rollOffspring(state, a, b, now = Date.now(), boost = 0) {
+  const happyBoost = veryHappyPair(a, b) ? 1.5 : 1;
   let speciesId = a.speciesId;
   for (const sp of SPECIES) {
     if (!sp.breedingOnly || sp.parent !== a.speciesId) continue;
     const cond = CONDITIONS[sp.condition];
-    if (cond && cond({ state, a, b, now }) && chance(LEGENDARY_CHANCE + boost)) { speciesId = sp.id; break; }
+    if (cond && cond({ state, a, b, now }) && chance((LEGENDARY_CHANCE + boost) * happyBoost)) { speciesId = sp.id; break; }
   }
-  const shinyParent = a.variant === 'shiny' || b.variant === 'shiny';
-  const pShiny = (shinyParent ? SHINY_CHANCE_SHINY_PARENT : SHINY_CHANCE) + boost * 0.5;
-  return { speciesId, variant: chance(pShiny) ? 'shiny' : 'base' };
+  const shinyParent = a.shiny || b.shiny;
+  const pShiny = (shinyParent ? SHINY_CHANCE_SHINY_PARENT : SHINY_CHANCE) * happyBoost + boost * 0.5;
+  return { speciesId, morph: 0, shiny: chance(pShiny) };
 }
 
 /** Reset cooldowns that point implausibly far into the future (clock moved back). */
@@ -175,7 +181,7 @@ export class BreedingSystem {
     const { a, b } = c;
     const game = this.game, st = game.state, now = Date.now();
     const sp = SPECIES_BY_ID[a.speciesId];
-    const n = randInt(sp.eggs[0], sp.eggs[1]);
+    const n = randInt(sp.eggs[0], sp.eggs[1]) + (veryHappyPair(a, b) ? 1 : 0);
     const boost = ((a.loveUntil || 0) > now || (b.loveUntil || 0) > now) ? 0.1 : 0;
     const worldW = game.renderer.worldW;
     const baseX = Math.min(worldW - 80, Math.max(80, c.meet.x));
@@ -185,7 +191,8 @@ export class BreedingSystem {
       st.eggs.push({
         id: newId(),
         speciesId: child.speciesId,
-        variant: child.variant,
+        morph: child.morph,
+        shiny: child.shiny,
         parentSpecies: a.speciesId,
         parents: [a.id, b.id],
         xf: (baseX + (i - (n - 1) / 2) * 26 + rand(-6, 6)) / worldW,
@@ -259,7 +266,7 @@ export class BreedingSystem {
     const game = this.game, st = game.state;
     st.eggs.splice(st.eggs.indexOf(e), 1);
     const x = e.xf * game.renderer.worldW;
-    const f = game.spawn(e.speciesId, { growth: 0, hunger: 25, variant: e.variant, parents: e.parents });
+    const f = game.spawn(e.speciesId, { growth: 0, hunger: 25, morph: e.morph || 0, shiny: !!e.shiny, parents: e.parents });
     f.m.x = x;
     f.m.y = e.y - 30;
     f.m.ty = e.y - 200;
@@ -268,13 +275,13 @@ export class BreedingSystem {
     game.xp(sp.rarity === 'legendary' ? XP_LEGENDARY : XP_HATCH);
     if (sp.rarity === 'legendary') {
       game.toasts.show(`Amazing! A legendary ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', ms: 8000 });
-    } else if (e.variant === 'shiny') {
+    } else if (e.shiny) {
       game.toasts.show(`A rare shiny ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', ms: 7000 });
     } else {
       game.toasts.show(`A baby ${sp.name} hatched! Meet ${f.name}.`, { icon: 'sprout', tone: 'good' });
     }
     st.stats.hatched++;
-    if (e.variant === 'shiny') {
+    if (e.shiny) {
       st.stats.shiny++;
       if (!st.shinies.includes(e.speciesId)) st.shinies.push(e.speciesId);
     }

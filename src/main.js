@@ -71,11 +71,14 @@ function setupParticles() {
 }
 
 async function loadOrCreate() {
-  await saves.claimTab();
-  await store.init();
+  // sandbox runs (?fresh) never read or write the real save, so they skip storage entirely
+  if (params.has('fresh')) saves.readOnly = true;
+  else {
+    await saves.claimTab();
+    await store.init();
+  }
   let state = null;
   let isNew = false;
-  if (params.has('fresh')) saves.readOnly = true;
   const raw = saves.readOnly ? null : await store.load();
   if (raw) {
     try {
@@ -167,7 +170,7 @@ function devHooks() {
       // spawn=species[:growth[:sex[:variant]]],...
       for (const id of params.get('spawn').split(',')) {
         const [sid, g, sex, variant] = id.split(':');
-        game.spawn(sid, { growth: g ? Number(g) : 1, hunger: 30, sex: sex || undefined, variant: variant || undefined });
+        game.spawn(sid, { growth: g ? Number(g) : 1, hunger: 30, sex: sex || undefined, shiny: variant === 'shiny', morph: /^m[12]$/.test(variant || '') ? Number(variant[1]) : 0 });
       }
     }
     if (params.has('treasures')) {
@@ -185,6 +188,13 @@ function devHooks() {
       st.shinies.push('sunny_dotfish');
     }
     if (params.has('foods')) st.foods = { shrimp: 5, krill: 3, golden: 2 };
+    if (params.has('clean')) st.cleanliness = Number(params.get('clean'));
+    if (params.has('happy')) {
+      // happy=N for all fish, or happy=a,b,c per fish
+      const vals = params.get('happy').split(',').map(Number);
+      st.fish.forEach((f, i) => { f.happiness = vals[Math.min(i, vals.length - 1)]; f.fun = f.happiness; });
+    }
+    if (params.has('friend')) st.fish.forEach((f) => { f.friendship = Number(params.get('friend')); });
     if (params.has('theme')) { st.themesOwned.push(params.get('theme')); game.tank.useTheme(params.get('theme')); }
     if (params.has('court')) {
       const n = st.fish.length;

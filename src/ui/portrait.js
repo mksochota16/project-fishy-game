@@ -21,7 +21,7 @@ function silhouette(pal, color) {
   return out;
 }
 
-export function drawPortrait(canvas, species, { variant = 'base', silhouette: sil = false, t = 1.2, fill = 0.8 } = {}) {
+export function drawPortrait(canvas, species, { variant = 'base', morph = 0, shiny = variant === 'shiny', silhouette: sil = false, t = 1.2, fill = 0.8 } = {}) {
   const g = canvas.getContext('2d');
   const w = canvas.width, h = canvas.height;
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -31,7 +31,7 @@ export function drawPortrait(canvas, species, { variant = 'base', silhouette: si
   const b = FISH_BOUNDS[species.art] || { rx: 50, ry: 35 };
   const k = Math.min((w * fill) / (2 * b.rx), (h * fill) / (2 * b.ry));
   g.setTransform(k, 0, 0, k, w / 2, h / 2);
-  let pal = paletteFor(species, variant);
+  let pal = paletteFor(species, morph, shiny);
   if (sil) pal = silhouette(pal, 'rgba(20,90,120,0.55)');
   art(g, pal, { tail: 0.15, fin: 0.6, phase: 2, blink: 0, t, sad: 0 });
   return true;

@@ -12,8 +12,13 @@ import { SAND_Y } from '../render/background.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { treasureValue, TREASURE_CAP_PER_FISH, TREASURE_CAP_TOTAL } from '../data/economy.js';
 import { newId } from './fish.js';
+import { treasureIntervalFactor, treasureUpgradeChance } from './happiness.js';
+import { friendLevel } from '../data/traits.js';
 
-const intervalMs = (sp) => sp.treasure.everyMin * 60000;
+/** A happy fish sometimes drops the next, rarer kind of treasure. */
+const UPGRADE = { coin: 'shell', shell: 'glowstone', glowstone: 'gem', gem: 'goldNugget' };
+
+const intervalMs = (sp, f) => sp.treasure.everyMin * 60000 * (f ? treasureIntervalFactor(f) : 1);
 
 export function canProduce(f) {
   return f.growth >= 1 && f.health >= 70 && f.hunger < 100;
@@ -23,10 +28,16 @@ function restY() { return SAND_Y + rand(6, 46); }
 
 function makeTreasure(f, sp, xf, y, landed) {
   const ry = restY();
+  const best = friendLevel(f.friendship || 0) >= 5;
+  let kind = sp.treasure.kind;
+  if (UPGRADE[kind] && Math.random() < treasureUpgradeChance(f) + (best ? 0.05 : 0)) kind = UPGRADE[kind];
+  let value = treasureValue(sp, kind);
+  if (kind === 'coin' && best) value = Math.round(value * 1.25);
+  if (kind === 'pearl' && best && Math.random() < 0.25) value = 2;
   return {
     id: newId(),
-    kind: sp.treasure.kind,
-    value: treasureValue(sp, sp.treasure.kind),
+    kind,
+    value,
     fishId: f.id,
     xf,
     y: landed ? ry : y,
@@ -54,7 +65,7 @@ export function catchUpTreasures(state, now = Date.now()) {
   let added = 0;
   for (const f of state.fish) {
     const sp = SPECIES_BY_ID[f.speciesId];
-    const iv = intervalMs(sp);
+    const iv = intervalMs(sp, f);
     if (!f.nextTreasureAt || f.nextTreasureAt - now > iv * 2) f.nextTreasureAt = now + iv * rand(0.5, 1); // unset or clock went back
     if (!canProduce(f)) continue;
     let mine = countFor(state, f.id);
@@ -71,7 +82,7 @@ export function catchUpTreasures(state, now = Date.now()) {
 
 /** Start every fish's treasure timer fresh (after import/restore: no free catch-up). */
 export function resetTreasureTimers(state, now = Date.now()) {
-  for (const f of state.fish) f.nextTreasureAt = now + intervalMs(SPECIES_BY_ID[f.speciesId]) * rand(0.5, 1);
+  for (const f of state.fish) f.nextTreasureAt = now + intervalMs(SPECIES_BY_ID[f.speciesId], f) * rand(0.5, 1);
 }
 
 export class TreasureSystem {
@@ -94,7 +105,7 @@ export class TreasureSystem {
       const now = Date.now();
       for (const f of state.fish) {
         const sp = SPECIES_BY_ID[f.speciesId];
-        const iv = intervalMs(sp);
+        const iv = intervalMs(sp, f);
         if (!f.nextTreasureAt || f.nextTreasureAt - now > iv * 2) f.nextTreasureAt = now + iv * rand(0.5, 1);
         if (now < f.nextTreasureAt || !canProduce(f)) continue;
         if (countFor(state, f.id) >= TREASURE_CAP_PER_FISH || state.treasures.length >= TREASURE_CAP_TOTAL) {

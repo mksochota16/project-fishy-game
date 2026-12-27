@@ -18,6 +18,7 @@ import { TreasureSystem, catchUpTreasures, resetTreasureTimers } from './sim/tre
 import { addXp } from './sim/progression.js';
 import { BreedingSystem } from './sim/breeding.js';
 import { Tank } from './sim/tank.js';
+import { WellbeingSystem } from './sim/wellbeing.js';
 import { FOODS } from './sim/food.js';
 import { Toasts } from './ui/toasts.js';
 import { FishPanel } from './ui/fishPanel.js';
@@ -52,6 +53,7 @@ export class Game {
     this.drawBehindFish = []; // extra draw hooks (eggs, …)
     this.drawAboveFish = [];  // extra draw hooks (hearts, …)
     this.drawAfterDecor = []; // decorate-mode highlights
+    this.drawOnGlass = [];    // algae and other things on the front glass
     this.foodType = 'flakes';
 
     this.toasts = new Toasts();
@@ -62,6 +64,7 @@ export class Game {
     this.hud = new Hud(this);
     this.breeding = new BreedingSystem(this);
     this.tank = new Tank(this);
+    this.wellbeing = new WellbeingSystem(this);
     this.decorate = new DecorateMode(this);
     addFoodSection(this);
     this.collection = this.registerPanel(new CollectionPanel(this));

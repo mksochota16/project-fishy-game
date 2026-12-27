@@ -107,8 +107,8 @@ export class Renderer {
     const art = FISH_ART[sp.art];
     if (!art) return;
     const dis = distress(fish);
-    const key = `${sp.art}|${sp.palette || fish.variant}`;
-    const pal = palePalette(paletteFor(sp, fish.variant), key, opts.dead ? 1 : dis);
+    const key = `${sp.art}|${sp.palette || ''}|${fish.morph || 0}|${fish.shiny ? 1 : 0}`;
+    const pal = palePalette(paletteFor(sp, fish.morph || 0, fish.shiny), key, opts.dead ? 1 : dis);
     const s = m.size * 0.9 * (1 + m.pulse * 0.08);
     ctx.save();
     if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
@@ -116,7 +116,7 @@ export class Renderer {
     const bob = Math.sin(t * 1.7 + m.bobPhase) * 2.2 * (1 - dis * 0.7);
     ctx.translate(m.x, m.y + bob + dis * 6);
     const upright = sp.swim === 'upright';
-    ctx.rotate(m.tilt * m.facing * (upright ? 0.25 : 1) + (opts.roll || 0));
+    ctx.rotate(m.tilt * m.facing * (upright ? 0.25 : 1) + (opts.roll || 0) + (m.roll || 0));
     // cartoon turn: squash horizontally through zero, never fully invisible
     const fx = Math.sign(m.face || 1) * Math.max(0.12, Math.abs(m.face));
     ctx.scale(fx * s, s * (opts.flipY || 1));
@@ -153,7 +153,8 @@ export class Renderer {
   drawIndicator(ctx, fish, t) {
     const weak = fish.health < 40;
     const hungry = fish.hunger >= HUNGRY_AT;
-    if (!weak && !hungry) return;
+    const sad = (fish.happiness ?? 60) < 35;
+    if (!weak && !hungry && !sad) return;
     const m = fish.m;
     const b = FISH_BOUNDS[speciesOfFish(fish).art] || { ry: 35 };
     const x = m.x + m.facing * 8;
@@ -174,6 +175,14 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(0, 6.5, 3, 0, TAU);
       ctx.fill();
+    } else if (!hungry) {
+      // unhappy: a little blue frowny face
+      ctx.fillStyle = '#5b8fd6';
+      ctx.beginPath(); ctx.arc(-4.5, -3, 2.2, 0, TAU); ctx.arc(4.5, -3, 2.2, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#5b8fd6';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 8, 6, -Math.PI * 0.8, -Math.PI * 0.2); ctx.stroke();
     } else {
       ctx.fillStyle = '#ff9a3c';
       for (const [fx, fy, r] of [[-5, -3, 4], [4, -5, 3.5], [1, 4, 4]]) {
@@ -215,6 +224,7 @@ export class Renderer {
 
     for (const fn of scene.game?.drawAboveFish || []) fn(ctx, t);
     scene.particles.drawBubbles(ctx);
+    for (const fn of scene.game?.drawOnGlass || []) fn(ctx, t);
     scene.treasures?.drawOverlay(ctx, t);
   }
 }

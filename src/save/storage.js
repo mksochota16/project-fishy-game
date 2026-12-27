@@ -12,6 +12,11 @@ const STORE = 'kv';
 const MAX_BACKUPS = 3;
 const BACKUP_EVERY_MS = 60 * 60 * 1000;
 
+/** Reject if `p` takes longer than `ms` (a stuck IndexedDB must never block the game). */
+function withTimeout(p, ms, what) {
+  return Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error(`${what} timed out`)), ms))]);
+}
+
 function openDb(name) {
   return new Promise((resolve, reject) => {
     if (!('indexedDB' in window)) { reject(new Error('IndexedDB unavailable')); return; }
@@ -59,8 +64,9 @@ export class SaveStore {
   }
 
   async init() {
-    try { this.db = await openDb(this.name); } catch (e) { this.lastError = e; this.db = null; }
-    try { if (navigator.storage?.persisted) this.persisted = await navigator.storage.persisted(); } catch { /* ignore */ }
+    // if IndexedDB doesn't answer, carry on with the localStorage copy
+    try { this.db = await withTimeout(openDb(this.name), 4000, 'Opening IndexedDB'); } catch (e) { this.lastError = e; this.db = null; }
+    try { if (navigator.storage?.persisted) this.persisted = await withTimeout(navigator.storage.persisted(), 2000, 'storage.persisted'); } catch { /* ignore */ }
   }
 
   /** Ask for persistent storage. Call from a user gesture: some browsers show a prompt. */
