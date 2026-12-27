@@ -34,6 +34,10 @@ import { MinigameManager } from './minigames/manager.js';
 import { LightChase } from './minigames/lightChase.js';
 import { BubblePop } from './minigames/bubblePop.js';
 import { GlassClean } from './minigames/glassClean.js';
+import { HoopTraining } from './minigames/hoops.js';
+import { ShellMemory } from './minigames/shellMemory.js';
+import { CatchFood } from './minigames/catchFood.js';
+import { TrickSystem } from './sim/tricks.js';
 
 const FOOD_SENSE_RADIUS = 520;   // world units a fish can notice food from
 const TAP_SLOP = 12;             // css px of movement still counted as a tap
@@ -74,7 +78,8 @@ export class Game {
     addFoodSection(this);
     this.collection = this.registerPanel(new CollectionPanel(this));
     this.minigames = new MinigameManager(this);
-    for (const G of [LightChase, BubblePop, GlassClean]) this.minigames.register(G);
+    for (const G of [LightChase, BubblePop, GlassClean, HoopTraining, ShellMemory, CatchFood]) this.minigames.register(G);
+    this.tricks = new TrickSystem(this);
     this.play = this.registerPanel(new PlayPanel(this));
     this.inputCapture = null; // a running minigame takes all taps
     this.onPanelClosed = () => { this.selectedId = null; };

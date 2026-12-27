@@ -235,6 +235,9 @@ function devHooks() {
           const g = mg.active;
           if (mid === 'chase') { const p = { x: W / 2 + Math.cos(s * 1.4) * W * 0.3, y: 400 + Math.sin(s * 2.1) * 150 }; s < 1 / 29 ? mg.down(p) : mg.move(p); }
           if (mid === 'bubbles' && g.bubbles.length && Math.round(s * 30) % 9 === 0) mg.down({ x: g.bubbles[0].x, y: g.bubbles[0].y });
+          if (mid === 'hoops') { const r = g.rings[g.next]; if (r) { (s < 1 / 29 ? mg.down : mg.move).call(mg, { x: r.x, y: r.y }); } }
+          if (mid === 'catch') { const it = g.items.filter((i) => i.kind !== 'pebble').sort((a, b) => b.y - a.y)[0]; if (it) mg.move({ x: it.x, y: 600 }); }
+          if (mid === 'memory' && g.phase === 'pick') mg.down({ x: g.shells.find((sh) => sh.slot === g.pearl).x, y: g.y() - 20 });
           if (mid === 'glass') { const row = Math.floor(s / 1.2); const p = { x: ((s % 1.2) / 1.2) * W, y: 60 + row * 110 }; (s % 1.2) < 1 / 29 ? mg.down(p) : mg.move(p); }
         }
       });

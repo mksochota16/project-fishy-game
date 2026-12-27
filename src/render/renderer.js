@@ -114,12 +114,12 @@ export class Renderer {
     if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
     // unwell fish sink a little lower and bob less
     const bob = Math.sin(t * 1.7 + m.bobPhase) * 2.2 * (1 - dis * 0.7);
-    ctx.translate(m.x, m.y + bob + dis * 6);
+    ctx.translate(m.x, m.y + bob + dis * 6 + (m.trickY || 0));
     const upright = sp.swim === 'upright';
     ctx.rotate(m.tilt * m.facing * (upright ? 0.25 : 1) + (opts.roll || 0) + (m.roll || 0));
     // cartoon turn: squash horizontally through zero, never fully invisible
     const fx = Math.sign(m.face || 1) * Math.max(0.12, Math.abs(m.face));
-    ctx.scale(fx * s, s * (opts.flipY || 1));
+    ctx.scale(fx * s * (m.trickSX || 1), s * (opts.flipY || 1));
     art(ctx, pal, {
       tail: Math.sin(m.tailPhase) * 0.32 * (1 - dis * 0.5) * (opts.dead ? 0 : 1),
       fin: m.finPhase,

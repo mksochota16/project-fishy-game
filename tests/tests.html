@@ -39,6 +39,7 @@ import {
   tankContext, happinessTarget, updateHappiness, updateCleanliness, addFun, treasureIntervalFactor,
 } from '../src/sim/happiness.js';
 import { friendLevel, FRIEND_LEVELS, PERSONALITY_IDS } from '../src/data/traits.js';
+import { trickSlots, learnNext, canLearn } from '../src/sim/tricks.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
@@ -546,6 +547,19 @@ test('cleanliness drops ~100 over 3 h with 6 fish; the filter slows it', () => {
   st.cleanliness = 100;
   updateCleanliness(st, 3 * 3600, 0.5);
   assert(st.cleanliness > 45 && st.cleanliness < 60, `filter halves it: ${st.cleanliness}`);
+});
+
+
+test('tricks: slots open at friendship 3/4/5 and are learned in order', () => {
+  const f = createFish('sunny_dotfish', { growth: 1 });
+  assert(trickSlots(f) === 0 && !learnNext(f), 'no tricks before level 3');
+  f.friendship = FRIEND_LEVELS[2];
+  assert(trickSlots(f) === 2, 'level 3: 2 slots');
+  assert(learnNext(f).id === 'roll' && learnNext(f).id === 'spin' && !canLearn(f), 'two tricks then full');
+  f.friendship = FRIEND_LEVELS[4];
+  assert(trickSlots(f) === 6 && learnNext(f).id === 'loop', 'level 5 unlocks more');
+  const back = normalize(migrate(JSON.parse(JSON.stringify(serialize({ ...newGameState(), fish: [f] }))))).state;
+  assert(back.fish[0].tricks.join() === 'roll,spin,loop', 'tricks saved');
 });
 
 for (const [name, fn] of queue) {

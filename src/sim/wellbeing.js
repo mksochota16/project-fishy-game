@@ -117,7 +117,7 @@ export class WellbeingSystem {
         const k = Math.min(1, m.flipT);
         m.roll = (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2) * TAU * m.facing;
         if (m.flipT >= 1) { m.flipT = undefined; m.roll = 0; }
-      } else if (h >= VERY_HAPPY && !m.foodId && !m.goal && f.growth > 0.15 && chance(dt / 45)) {
+      } else if (h >= VERY_HAPPY && !m.trick && !m.foodId && !m.goal && f.growth > 0.15 && chance(dt / 45)) {
         m.flipT = 0;
         for (let i = 0; i < 3; i++) this.spawnSparkle(m.x + rand(-30, 30), m.y + rand(-20, 20));
       }

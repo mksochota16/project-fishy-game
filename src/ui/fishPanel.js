@@ -6,6 +6,8 @@ import { DECOR_BY_TYPE } from '../data/decor.js';
 import { FOODS } from '../sim/food.js';
 import { PERSONALITIES, friendLevel, friendProgress, FRIEND_NAMES } from '../data/traits.js';
 import { happinessParts, moodWord } from '../sim/happiness.js';
+import { TRICK_BY_ID, trickSlots } from '../sim/tricks.js';
+import { TRICK_LEVEL } from '../data/traits.js';
 import { RARITY } from '../data/species.js';
 import { fishSaleValue, TREASURES } from '../data/economy.js';
 import { canProduce } from '../sim/treasures.js';
@@ -59,6 +61,11 @@ export class FishPanel {
         <div class="fp-row"><span>Personality</span><b class="fp-pers"></b></div>
         <div class="fp-row"><span>Likes</span><b class="fp-likes"></b></div>
         <div class="fp-row fp-friend-row"><span>Friendship</span><b class="fp-friend"></b></div>
+        <div class="fp-row"><span>Tricks</span><b class="fp-tricks"></b></div>
+        <div class="fp-train">
+          <button class="btn btn-ghost btn-small fp-hoops">${ICONS.play} Train</button>
+          <button class="btn btn-ghost btn-small fp-show">${ICONS.sparkle} Show off</button>
+        </div>
         <div class="fp-row fp-treasure-row"><span>Treasure</span><b class="fp-treasure"></b></div>
         <div class="fp-extra"></div>
       </div>
@@ -73,6 +80,17 @@ export class FishPanel {
     this.$('.fp-rename').addEventListener('click', () => this.rename());
     this.$('.fp-sell').addEventListener('click', () => this.sell());
     this.$('.fp-pet').addEventListener('click', () => { if (this.fish) { this.game.wellbeing.pet(this.fish); this.refresh(); } });
+    this.$('.fp-hoops').addEventListener('click', () => {
+      const f = this.fish;
+      if (!f) return;
+      if (this.game.state.player.level < 2) { this.game.toasts.show('Hoop training unlocks at level 2.', { icon: 'play' }); return; }
+      this.game.minigames.trainee = f;
+      this.game.minigames.start('hoops');
+    });
+    this.$('.fp-show').addEventListener('click', () => {
+      const f = this.fish;
+      if (f && !this.game.tricks.showOff(f)) this.game.toasts.show(`${f.name} needs a short rest between tricks.`, { icon: 'sparkle', ms: 2200 });
+    });
     this.$('.fp-pers').addEventListener('click', () => {
       const p = PERSONALITIES[this.fish?.personality];
       if (p) this.game.toasts.show(`${p.label}: ${p.desc}`, { icon: 'smile', ms: 4500 });
@@ -185,6 +203,10 @@ export class FishPanel {
     const hearts = Array.from({ length: 5 }, (_, i) => `<i class="fh ${i < lvl ? 'on' : ''}">${ICONS.heart}</i>`).join('');
     this.$('.fp-friend').innerHTML = `<span class="fh-row" title="${FRIEND_NAMES[lvl - 1]}">${hearts}</span>` +
       (lvl < 5 ? `<span class="fh-next"><i style="width:${Math.round(friendProgress(f.friendship) * 100)}%"></i></span>` : '');
+    const slots = trickSlots(f);
+    const known = (f.tricks || []).map((id) => TRICK_BY_ID[id]?.name).filter(Boolean);
+    this.$('.fp-tricks').textContent = slots === 0 ? `From friendship ${TRICK_LEVEL}` : known.length ? `${known.join(', ')} (${known.length}/${slots})` : `None yet (0/${slots})`;
+    this.$('.fp-show').hidden = !known.length;
     const cd = f.m?.petAt ? Math.max(0, 90 - (performance.now() / 1000 - f.m.petAt)) : 0;
     const pet = this.$('.fp-pet');
     pet.disabled = cd > 0;
