@@ -127,7 +127,7 @@ export class Renderer {
       blink: opts.dead ? 1 : m.blink,
       t,
       sad: opts.dead ? 0 : dis,
-      puff: fish.puff || 0,
+      puff: m.puff || 0,
     });
     ctx.restore();
   }

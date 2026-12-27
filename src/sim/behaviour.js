@@ -43,9 +43,35 @@ export function createMotion(worldW, size) {
   return m;
 }
 
-export function pickTarget(m, worldW) {
+export function pickTarget(m, worldW, style = null) {
   const r = Math.random();
   const margin = 70 + 40 * m.size;
+  if (style === 'bottom') {
+    // short hops along the sand, then a rest propped on the fins
+    m.tx = m.x + (chance(0.5) ? 1 : -1) * rand(60, 240);
+    m.ty = rand(SAND_Y - 52, SAND_Y - 34);
+    m.cruise = rand(1.1, 1.5);
+    m.idle = rand(1.5, 4.5);
+    m.tx = clamp(m.tx, margin, worldW - margin);
+    m.legTimer = rand(2, 4);
+    return;
+  }
+  if (style === 'cave' && r < 0.45) {
+    // lurk low down for a while, like peeking out of a cave
+    m.tx = clamp(m.x + rand(-160, 160), margin, worldW - margin);
+    m.ty = rand(SWIM_BOTTOM - 40, SWIM_BOTTOM + 5);
+    m.cruise = rand(0.4, 0.6);
+    m.idle = rand(4, 9);
+    m.legTimer = rand(8, 14);
+    return;
+  }
+  if (style === 'jelly') {
+    m.tx = clamp(m.x + rand(-200, 200), margin, worldW - margin);
+    m.ty = rand(SWIM_TOP + 20, SWIM_BOTTOM - 60);
+    m.cruise = rand(0.8, 1.1);
+    m.legTimer = rand(8, 14);
+    return;
+  }
   if (r < 0.62) {
     // long horizontal traverse with gentle depth change
     // head toward whichever side has more room (weighted, not deterministic)
@@ -98,7 +124,7 @@ export function updateMotion(m, species, dt, env) {
         m.idle -= dt;
         speed = 0;
       } else {
-        pickTarget(m, env.worldW);
+        pickTarget(m, env.worldW, species.swim);
       }
     }
   }
@@ -107,8 +133,11 @@ export function updateMotion(m, species, dt, env) {
   const dx = tx - m.x, dy = ty - m.y;
   const dist = Math.hypot(dx, dy) || 1;
   const arrive = env.override ? 1 : clamp(dist / 120, 0.25, 1);
-  let dvx = (dx / dist) * speed * arrive;
-  let dvy = (dy / dist) * speed * arrive * 0.75; // fish prefer horizontal motion
+  const jelly = species.swim === 'jelly';
+  // jellies move in pulses: a push, then a drift
+  const pulse = jelly ? 0.25 + 1.2 * Math.max(0, Math.sin(env.t * 2.2 + m.bobPhase)) : 1;
+  let dvx = (dx / dist) * speed * arrive * pulse;
+  let dvy = (dy / dist) * speed * arrive * (jelly ? 1 : 0.75) * pulse; // fish prefer horizontal motion
 
   // subtle personal wiggle so paths are never straight lines
   dvy += Math.sin(env.t * 0.9 + m.bobPhase) * 6 * energy;
@@ -124,7 +153,8 @@ export function updateMotion(m, species, dt, env) {
   if (m.x < margin) m.vx += (margin - m.x) * 3 * dt;
   if (m.x > env.worldW - margin) m.vx -= (m.x - (env.worldW - margin)) * 3 * dt;
   // fish may dip right down to the sand when chasing food
-  m.y = clamp(m.y, SWIM_TOP, env.override ? SAND_Y - 8 - 10 * m.size : SWIM_BOTTOM + 10);
+  const floor = species.swim === 'bottom' ? SAND_Y - 26 - 6 * m.size : SWIM_BOTTOM + 10;
+  m.y = clamp(m.y, SWIM_TOP, env.override ? SAND_Y - 8 - 10 * m.size : floor);
 
   // facing with hysteresis, animated cartoon flip
   if (m.vx > 6) m.facing = 1;
@@ -133,7 +163,8 @@ export function updateMotion(m, species, dt, env) {
 
   const sp = Math.hypot(m.vx, m.vy);
   const speedRatio = clamp(sp / (species.speed || 50), 0, 2);
-  m.tilt = damp(m.tilt, clamp(Math.atan2(m.vy, Math.abs(m.vx) + 20) * 0.6, -0.45, 0.45), 4, dt);
+  m.tilt = jelly ? 0 : damp(m.tilt, clamp(Math.atan2(m.vy, Math.abs(m.vx) + 20) * 0.6, -0.45, 0.45), 4, dt);
+  if (m.puffT > 0) { m.puffT -= dt; m.puff = Math.min(1, (m.puff || 0) + dt * 5); } else if (m.puff) m.puff = Math.max(0, m.puff - dt * 1.2);
   m.tailPhase += dt * (2.2 + speedRatio * 9) * (0.6 + 0.4 * energy);
   m.finPhase += dt * (3 + speedRatio * 3);
 

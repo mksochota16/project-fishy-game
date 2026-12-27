@@ -11,6 +11,10 @@ export const FISH_CAP_PRICES = [
   { coins: 1400, pearls: 5, level: 13 },
   { coins: 2200, pearls: 10, level: 18 },
   { coins: 3500, pearls: 20, level: 24 },
+  { coins: 5000, pearls: 30, level: 31 },
+  { coins: 7000, pearls: 40, level: 37 },
+  { coins: 9500, pearls: 50, level: 41 },
+  { coins: 13000, pearls: 65, level: 47 },
 ];
 export const DECOR_CAP_PRICES = [
   { coins: 120, level: 2 },
@@ -19,19 +23,14 @@ export const DECOR_CAP_PRICES = [
   { coins: 900, pearls: 3, level: 11 },
   { coins: 1500, pearls: 8, level: 16 },
   { coins: 2400, pearls: 15, level: 22 },
+  { coins: 3400, pearls: 22, level: 27 },
+  { coins: 4600, pearls: 30, level: 33 },
+  { coins: 6200, pearls: 40, level: 43 },
 ];
 
 export const CAP_UPGRADES = {
   fishCap: { name: 'Bigger tank', unit: 'fish', steps: FISH_CAP_STEPS, prices: FISH_CAP_PRICES, desc: 'Room for more fish.' },
   decorCap: { name: 'More decoration space', unit: 'decorations', steps: DECOR_CAP_STEPS, prices: DECOR_CAP_PRICES, desc: 'Room for more decorations.' },
-};
-
-export const AUTO_FEEDER = {
-  name: 'Auto-feeder',
-  price: { coins: 600 },
-  level: 8,
-  desc: 'Drops basic flakes when your fish get hungry, while you play. You can switch it off any time.',
-  checkEverySec: 20,
 };
 
 export const THEMES_INFO = [

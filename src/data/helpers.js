@@ -25,6 +25,7 @@ export const HELPERS = [
     tiers: [
       { price: { coins: 450 }, level: 7, effect: 'Collects treasures', speed: 45 },
       { price: { coins: 1200, pearls: 4 }, level: 15, effect: 'Collects treasures much faster', speed: 85 },
+      { price: { coins: 4000, pearls: 20 }, level: 42, effect: 'Races across the sand', speed: 140 },
     ],
   },
   {
@@ -62,6 +63,7 @@ export const HELPERS = [
     tiers: [
       { price: { coins: 600 }, level: 8, effect: 'Feeds hungry fish', every: 20 },
       { price: { coins: 1500, pearls: 5 }, level: 17, effect: 'Checks twice as often, can use treats', every: 10 },
+      { price: { coins: 4500, pearls: 22 }, level: 44, effect: 'Checks every 5 seconds', every: 5 },
     ],
   },
   {
@@ -70,6 +72,7 @@ export const HELPERS = [
     tiers: [
       { price: { coins: 400 }, level: 6, effect: 'Algae grows at half speed', filter: 0.5 },
       { price: { coins: 1100, pearls: 4 }, level: 16, effect: 'Algae grows at a quarter speed', filter: 0.25 },
+      { price: { coins: 3800, pearls: 18 }, level: 38, effect: 'Algae hardly grows at all', filter: 0.1 },
     ],
   },
   {
@@ -112,6 +115,7 @@ export const HELPERS = [
     tiers: [
       { price: { coins: 800, pearls: 3 }, level: 15, effect: 'Comfort +5 for every fish', comfort: 5 },
       { price: { coins: 1800, pearls: 8 }, level: 28, effect: 'Comfort +8 for every fish', comfort: 8 },
+      { price: { coins: 5000, pearls: 30 }, level: 49, effect: 'Comfort +12 for every fish', comfort: 12 },
     ],
   },
   {

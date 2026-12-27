@@ -14,6 +14,7 @@
 import { TAU, mixHex } from '../core/util.js';
 import { ell, fillEll, circle, eye, smile, clipped } from './fishKit.js';
 import { FISH_ART2, FISH_BOUNDS2, PALETTES2 } from './fishArt2.js';
+import { FISH_ART3, FISH_BOUNDS3, PALETTES3 } from './fishArt3.js';
 
 // ---------- palettes ----------
 // Each species can have several palettes: 'base', a rare 'shiny' variant, and
@@ -264,7 +265,7 @@ function cherryGuppy(ctx, p, a) {
   eye(ctx, 22, -4, 8, a.blink, a.sad, p.body);
 }
 
-export const FISH_ART = { sunnyDotfish, bubblePuff, stripeDart, cherryGuppy, ...FISH_ART2 };
+export const FISH_ART = { sunnyDotfish, bubblePuff, stripeDart, cherryGuppy, ...FISH_ART2, ...FISH_ART3 };
 
 /** Hit/selection radius of the art at scale 1 (rough body ellipse). */
 export const FISH_BOUNDS = {
@@ -273,6 +274,7 @@ export const FISH_BOUNDS = {
   stripeDart:   { rx: 58, ry: 22 },
   cherryGuppy:  { rx: 50, ry: 28 },
   ...FISH_BOUNDS2,
+  ...FISH_BOUNDS3,
 };
 
 export function hasArt(species) {
@@ -317,7 +319,7 @@ function shinyLift(pal, key) {
  */
 export function paletteFor(species, morph = 0, shiny = false) {
   if (typeof morph === 'string') { shiny = morph === 'shiny'; morph = 0; }
-  const set = PALETTES[species.art] || PALETTES2[species.art] || PALETTES_EXTRA[species.art];
+  const set = PALETTES[species.art] || PALETTES2[species.art] || PALETTES3[species.art] || PALETTES_EXTRA[species.art];
   if (!set) return null;
   let base = set.base;
   if (species.palette && set[species.palette]) base = set[species.palette];

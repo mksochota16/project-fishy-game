@@ -400,6 +400,7 @@ export class Game {
   select(f) {
     this.closePanels(this.panel);
     this.selectedId = f.id;
+    if (speciesOf(f).puffs) f.m.puffT = 2.2; // puffers puff up when poked
     this.panel.open(f);
     this.events.emit('fish:selected', f);
   }

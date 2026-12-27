@@ -27,7 +27,7 @@ export const ACHIEVEMENTS = [
   ...tiers('breed', ['First love', 'Matchmaker', 'Family tree'], 'Breed fish {n} times',
     stat('bred'), [1, 10, 40], [{ coins: 60, pearls: 1 }, { coins: 250, pearls: 3 }, { coins: 700, pearls: 10 }]),
   ...tiers('species', ['Curious', 'Naturalist', 'Marine biologist', 'Living encyclopedia'], 'Discover {n} species',
-    (s) => s.discovered.length, [4, 8, 12, 16], [{ coins: 80 }, { coins: 250, pearls: 3 }, { coins: 600, pearls: 6 }, { coins: 2000, pearls: 25 }]),
+    (s) => s.discovered.length, [4, 10, 20, 30], [{ coins: 80 }, { coins: 250, pearls: 3 }, { coins: 900, pearls: 8 }, { coins: 2500, pearls: 25 }]),
   ...tiers('shiny', ['Something sparkly', 'Shiny collector'], 'Hatch {n} rare shiny fish',
     stat('shiny'), [1, 5], [{ pearls: 5 }, { coins: 500, pearls: 12 }]),
   ...tiers('legend', ['Legend of the lagoon', 'Myth maker'], 'Hatch {n} legendary fish',

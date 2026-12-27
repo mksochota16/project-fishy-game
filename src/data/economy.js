@@ -32,15 +32,15 @@ export const TREASURE_CAP_PER_FISH = 8;
 export const TREASURE_CAP_TOTAL = 40;
 
 // ---------- capacity ----------
-export const FISH_CAP_STEPS = [6, 8, 10, 12, 15, 18, 22];
-export const DECOR_CAP_STEPS = [6, 9, 12, 16, 20, 25, 30];
+export const FISH_CAP_STEPS = [6, 8, 10, 12, 15, 18, 22, 26, 30, 35, 40];
+export const DECOR_CAP_STEPS = [6, 9, 12, 16, 20, 25, 30, 35, 40, 45];
 export const fishCapacity = (state) => FISH_CAP_STEPS[Math.min(state.upgrades?.fishCap ?? 0, FISH_CAP_STEPS.length - 1)];
 export const decorCapacity = (state) => DECOR_CAP_STEPS[Math.min(state.upgrades?.decorCap ?? 0, DECOR_CAP_STEPS.length - 1)];
 
 // ---------- XP & levels ----------
-export const MAX_LEVEL = 30;
+export const MAX_LEVEL = 50;
 /** XP needed to go from `level` to `level + 1`. */
-export const xpToNext = (level) => Math.round(12 * Math.pow(level, 1.3) + 20);
+export const xpToNext = (level) => Math.round((12 * Math.pow(level, 1.3) + 20) * (level > 30 ? 1 + (level - 30) * 0.06 : 1));
 
 export const XP = {
   eat: 1,              // per flake eaten
