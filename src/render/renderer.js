@@ -4,8 +4,13 @@
  */
 import { WORLD_H, SAND_Y, renderBackdrop, drawLightBands } from './background.js';
 import { DECOR_ART } from './decorArt.js';
-import { FISH_ART, paletteFor } from './fishArt.js';
+import { FISH_ART, paletteFor, palePalette, FISH_BOUNDS } from './fishArt.js';
+import { distress, HUNGRY_AT } from '../sim/fish.js';
+import { TAU } from '../core/util.js';
 
+import { SPECIES_BY_ID } from '../data/species.js';
+
+const speciesOfFish = (f) => SPECIES_BY_ID[f.speciesId];
 const SPRITE_PAD = 24;
 const DECOR_SCALE = 1.3;
 
@@ -79,25 +84,85 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawFish(ctx, fish, t) {
+  drawFish(ctx, fish, t, opts = {}) {
     const m = fish.m;
-    const art = FISH_ART[fish.species.art];
+    const sp = fish.species || speciesOfFish(fish);
+    const art = FISH_ART[sp.art];
     if (!art) return;
-    const pal = paletteFor(fish.species, fish.variant);
-    const s = m.size * 0.9;
+    const dis = distress(fish);
+    const key = `${sp.art}|${sp.palette || fish.variant}`;
+    const pal = palePalette(paletteFor(sp, fish.variant), key, opts.dead ? 1 : dis);
+    const s = m.size * 0.9 * (1 + m.pulse * 0.08);
     ctx.save();
-    ctx.translate(m.x, m.y + Math.sin(t * 1.7 + m.bobPhase) * 2.2);
-    ctx.rotate(m.tilt * m.facing);
+    if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
+    // unwell fish sink a little lower and bob less
+    const bob = Math.sin(t * 1.7 + m.bobPhase) * 2.2 * (1 - dis * 0.7);
+    ctx.translate(m.x, m.y + bob + dis * 6);
+    ctx.rotate(m.tilt * m.facing + (opts.roll || 0));
     // cartoon turn: squash horizontally through zero, never fully invisible
     const fx = Math.sign(m.face || 1) * Math.max(0.12, Math.abs(m.face));
-    ctx.scale(fx * s, s);
+    ctx.scale(fx * s, s * (opts.flipY || 1));
     art(ctx, pal, {
-      tail: Math.sin(m.tailPhase) * 0.32,
+      tail: Math.sin(m.tailPhase) * 0.32 * (1 - dis * 0.5) * (opts.dead ? 0 : 1),
       fin: m.finPhase,
-      blink: m.blink,
+      blink: opts.dead ? 1 : m.blink,
       t,
+      sad: opts.dead ? 0 : dis,
       puff: fish.puff || 0,
     });
+    ctx.restore();
+  }
+
+  drawSelection(ctx, fish, t) {
+    const m = fish.m;
+    const b = FISH_BOUNDS[speciesOfFish(fish).art] || { rx: 50, ry: 35 };
+    const s = m.size * 0.9;
+    const pulse = 1 + Math.sin(t * 4) * 0.04;
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 8]);
+    ctx.lineDashOffset = -t * 20;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, (b.rx * s + 14) * pulse, (b.ry * s + 12) * pulse, 0, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Small thought bubble above fish that need attention. */
+  drawIndicator(ctx, fish, t) {
+    const weak = fish.health < 40;
+    const hungry = fish.hunger >= HUNGRY_AT;
+    if (!weak && !hungry) return;
+    const m = fish.m;
+    const b = FISH_BOUNDS[speciesOfFish(fish).art] || { ry: 35 };
+    const x = m.x + m.facing * 8;
+    const y = m.y - b.ry * m.size * 0.9 - 26 + Math.sin(t * 3 + m.bobPhase) * 3;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-6, 18, 4, 0, TAU);
+    ctx.arc(-9, 25, 2.4, 0, TAU);
+    ctx.fill();
+    if (weak) {
+      ctx.fillStyle = '#ff5d5d';
+      ctx.fillRect(-2.5, -9, 5, 11);
+      ctx.beginPath();
+      ctx.arc(0, 6.5, 3, 0, TAU);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#ff9a3c';
+      for (const [fx, fy, r] of [[-5, -3, 4], [4, -5, 3.5], [1, 4, 4]]) {
+        ctx.beginPath();
+        ctx.arc(fx, fy, r, 0, TAU);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
@@ -111,7 +176,20 @@ export class Renderer {
     scene.particles.drawMotes(ctx);
 
     for (const item of scene.decorSorted) this.drawDecor(ctx, item, t);
-    for (const f of scene.fish) this.drawFish(ctx, f, t);
+    scene.food?.draw(ctx);
+
+    for (const d of scene.dying || []) {
+      const k = Math.min(1, d.t / 1.2);
+      this.drawFish(ctx, d.fish, t, { dead: true, alpha: Math.max(0, 1 - d.t / 4), flipY: 1 - 2 * k, roll: 0 });
+    }
+
+    let selected = null;
+    for (const f of scene.fish) {
+      if (f.id === scene.selectedId) selected = f;
+      this.drawFish(ctx, f, t);
+    }
+    if (selected) this.drawSelection(ctx, selected, t);
+    for (const f of scene.fish) this.drawIndicator(ctx, f, t);
 
     scene.particles.drawBubbles(ctx);
   }

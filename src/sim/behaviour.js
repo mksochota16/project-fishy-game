@@ -25,6 +25,10 @@ export function createMotion(worldW, size) {
     personal: rand(0.85, 1.15),
     legTimer: 0,
     idle: 0,            // seconds remaining of a hover pause
+    pause: 0,           // brief stop while eating
+    foodId: 0,          // food item currently chased
+    scan: rand(0, 0.3), // time until next food scan
+    pulse: 0,           // eat "gulp" pulse 0..1
     facing: chance(0.5) ? 1 : -1,
     face: 1,            // rendered facing (-1..1), animates through 0 when turning
     tilt: 0,
@@ -80,7 +84,10 @@ export function updateMotion(m, species, dt, env) {
   const base = species.speed * m.personal * (0.55 + 0.45 * energy);
 
   let tx = m.tx, ty = m.ty, speed = base * m.cruise;
-  if (env.override) {
+  if (m.pause > 0) {
+    m.pause -= dt;
+    tx = m.x; ty = m.y; speed = 0;
+  } else if (env.override) {
     tx = env.override.x; ty = env.override.y;
     speed = base * (env.override.speed ?? 1.5);
   } else {
@@ -116,7 +123,8 @@ export function updateMotion(m, species, dt, env) {
   const margin = 40 + 30 * m.size;
   if (m.x < margin) m.vx += (margin - m.x) * 3 * dt;
   if (m.x > env.worldW - margin) m.vx -= (m.x - (env.worldW - margin)) * 3 * dt;
-  m.y = clamp(m.y, SWIM_TOP, SWIM_BOTTOM + 10);
+  // fish may dip right down to the sand when chasing food
+  m.y = clamp(m.y, SWIM_TOP, env.override ? SAND_Y - 8 - 10 * m.size : SWIM_BOTTOM + 10);
 
   // facing with hysteresis, animated cartoon flip
   if (m.vx > 6) m.facing = 1;
@@ -133,6 +141,7 @@ export function updateMotion(m, species, dt, env) {
   m.blinkTimer -= dt;
   if (m.blinkTimer <= 0) { m.blink = 1; m.blinkTimer = rand(2.5, 7); }
   m.blink = Math.max(0, m.blink - dt * 7);
+  m.pulse = Math.max(0, m.pulse - dt * 3);
 }
 
 /** Gentle separation so fish don't stack on top of each other. */

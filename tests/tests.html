@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fishy Lagoon — tests</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; background: #f7feff; color: #17415a; }
+  .pass { color: #2e8b3a; } .fail { color: #c62828; font-weight: 700; }
+  h1 { font-size: 18px; margin: 0 0 8px; } #summary { font-weight: 800; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<h1>Fishy Lagoon tests</h1>
+<div id="summary">Running…</div>
+<ol id="out"></ol>
+<script type="module">
+import {
+  createFish, updateNeeds, feed, sizeFactor, stageOf, secondsToNextStage, HUNGRY_AT,
+} from '../src/sim/fish.js';
+
+const out = document.getElementById('out');
+let pass = 0, fail = 0;
+function test(name, fn) {
+  const li = document.createElement('li');
+  try { fn(); li.className = 'pass'; li.textContent = '✓ ' + name; pass++; }
+  catch (e) { li.className = 'fail'; li.textContent = '✗ ' + name + ' — ' + e.message; fail++; }
+  out.appendChild(li);
+}
+const assert = (c, msg) => { if (!c) throw new Error(msg); };
+const near = (v, target, tol, label) => assert(Math.abs(v - target) <= tol, `${label}: ${v.toFixed(1)} not within ${tol} of ${target}`);
+
+/** Simulate until predicate is true; returns elapsed play-seconds. */
+function simUntil(f, pred, step = 1, max = 6 * 3600) {
+  let t = 0;
+  while (!pred(f) && t < max) { updateNeeds(f, step); t += step; }
+  return t;
+}
+function averageFish(speciesId, growth) {
+  const f = createFish(speciesId, { growth, hunger: 0 });
+  f.appetite = 1; f.wobble = 1; f.wobbleTarget = 1; f.wobbleTimer = 1e9;
+  return f;
+}
+
+test('average-size fish gets hungry ~30 min after eating', () => {
+  // find a size whose size factor is ~1 (mid-range)
+  const f = averageFish('bubble_puff', 0.9);
+  const k = sizeFactor(f);
+  const t = simUntil(f, (x) => x.hunger >= HUNGRY_AT) / 60;
+  near(t * k, 30, 1.5, 'minutes × sizeFactor');
+});
+
+test('tiny baby gets hungry later (~40 min) than a big adult (~24 min)', () => {
+  const baby = averageFish('lantern_tetra', 0);
+  const big = averageFish('pearlback_grouper', 1);
+  const tb = simUntil(baby, (x) => x.hunger >= HUNGRY_AT) / 60;
+  const tg = simUntil(big, (x) => x.hunger >= HUNGRY_AT) / 60;
+  near(tb, 40, 3, 'baby minutes');
+  near(tg, 24, 2, 'grouper minutes');
+});
+
+test('starving average fish dies ~1.5 h after hunger reaches 100', () => {
+  const f = averageFish('bubble_puff', 0.9);
+  const k = sizeFactor(f);
+  f.hunger = 100; f.growth = 1;
+  const t = simUntil(f, (x) => x.health <= 0, 5) / 60;
+  near(t * k, 90, 3, 'minutes × sizeFactor');
+});
+
+test('feeding lowers hunger and health recovers', () => {
+  const f = averageFish('sunny_dotfish', 0.5);
+  f.hunger = 100; f.health = 40;
+  for (let i = 0; i < 8; i++) feed(f, 14);
+  assert(f.hunger < HUNGRY_AT, 'hunger should drop below hungry');
+  simUntil(f, (x) => x.health >= 99, 5, 3600);
+  assert(f.health >= 99, 'health should recover within an hour');
+});
+
+test('appetite randomness: fish differ by up to ±20%', () => {
+  const rates = Array.from({ length: 200 }, () => createFish('sunny_dotfish').appetite);
+  assert(Math.min(...rates) >= 0.8 && Math.max(...rates) <= 1.2, 'appetite out of range');
+  assert(Math.max(...rates) - Math.min(...rates) > 0.25, 'appetites should vary');
+});
+
+test('growth stages: baby → juvenile at 30%, adult at 100%', () => {
+  const f = averageFish('sunny_dotfish', 0);
+  assert(stageOf(f) === 'baby', 'starts baby');
+  near(secondsToNextStage(f) / 60, 18, 0.1, 'minutes to juvenile (60 min × 30%)');
+  f.growth = 0.3; assert(stageOf(f) === 'juvenile', 'juvenile at 0.3');
+  f.growth = 1; assert(stageOf(f) === 'adult', 'adult at 1');
+  assert(secondsToNextStage(f) === null, 'adult has no next stage');
+});
+
+test('growth pauses while unwell', () => {
+  const f = averageFish('sunny_dotfish', 0.2);
+  f.health = 40; f.hunger = 100;
+  updateNeeds(f, 600);
+  near(f.growth, 0.2, 1e-9, 'growth');
+});
+
+document.getElementById('summary').innerHTML =
+  `<span class="${fail ? 'fail' : 'pass'}">${pass} passed, ${fail} failed</span>`;
+</script>
+</body>
+</html>

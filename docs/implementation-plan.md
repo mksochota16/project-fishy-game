@@ -43,7 +43,7 @@ tests/               tests.html: a browser test runner for the sim and save logi
   - **Size factor:** hunger rate and starvation speed are multiplied by `0.75 + 0.5 · s`, where `s` is the fish's current size (species adult size × growth), scaled from 0 (smallest possible fish) to 1 (largest possible fish).
     - A tiny baby gets hungry after about 40 minutes and survives about 2 hours of starving.
     - A full-grown Pearlback Grouper gets hungry after about 24 minutes and survives about 1.2 hours.
-- **Growth stages:** baby (0–30%), juvenile (30–70%), adult (100%). Drawn size goes smoothly from 35% to 100% of the adult size.
+- **Growth stages:** baby (0–30%), juvenile (30–99%), adult (100%). Drawn size goes smoothly from 35% to 100% of the adult size. Growth pauses while health is below 50.
 - **Breeding:** both fish must be adults with health ≥ 80 and hunger < 50.
   - A heart icon appears when a fish is ready.
   - Tapping two fish pairs them, and they swim together for a few seconds.

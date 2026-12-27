@@ -11,7 +11,7 @@
  *   anim.blink – 0 open … 1 closed
  *   anim.t     – time in seconds (for shimmer etc.)
  */
-import { TAU } from '../core/util.js';
+import { TAU, mixHex } from '../core/util.js';
 
 // ---------- shared helpers ----------
 
@@ -31,16 +31,32 @@ function circle(ctx, color, x, y, r) {
   ctx.fill();
 }
 
-/** Big cartoon eye: white sclera, dark pupil looking forward, glint. */
-function eye(ctx, x, y, r, blink = 0) {
+/**
+ * Big cartoon eye: white sclera, dark pupil looking forward, glint.
+ * `sad` (0..1) lowers a droopy eyelid in `lid` colour for unwell fish.
+ */
+function eye(ctx, x, y, r, blink = 0, sad = 0, lid = '#888') {
   const open = 1 - blink * 0.92;
   fillEll(ctx, '#ffffff', x, y, r, r * open);
   if (open > 0.35) {
     ctx.save();
     ell(ctx, x, y, r, r * open);
     ctx.clip();
-    circle(ctx, '#1f2a3a', x + r * 0.28, y + r * 0.05, r * 0.58);
-    circle(ctx, '#ffffff', x + r * 0.12, y - r * 0.22, r * 0.2);
+    const look = sad > 0.3 ? 0.4 : 0.05; // sad fish look down
+    circle(ctx, '#1f2a3a', x + r * 0.28, y + r * look, r * 0.58);
+    circle(ctx, '#ffffff', x + r * 0.12, y + r * (look - 0.27), r * 0.2);
+    if (sad > 0.05) {
+      // droopy lid: lower at the back of the eye, higher at the front
+      ctx.fillStyle = lid;
+      const drop = sad * r * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 1.2, y - r * 1.2);
+      ctx.lineTo(x + r * 1.2, y - r * 1.2);
+      ctx.lineTo(x + r * 1.2, y - r + drop * 0.55);
+      ctx.lineTo(x - r * 1.2, y - r + drop * 1.25);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   } else {
     ctx.strokeStyle = '#1f2a3a';
@@ -151,7 +167,7 @@ function sunnyDotfish(ctx, p, a) {
   fillEll(ctx, p.fin, -8, 0, 10, 5);
   ctx.restore();
 
-  eye(ctx, 17, -7, 11, a.blink);
+  eye(ctx, 17, -7, 11, a.blink, a.sad, p.body);
   smile(ctx, 33, 8, 8, p.mouth);
 }
 
@@ -203,7 +219,7 @@ function bubblePuff(ctx, p, a) {
   ctx.restore();
 
   fillEll(ctx, p.cheek, 22, 10, 6, 4);
-  eye(ctx, 14, -8, 12.5, a.blink);
+  eye(ctx, 14, -8, 12.5, a.blink, a.sad, p.body);
   // round "o" mouth
   fillEll(ctx, p.mouth, R - 3, 6, 3.6, 4.2);
 }
@@ -265,7 +281,7 @@ function stripeDart(ctx, p, a) {
   fillEll(ctx, p.fin, -6, 0, 8, 3.5);
   ctx.restore();
 
-  eye(ctx, 36, -4, 8.5, a.blink);
+  eye(ctx, 36, -4, 8.5, a.blink, a.sad, p.body);
 }
 
 function cherryGuppy(ctx, p, a) {
@@ -318,7 +334,7 @@ function cherryGuppy(ctx, p, a) {
   fillEll(ctx, p.fin, -5, 0, 7, 3.2);
   ctx.restore();
 
-  eye(ctx, 22, -4, 8, a.blink);
+  eye(ctx, 22, -4, 8, a.blink, a.sad, p.body);
 }
 
 export const FISH_ART = { sunnyDotfish, bubblePuff, stripeDart, cherryGuppy };
@@ -333,6 +349,24 @@ export const FISH_BOUNDS = {
 
 export function hasArt(species) {
   return !!FISH_ART[species.art];
+}
+
+const paleCache = new Map();
+
+/** Palette washed out toward grey-blue by `amount` (0..1), cached in 10 steps. */
+export function palePalette(pal, key, amount) {
+  const step = Math.round(amount * 10);
+  if (step === 0) return pal;
+  const k = key + '|' + step;
+  let out = paleCache.get(k);
+  if (!out) {
+    out = {};
+    for (const [name, v] of Object.entries(pal)) {
+      out[name] = typeof v === 'string' && v[0] === '#' ? mixHex(v, '#a9bcc6', step / 10 * 0.6) : v;
+    }
+    paleCache.set(k, out);
+  }
+  return out;
 }
 
 export function paletteFor(species, variant = 'base') {
