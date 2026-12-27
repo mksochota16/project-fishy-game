@@ -120,6 +120,30 @@ function devHooks() {
     fpsEl.style.cssText = 'position:fixed;left:90px;bottom:8px;font:12px monospace;color:#fff;background:rgba(0,0,0,.3);padding:2px 6px;border-radius:6px;z-index:50';
     document.body.appendChild(fpsEl);
   }
+  // sandbox helpers: only together with ?fresh, so they can never touch a real save
+  const sandbox = saves.readOnly;
+  const st = game.state;
+  if (sandbox) {
+    if (params.has('level')) st.player.level = Number(params.get('level'));
+    if (params.has('coins')) st.player.coins = Number(params.get('coins'));
+    if (params.has('spawn')) {
+      // spawn=species[:growth[:sex[:variant]]],...
+      for (const id of params.get('spawn').split(',')) {
+        const [sid, g, sex, variant] = id.split(':');
+        game.spawn(sid, { growth: g ? Number(g) : 1, hunger: 30, sex: sex || undefined, variant: variant || undefined });
+      }
+    }
+    if (params.has('treasures')) {
+      for (const f of st.fish) f.nextTreasureAt = Date.now() - 3 * 3600e3;
+      game.applyTimeAway(3 * 3600e3);
+    }
+    if (params.has('items')) st.inventory = { shell: 3, gem: 2, glowstone: 1 };
+    if (params.has('court')) {
+      const n = st.fish.length;
+      game.breeding.beginCourtship(st.fish[n - 2], st.fish[n - 1]);
+    }
+    if (params.has('pairing')) game.breeding.startPairing(st.fish[st.fish.length - 2]);
+  }
   if (params.has('feedAt')) {
     const [fx, fy] = params.get('feedAt').split(',').map(Number);
     game.dropFood(fx, fy, 6);
@@ -133,22 +157,7 @@ function devHooks() {
   }
   if (params.has('tool')) game.setTool(params.get('tool'));
   if (params.has('settings')) game.settingsPanel.open();
-  // sandbox helpers: only together with ?fresh, so they can never touch a real save
-  if (saves.readOnly) {
-    const st = game.state;
-    if (params.has('level')) st.player.level = Number(params.get('level'));
-    if (params.has('coins')) st.player.coins = Number(params.get('coins'));
-    if (params.has('spawn')) {
-      for (const id of params.get('spawn').split(',')) {
-        const [sid, g] = id.split(':');
-        game.spawn(sid, { growth: g ? Number(g) : 1, hunger: 30 });
-      }
-    }
-    if (params.has('treasures')) {
-      for (const f of st.fish) f.nextTreasureAt = Date.now() - 3 * 3600e3;
-      game.applyTimeAway(3 * 3600e3);
-    }
-    if (params.has('items')) st.inventory = { shell: 3, gem: 2, glowstone: 1 };
+  if (sandbox) {
     if (params.has('shop')) game.shop.open();
     if (params.has('bag')) game.inventory.open();
     if (params.has('selectLast')) game.select(st.fish[st.fish.length - 1]);

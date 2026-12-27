@@ -31,6 +31,7 @@ import { fishSaleValue, xpToNext, coinValue, TREASURE_CAP_PER_FISH, TREASURE_CAP
 import { addXp } from '../src/sim/progression.js';
 import { catchUpTreasures } from '../src/sim/treasures.js';
 import { SPECIES_BY_ID } from '../src/data/species.js';
+import { breedStatus, canPair, rollOffspring, fixCooldowns } from '../src/sim/breeding.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
@@ -280,6 +281,62 @@ test('offline treasures: total cap, hungry fish produce nothing, clock-back safe
   st3.fish = [createFish('stripe_dart', { growth: 1, hunger: 10 })];
   st3.fish[0].nextTreasureAt = now + 1e10; // clock went backwards
   assert(catchUpTreasures(st3, now) === 0 && st3.fish[0].nextTreasureAt < now + 1e8, 'timer reset');
+});
+
+// ---------- breeding ----------
+test('breeding readiness: grown, healthy, fed and rested', () => {
+  const f = createFish('sunny_dotfish', { growth: 1, hunger: 20 });
+  assert(breedStatus(f).ready, 'should be ready');
+  assert(!breedStatus({ ...f, growth: 0.9 }).ready, 'not grown');
+  assert(!breedStatus({ ...f, health: 70 }).ready, 'unhealthy');
+  assert(!breedStatus({ ...f, hunger: 55 }).ready, 'hungry');
+  assert(!breedStatus({ ...f, breedReadyAt: Date.now() + 60000 }).ready, 'resting');
+});
+
+test('pairing: same species, opposite sex, partner ready', () => {
+  const m = createFish('sunny_dotfish', { growth: 1, hunger: 20, sex: 'm' });
+  const f = createFish('sunny_dotfish', { growth: 1, hunger: 20, sex: 'f' });
+  const m2 = createFish('sunny_dotfish', { growth: 1, hunger: 20, sex: 'm' });
+  const other = createFish('stripe_dart', { growth: 1, hunger: 20, sex: 'f' });
+  assert(canPair(m, f) === null, 'valid pair rejected');
+  assert(canPair(m, m2), 'same sex accepted');
+  assert(canPair(m, other), 'different species accepted');
+  assert(canPair(m, { ...f, growth: 0.5 }), 'unready partner accepted');
+});
+
+test('offspring: ~5% shiny, legendary only when its condition is met', () => {
+  const st = newGameState();
+  const a = createFish('sunny_dotfish', { growth: 1, sex: 'm' });
+  const b = createFish('sunny_dotfish', { growth: 1, sex: 'f' });
+  let shiny = 0, legendary = 0;
+  for (let i = 0; i < 4000; i++) {
+    const o = rollOffspring(st, a, b);
+    if (o.variant === 'shiny') shiny++;
+    if (o.speciesId !== 'sunny_dotfish') legendary++;
+  }
+  assert(legendary === 0, 'legendary without condition');
+  assert(shiny > 120 && shiny < 300, `shiny count ${shiny}/4000`);
+  a.boostUntil = Date.now() + 60000; // fed premium food
+  let gold = 0;
+  for (let i = 0; i < 4000; i++) if (rollOffspring(st, a, b).speciesId === 'golden_dotfish') gold++;
+  assert(gold > 400 && gold < 800, `golden count ${gold}/4000 (expected ~15%)`);
+});
+
+test('cooldowns survive a clock moved backwards', () => {
+  const st = newGameState();
+  st.fish[0].breedReadyAt = Date.now() + 1e10;
+  fixCooldowns(st);
+  assert(st.fish[0].breedReadyAt < Date.now() + 5 * 3600e3, 'cooldown not reset');
+});
+
+test('eggs survive a save round-trip and junk eggs are dropped', () => {
+  const st = newGameState();
+  st.eggs = [
+    { id: 'e1', speciesId: 'sunny_dotfish', variant: 'shiny', parentSpecies: 'sunny_dotfish', parents: ['a', 'b'], xf: 0.4, y: 820, progress: 0.5, hatchMin: 10 },
+    { id: 'e2', speciesId: 'nope', parentSpecies: 'nope' },
+  ];
+  const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
+  assert(back.eggs.length === 1 && back.eggs[0].variant === 'shiny' && back.eggs[0].progress === 0.5, 'egg data');
 });
 
 for (const [name, fn] of queue) {

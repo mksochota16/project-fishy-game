@@ -16,6 +16,7 @@ import {
 import { FoodSystem } from './sim/food.js';
 import { TreasureSystem, catchUpTreasures, resetTreasureTimers } from './sim/treasures.js';
 import { addXp } from './sim/progression.js';
+import { BreedingSystem } from './sim/breeding.js';
 import { Toasts } from './ui/toasts.js';
 import { FishPanel } from './ui/fishPanel.js';
 import { Hud } from './ui/hud.js';
@@ -52,6 +53,7 @@ export class Game {
     this.shop = this.registerPanel(new ShopPanel(this));
     this.inventory = this.registerPanel(new InventoryPanel(this));
     this.hud = new Hud(this);
+    this.breeding = new BreedingSystem(this);
     this.onPanelClosed = () => { this.selectedId = null; };
 
     this.bindEvents();

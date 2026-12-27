@@ -1,0 +1,391 @@
+/**
+ * Breeding (player-initiated):
+ *  1. An adult that is healthy (≥80) and well fed (hunger <50) and rested shows a heart.
+ *  2. The player taps "Find a partner" in its info panel, then taps a ready fish of
+ *     the same species and the opposite sex.
+ *  3. The pair swims together, hearts float up, and eggs are laid on the sand.
+ *  4. Eggs develop with PLAY time and hatch into babies (if there is room).
+ * Cooldowns use REAL time, so pairs are rested again after a break.
+ *
+ * Offspring: usually the parents' species; small chance of a rare shiny
+ * colour variant; certain pairs can hatch a breeding-only legendary.
+ */
+import { rand, randInt, chance } from '../core/rng.js';
+import { TAU } from '../core/util.js';
+import { SAND_Y } from '../render/background.js';
+import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
+import { fishCapacity } from '../data/economy.js';
+import { paletteFor } from '../render/fishArt.js';
+import { newId, formatDuration } from './fish.js';
+
+export const BREED_MIN_HEALTH = 80;
+export const BREED_MAX_HUNGER = 50;
+export const SHINY_CHANCE = 0.05;
+export const SHINY_CHANCE_SHINY_PARENT = 0.25;
+export const LEGENDARY_CHANCE = 0.15;
+
+export const XP_BREED = 15;
+export const XP_HATCH = 5;
+export const XP_LEGENDARY = 50;
+
+/** Conditions for breeding-only legendaries (see species.js `condition`). */
+const CONDITIONS = {
+  premiumFood: ({ a, b, now }) => (a.boostUntil || 0) > now || (b.boostUntil || 0) > now,
+  twilightTheme: ({ state }) => state.theme === 'twilight',
+  decor10: ({ state }) => state.decor.length >= 10,
+  level20: ({ state }) => state.player.level >= 20,
+};
+
+export function breedStatus(f, now = Date.now()) {
+  if (f.growth < 1) return { ready: false, reason: 'Needs to grow up first' };
+  if (f.health < BREED_MIN_HEALTH) return { ready: false, reason: 'Needs to be healthy' };
+  if (f.hunger >= BREED_MAX_HUNGER) return { ready: false, reason: 'Too hungry: feed first' };
+  const rest = (f.breedReadyAt || 0) - now;
+  if (rest > 0) return { ready: false, reason: `Resting for ${formatDuration(rest / 1000)}`, restMs: rest };
+  return { ready: true, reason: 'Ready to breed' };
+}
+
+export function canPair(a, b, now = Date.now()) {
+  if (a === b) return 'That is the same fish';
+  if (a.speciesId !== b.speciesId) return 'Partners must be the same species';
+  if (a.sex === b.sex) return `Both are ${a.sex === 'm' ? 'male' : 'female'}`;
+  const sb = breedStatus(b, now);
+  if (!sb.ready) return `${b.name}: ${sb.reason.toLowerCase()}`;
+  return null;
+}
+
+export function readyPartners(state, f, now = Date.now()) {
+  return state.fish.filter((o) => !canPair(f, o, now));
+}
+
+/** Decide what hatches from a pair. Pure apart from randomness. */
+export function rollOffspring(state, a, b, now = Date.now(), boost = 0) {
+  let speciesId = a.speciesId;
+  for (const sp of SPECIES) {
+    if (!sp.breedingOnly || sp.parent !== a.speciesId) continue;
+    const cond = CONDITIONS[sp.condition];
+    if (cond && cond({ state, a, b, now }) && chance(LEGENDARY_CHANCE + boost)) { speciesId = sp.id; break; }
+  }
+  const shinyParent = a.variant === 'shiny' || b.variant === 'shiny';
+  const pShiny = (shinyParent ? SHINY_CHANCE_SHINY_PARENT : SHINY_CHANCE) + boost * 0.5;
+  return { speciesId, variant: chance(pShiny) ? 'shiny' : 'base' };
+}
+
+/** Reset cooldowns that point implausibly far into the future (clock moved back). */
+export function fixCooldowns(state, now = Date.now()) {
+  for (const f of state.fish) {
+    const cd = SPECIES_BY_ID[f.speciesId].cooldownH * 3600e3;
+    if ((f.breedReadyAt || 0) - now > cd * 1.5) f.breedReadyAt = now + cd;
+  }
+}
+
+export class BreedingSystem {
+  constructor(game) {
+    this.game = game;
+    this.pairing = null;    // { fishId }
+    this.courtships = [];   // { a, b, t, meet }
+    this.hearts = [];       // floating heart particles
+    this.hatchCheck = 0;
+
+    game.systems.push(this);
+    game.drawBehindFish.push((ctx, t) => this.drawEggs(ctx, t));
+    game.drawAboveFish.push((ctx, t) => this.drawHearts(ctx, t));
+
+    this.banner = document.createElement('div');
+    this.banner.className = 'pair-banner';
+    this.banner.innerHTML = '<span class="pb-text"></span><button class="btn btn-small">Cancel</button>';
+    this.banner.querySelector('button').addEventListener('click', () => this.cancelPairing());
+    this.banner.addEventListener('pointerdown', (e) => e.stopPropagation());
+    document.body.appendChild(this.banner);
+
+    game.events.on('fish:tapped', (f) => this.onFishTapped(f));
+    game.events.on('tap:down', (w) => this.onTapDown(w));
+    game.events.on('state:loaded', (st) => { this.courtships = []; this.cancelPairing(); fixCooldowns(st); });
+    game.events.on('time:away', (s) => {
+      const now = Date.now();
+      const rested = game.state.fish.filter((f) => f.breedReadyAt && f.breedReadyAt <= now && f.breedReadyAt > now - s.ms).length;
+      s.rested = rested;
+      if (rested > 0 && s.ms > 60000) {
+        setTimeout(() => game.toasts.show(`${rested} fish ${rested === 1 ? 'is' : 'are'} rested and ready to breed again.`, { icon: 'heart', tone: 'good', ms: 5000 }), 1200);
+      }
+    });
+    game.panel.extraRows.push((f, el) => this.panelRow(f, el));
+  }
+
+  // ---------- pairing ----------
+
+  startPairing(f) {
+    const st = breedStatus(f);
+    if (!st.ready) { this.game.toasts.show(`${f.name}: ${st.reason.toLowerCase()}`, { icon: 'heart' }); return; }
+    const partners = readyPartners(this.game.state, f);
+    if (!partners.length) {
+      const sp = SPECIES_BY_ID[f.speciesId];
+      this.game.toasts.show(
+        `${f.name} needs a ready ${f.sex === 'm' ? 'female' : 'male'} ${sp.name}. Partners must be grown up, healthy, fed and rested.`,
+        { icon: 'heart', ms: 5500 });
+      return;
+    }
+    this.pairing = { fishId: f.id };
+    this.game.closePanels();
+    this.game.setTool(null);
+    this.banner.querySelector('.pb-text').textContent = `Choose a partner for ${f.name}: tap a fish with a pink heart`;
+    this.banner.classList.add('show');
+  }
+
+  cancelPairing() {
+    this.pairing = null;
+    this.banner.classList.remove('show');
+  }
+
+  onFishTapped(f) {
+    if (!this.pairing) return false;
+    const a = this.game.fishById(this.pairing.fishId);
+    if (!a) { this.cancelPairing(); return false; }
+    if (f === a) { this.game.toasts.show(`Tap a partner for ${a.name}, or press Cancel`, { icon: 'heart' }); return true; }
+    const why = canPair(a, f);
+    if (why) { this.game.toasts.show(why, { icon: 'heart' }); return true; }
+    this.cancelPairing();
+    this.beginCourtship(a, f);
+    return true;
+  }
+
+  onTapDown(w) {
+    // tapping an egg shows how long it has left
+    const e = this.hitEgg(w.x, w.y);
+    if (!e) return false;
+    const sp = SPECIES_BY_ID[e.parentSpecies];
+    const left = (1 - e.progress) * e.hatchMin * 60;
+    const msg = e.progress >= 1
+      ? `This egg is ready to hatch, but the tank is full. Make room for the baby!`
+      : `${sp.name} egg: hatches in about ${formatDuration(left)} of play`;
+    this.game.toasts.show(msg, { icon: 'sprout' });
+    return true;
+  }
+
+  beginCourtship(a, b) {
+    const meet = {
+      x: (a.m.x + b.m.x) / 2,
+      y: Math.min(SAND_Y - 120, Math.max(220, (a.m.y + b.m.y) / 2)),
+    };
+    this.courtships.push({ a, b, t: 0, meet });
+    this.game.toasts.show(`${a.name} and ${b.name} are falling in love…`, { icon: 'heart', tone: 'good' });
+  }
+
+  layEggs(c) {
+    const { a, b } = c;
+    const game = this.game, st = game.state, now = Date.now();
+    const sp = SPECIES_BY_ID[a.speciesId];
+    const n = randInt(sp.eggs[0], sp.eggs[1]);
+    const boost = ((a.loveUntil || 0) > now || (b.loveUntil || 0) > now) ? 0.1 : 0;
+    const worldW = game.renderer.worldW;
+    const baseX = Math.min(worldW - 80, Math.max(80, c.meet.x));
+    for (let i = 0; i < n; i++) {
+      const child = rollOffspring(st, a, b, now, boost);
+      const csp = SPECIES_BY_ID[child.speciesId];
+      st.eggs.push({
+        id: newId(),
+        speciesId: child.speciesId,
+        variant: child.variant,
+        parentSpecies: a.speciesId,
+        parents: [a.id, b.id],
+        xf: (baseX + (i - (n - 1) / 2) * 26 + rand(-6, 6)) / worldW,
+        y: SAND_Y + rand(10, 34),
+        progress: rand(0, 0.05),
+        hatchMin: csp.hatchMin,
+      });
+    }
+    for (const f of [a, b]) f.breedReadyAt = now + SPECIES_BY_ID[f.speciesId].cooldownH * 3600e3;
+    st.stats.bred++;
+    game.xp(XP_BREED);
+    game.toasts.show(`${a.name} and ${b.name} laid ${n} egg${n === 1 ? '' : 's'}!`, { icon: 'heart', tone: 'good' });
+    game.events.emit('fish:bred', a, b, n);
+    game.events.emit('save:request');
+  }
+
+  // ---------- simulation ----------
+
+  update(dt, simDt, t) {
+    const game = this.game, st = game.state;
+
+    for (let i = this.courtships.length - 1; i >= 0; i--) {
+      const c = this.courtships[i];
+      const alive = game.fishById(c.a.id) && game.fishById(c.b.id);
+      if (!alive) { c.a.m.goal = null; c.b.m.goal = null; this.courtships.splice(i, 1); continue; }
+      c.t += dt;
+      const side = c.a.m.x < c.b.m.x ? 1 : -1;
+      c.a.m.goal = { x: c.meet.x - side * 34, y: c.meet.y + Math.sin(c.t * 2) * 10, speed: 1.2 };
+      c.b.m.goal = { x: c.meet.x + side * 34, y: c.meet.y - Math.sin(c.t * 2) * 10, speed: 1.2 };
+      const d = Math.hypot(c.a.m.x - c.b.m.x, c.a.m.y - c.b.m.y);
+      if (d < 110 && Math.random() < dt * 6) this.spawnHeart(c.meet.x + rand(-30, 30), c.meet.y - 20);
+      if (!c.close && d < 110) c.close = c.t;
+      if ((c.close && c.t - c.close > 2.5) || c.t > 14) {
+        c.a.m.goal = null; c.b.m.goal = null;
+        for (let k = 0; k < 6; k++) this.spawnHeart(c.meet.x + rand(-40, 40), c.meet.y + rand(-20, 10));
+        this.courtships.splice(i, 1);
+        this.layEggs(c);
+      }
+    }
+
+    // eggs develop with play time
+    for (const e of st.eggs) {
+      if (e.progress < 1) e.progress = Math.min(1, e.progress + simDt / (e.hatchMin * 60));
+    }
+    this.hatchCheck -= dt;
+    if (this.hatchCheck <= 0) {
+      this.hatchCheck = 0.5;
+      const ready = st.eggs.filter((e) => e.progress >= 1);
+      for (const e of ready) {
+        if (st.fish.length >= fishCapacity(st)) {
+          if (!e.warnedFull) {
+            e.warnedFull = true;
+            game.toasts.show('An egg is ready to hatch, but your tank is full. Sell a fish or upgrade the tank.', { icon: 'warn', tone: 'warn', ms: 6000 });
+          }
+          continue;
+        }
+        this.hatch(e);
+      }
+    }
+
+    for (let i = this.hearts.length - 1; i >= 0; i--) {
+      const h = this.hearts[i];
+      h.t += dt;
+      h.y -= 34 * dt;
+      h.x += Math.sin(h.t * 3 + h.ph) * 12 * dt;
+      if (h.t > 2) this.hearts.splice(i, 1);
+    }
+  }
+
+  hatch(e) {
+    const game = this.game, st = game.state;
+    st.eggs.splice(st.eggs.indexOf(e), 1);
+    const x = e.xf * game.renderer.worldW;
+    const f = game.spawn(e.speciesId, { growth: 0, hunger: 25, variant: e.variant, parents: e.parents });
+    f.m.x = x;
+    f.m.y = e.y - 30;
+    f.m.ty = e.y - 200;
+    for (let k = 0; k < 8; k++) game.particles.spawnBubble(x + rand(-12, 12), e.y - 10, rand(2, 5), k * 0.05);
+    const sp = SPECIES_BY_ID[e.speciesId];
+    game.xp(sp.rarity === 'legendary' ? XP_LEGENDARY : XP_HATCH);
+    if (sp.rarity === 'legendary') {
+      game.toasts.show(`Amazing! A legendary ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', ms: 8000 });
+    } else if (e.variant === 'shiny') {
+      game.toasts.show(`A rare shiny ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', ms: 7000 });
+    } else {
+      game.toasts.show(`A baby ${sp.name} hatched! Meet ${f.name}.`, { icon: 'sprout', tone: 'good' });
+    }
+    game.events.emit('egg:hatched', f, e);
+    game.events.emit('save:request');
+  }
+
+  spawnHeart(x, y) {
+    this.hearts.push({ x, y, t: 0, ph: rand(0, TAU), s: rand(0.7, 1.2) });
+  }
+
+  hitEgg(x, y) {
+    const worldW = this.game.renderer.worldW;
+    for (const e of this.game.state.eggs) {
+      const dx = e.xf * worldW - x, dy = e.y - 12 - y;
+      if (dx * dx + dy * dy < 36 * 36) return e;
+    }
+    return null;
+  }
+
+  // ---------- drawing ----------
+
+  drawEggs(ctx, t) {
+    if (!this.game.state) return;
+    const worldW = this.game.renderer.worldW;
+    for (const e of this.game.state.eggs) {
+      const x = e.xf * worldW;
+      const pal = paletteFor(SPECIES_BY_ID[e.parentSpecies], 'base') || {};
+      const tint = pal.body && pal.body[0] === '#' ? pal.body : '#ffd0a0';
+      const wob = e.progress > 0.8 ? Math.sin(t * 14 + e.xf * 40) * 0.12 * (e.progress - 0.8) * 5 : 0;
+      ctx.save();
+      ctx.translate(x, e.y - 14);
+      ctx.rotate(wob);
+      ctx.scale(1.45, 1.45);
+      ctx.fillStyle = 'rgba(120,80,30,0.18)';
+      ctx.beginPath(); ctx.ellipse(0, 10, 11, 3, 0, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = tint;
+      ctx.beginPath(); ctx.ellipse(0, 0, 10, 12, 0, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath(); ctx.ellipse(0, 0, 10, 12, 0, 0, TAU); ctx.fill();
+      // little embryo appears as it develops
+      if (e.progress > 0.35) {
+        const k = Math.min(1, (e.progress - 0.35) / 0.4);
+        ctx.fillStyle = tint;
+        ctx.beginPath(); ctx.ellipse(0, 2, 5 * k, 4 * k, 0, 0, TAU); ctx.fill();
+        if (k > 0.6) {
+          ctx.fillStyle = '#1f2a3a';
+          ctx.beginPath(); ctx.arc(2, 1, 1.4, 0, TAU); ctx.fill();
+        }
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath(); ctx.ellipse(-4, -5, 3, 2, -0.6, 0, TAU); ctx.fill();
+      // progress ring
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, 15, -Math.PI / 2, -Math.PI / 2 + TAU * e.progress); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  drawHeart(ctx, x, y, s, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.bezierCurveTo(-12, -2, -8, -12, 0, -6);
+    ctx.bezierCurveTo(8, -12, 12, -2, 0, 6);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawHearts(ctx, t) {
+    const game = this.game, now = Date.now();
+    if (!game.state) return;
+    const pairingFish = this.pairing ? game.fishById(this.pairing.fishId) : null;
+    // hearts over ready fish (bigger, pulsing ones over eligible partners while choosing)
+    for (const f of game.state.fish) {
+      if (!breedStatus(f, now).ready) continue;
+      const eligible = pairingFish && !canPair(pairingFish, f, now);
+      const m = f.m;
+      const y = m.y - 46 * m.size - 14 + Math.sin(t * 3 + m.bobPhase) * 3;
+      const s = eligible ? 1.3 + Math.sin(t * 6) * 0.15 : f === pairingFish ? 1.2 : 0.85;
+      if (eligible || f === pairingFish) {
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.beginPath(); ctx.arc(m.x, y, 16 * s, 0, TAU); ctx.fill();
+      }
+      this.drawHeart(ctx, m.x, y + 1, s, '#ff5d8f');
+    }
+    for (const h of this.hearts) {
+      ctx.globalAlpha = Math.max(0, 1 - h.t / 2);
+      this.drawHeart(ctx, h.x, h.y, h.s, '#ff7aa8');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- info panel ----------
+
+  panelRow(f, el) {
+    let row = el.querySelector('.fp-breed');
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'fp-breed';
+      row.innerHTML = `<div class="fp-row"><span>Breeding</span><b class="fp-breed-status"></b></div>
+        <button class="btn btn-love fp-pair">Find a partner</button>`;
+      row.querySelector('.fp-pair').addEventListener('click', () => {
+        const fish = this.game.panel.fish;
+        if (fish) this.startPairing(fish);
+      });
+      el.appendChild(row);
+    }
+    const s = breedStatus(f);
+    row.querySelector('.fp-breed-status').textContent = s.ready ? 'Ready!' : s.reason;
+    row.querySelector('.fp-pair').hidden = !s.ready;
+  }
+}

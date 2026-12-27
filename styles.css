@@ -16,6 +16,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -472,6 +473,33 @@ body.panel-wide-open .toasts { left: calc((100% - min(600px, 66vw)) / 2); max-wi
 .fp-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
 .fp-actions .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 .fp-treasure { text-align: right; }
+
+/* ---------- breeding ---------- */
+.btn-love { background: #ffe1ec; color: #c22f66; box-shadow: 0 3px 0 #f0a0bd; width: 100%; margin-top: 6px; }
+.fp-breed { display: grid; gap: 2px; }
+.fp-breed-status { text-align: right; }
+.pair-banner {
+  position: fixed;
+  left: 50%;
+  top: calc(64px + var(--safe-t));
+  transform: translate(-50%, -30px);
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px 7px 16px;
+  border-radius: 999px;
+  background: #fff0f5;
+  box-shadow: 0 4px 0 #f0a0bd;
+  font-weight: 800;
+  font-size: 14px;
+  color: #a3204f;
+  z-index: 35;
+  transition: transform .25s ease, opacity .25s ease;
+  max-width: calc(100% - 24px);
+}
+.pair-banner.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
 
 @media (max-height: 380px) {
   .fp-rows { gap: 5px; }

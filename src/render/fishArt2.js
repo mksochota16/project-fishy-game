@@ -43,6 +43,14 @@ export const PALETTES2 = {
     base:  { body: '#3f7fd6', belly: '#a2cbf6', top: '#2f66b8', pearl: '#eaf5ff', fin: '#2f62b0', lip: '#2a58a0' },
     shiny: { body: '#d65a5a', belly: '#f6b2a2', top: '#b84040', pearl: '#fff4d6', fin: '#a83a3a', lip: '#8f2f2f' },
   },
+  starlightRay: {
+    base:  { body: '#2c3f8f', top: '#3d55b5', wingUnder: '#1d2b66', tail: '#2c3f8f', mouth: '#b8c4ff' },
+    shiny: { body: '#7a2c8f', top: '#a03db5', wingUnder: '#4f1d66', tail: '#7a2c8f', mouth: '#ffc4f5' },
+  },
+  crystalFinling: {
+    base:  { body: 'rgba(220,250,255,0.45)', fin: 'rgba(220,250,255,0.35)', edge: 'rgba(255,255,255,0.9)', bone: 'rgba(120,200,230,0.6)', heart: '#ff9ec2' },
+    shiny: { body: 'rgba(255,225,245,0.5)', fin: 'rgba(255,225,245,0.4)', edge: 'rgba(255,255,255,0.95)', bone: 'rgba(230,140,200,0.6)', heart: '#8fe8ff' },
+  },
   leafyDrifter: {
     base:  { body: '#cfcf5a', ring: '#a9a93e', leaf: '#7fb84a', leaf2: '#a6d65a', fin: '#e8f0a0' },
     shiny: { body: '#ff9f5a', ring: '#d6763a', leaf: '#ff6f6f', leaf2: '#ffb36b', fin: '#ffe0b0' },
@@ -498,8 +506,125 @@ function leafyDrifter(ctx, p, a) {
   ctx.restore();
 }
 
+function starlightRay(ctx, p, a) {
+  const flap = Math.sin((a.phase || 0) * 0.6) * 0.5;
+  // long whip tail
+  ctx.strokeStyle = p.tail;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-30, 0);
+  ctx.quadraticCurveTo(-56, Math.sin(a.t * 2) * 6, -84, Math.sin(a.t * 2 + 1) * 10);
+  ctx.stroke();
+  // wings (top/bottom from the viewer's side): flap by scaling vertically
+  const wing = (dir) => {
+    ctx.save();
+    ctx.scale(1, 1 + flap * dir * 0.35);
+    ctx.beginPath();
+    ctx.moveTo(30, 0);
+    ctx.bezierCurveTo(22, -16 * dir, 4, -46 * dir, -8, -48 * dir);
+    ctx.bezierCurveTo(-14, -30 * dir, -26, -10 * dir, -34, 0);
+    ctx.closePath();
+    ctx.restore();
+  };
+  const body = () => { wing(1); };
+  ctx.fillStyle = p.wingUnder;
+  wing(-1);
+  ctx.fill();
+  ctx.fillStyle = p.body;
+  body();
+  ctx.fill();
+  ctx.save();
+  body();
+  ctx.clip();
+  fillEll(ctx, p.top, -2, -26, 36, 14);
+  // constellation dots that twinkle
+  const stars = [[-4, -30], [6, -18], [-14, -16], [12, -8], [-20, -6], [-6, -40], [2, -8]];
+  stars.forEach(([x, y], i) => {
+    const tw = 0.5 + 0.5 * Math.sin(a.t * 3 + i * 1.7);
+    circle(ctx, `rgba(255,248,200,${0.45 + 0.55 * tw})`, x, y, 1.6 + tw * 1.3);
+  });
+  ctx.strokeStyle = 'rgba(255,248,200,0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-6, -40); ctx.lineTo(-4, -30); ctx.lineTo(6, -18); ctx.lineTo(12, -8);
+  ctx.moveTo(-4, -30); ctx.lineTo(-14, -16); ctx.lineTo(-20, -6);
+  ctx.stroke();
+  ctx.restore();
+  // head bump with eyes
+  fillEll(ctx, p.body, 24, 2, 14, 9);
+  eye(ctx, 26, -2, 6, a.blink, a.sad, p.body);
+  smile(ctx, 33, 6, 5, p.mouth);
+}
+
+function crystalFinling(ctx, p, a) {
+  const shimmer = 0.5 + 0.5 * Math.sin(a.t * 2.5);
+  ctx.save();
+  // inner glow
+  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 46);
+  g.addColorStop(0, `rgba(200,250,255,${0.5 + 0.3 * shimmer})`);
+  g.addColorStop(1, 'rgba(200,250,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, 46, 0, TAU);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(-32, 0);
+  ctx.rotate(a.tail);
+  ctx.fillStyle = p.fin;
+  ctx.strokeStyle = p.edge;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(4, 0);
+  ctx.quadraticCurveTo(-10, -18, -26, -20);
+  ctx.quadraticCurveTo(-18, 0, -26, 20);
+  ctx.quadraticCurveTo(-10, 18, 4, 0);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = p.fin;
+  ctx.strokeStyle = p.edge;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(10, -18);
+  ctx.quadraticCurveTo(-6, -40 + Math.sin(a.fin) * 2, -22, -30);
+  ctx.quadraticCurveTo(-16, -20, -14, -16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  const body = () => ell(ctx, 0, 0, 36, 20);
+  body();
+  ctx.fillStyle = p.body;
+  ctx.fill();
+  ctx.strokeStyle = p.edge;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  clipped(ctx, body, () => {
+    // visible little skeleton
+    ctx.strokeStyle = p.bone;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(26, -2); ctx.lineTo(-34, 0);
+    for (let x = -24; x <= 16; x += 8) { ctx.moveTo(x, -12); ctx.lineTo(x + 3, 0); ctx.lineTo(x, 12); }
+    ctx.stroke();
+    // diagonal glass shine
+    ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.3 * shimmer})`;
+    const sx = ((a.t * 30) % 110) - 55;
+    ctx.beginPath();
+    ctx.moveTo(sx - 4, -22); ctx.lineTo(sx + 8, -22); ctx.lineTo(sx - 8, 22); ctx.lineTo(sx - 20, 22);
+    ctx.fill();
+    circle(ctx, p.heart, 2, 4, 4 + shimmer);
+  });
+  eye(ctx, 20, -5, 8, a.blink, a.sad, p.body);
+  ctx.restore();
+}
+
 export const FISH_ART2 = {
   ribbonEel, moonDisc, lanternTetra, fanfinBetta, spottedBoxfish, zebraGlider, pearlbackGrouper, leafyDrifter,
+  starlightRay, crystalFinling,
 };
 
 export const FISH_BOUNDS2 = {
@@ -511,4 +636,6 @@ export const FISH_BOUNDS2 = {
   zebraGlider:      { rx: 54, ry: 34 },
   pearlbackGrouper: { rx: 58, ry: 34 },
   leafyDrifter:     { rx: 34, ry: 54 },
+  starlightRay:     { rx: 60, ry: 46 },
+  crystalFinling:   { rx: 50, ry: 30 },
 };

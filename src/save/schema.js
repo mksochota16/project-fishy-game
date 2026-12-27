@@ -16,7 +16,7 @@ export const SAVE_VERSION = 1;
 
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'variant', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
-  'nextTreasureAt', 'breedReadyAt', 'parents'];
+  'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
 export function newGameState(now = Date.now()) {
@@ -33,6 +33,7 @@ export function newGameState(now = Date.now()) {
     ],
     eggs: [],
     treasures: [],
+    theme: 'lagoon',
     inventory: {},
     discovered: ['sunny_dotfish'],
     upgrades: { fishCap: 0, decorCap: 0 },
@@ -109,6 +110,8 @@ export function normalize(data) {
       nextTreasureAt: num(f.nextTreasureAt, 0, 0),
       breedReadyAt: num(f.breedReadyAt, 0, 0),
       parents: Array.isArray(f.parents) ? f.parents.slice(0, 2) : null,
+      boostUntil: num(f.boostUntil, 0, 0),
+      loveUntil: num(f.loveUntil, 0, 0),
     });
   }
   // a dead (health 0) fish should not be restored
@@ -138,7 +141,21 @@ export function normalize(data) {
     },
     fish: alive,
     decor,
-    eggs: Array.isArray(data.eggs) ? data.eggs : [],
+    eggs: (Array.isArray(data.eggs) ? data.eggs : [])
+      .filter((e) => e && SPECIES_BY_ID[e.speciesId] && SPECIES_BY_ID[e.parentSpecies])
+      .slice(0, 40)
+      .map((e) => ({
+        id: typeof e.id === 'string' ? e.id : newId(),
+        speciesId: e.speciesId,
+        variant: e.variant === 'shiny' ? 'shiny' : 'base',
+        parentSpecies: e.parentSpecies,
+        parents: Array.isArray(e.parents) ? e.parents.slice(0, 2) : [],
+        xf: num(e.xf, 0.5, 0, 1),
+        y: num(e.y, SAND_Y + 20, SAND_Y, 900),
+        progress: num(e.progress, 0, 0, 1),
+        hatchMin: num(e.hatchMin, SPECIES_BY_ID[e.speciesId].hatchMin, 1, 600),
+      })),
+    theme: typeof data.theme === 'string' ? data.theme : 'lagoon',
     treasures: (Array.isArray(data.treasures) ? data.treasures : [])
       .filter((t) => t && TREASURES[t.kind])
       .slice(0, 60)
