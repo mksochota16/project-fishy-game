@@ -9,6 +9,7 @@ import { DECOR_ART } from '../render/decorArt.js';
 import { createFish, newId } from '../sim/fish.js';
 import { clamp } from '../core/util.js';
 import { TREASURES } from '../data/economy.js';
+import { HELPER_BY_ID } from '../data/helpers.js';
 import { THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
 import { SAND_Y } from '../render/background.js';
 import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
@@ -48,6 +49,7 @@ export function newGameState(now = Date.now()) {
     achievements: {},
     stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0 },
     games: {},
+    helpers: {},
     shinies: [],
     flags: {},
     settings: { sound: true, music: true, autoFeed: true },
@@ -99,6 +101,23 @@ const num = (v, def, lo = -Infinity, hi = Infinity) => (typeof v === 'number' &&
  * Throws on anything that isn't recognisably a Fishy Lagoon save.
  * Returns { state, warnings }.
  */
+/** Helpers bought in the shop; an old auto-feeder upgrade becomes the feeder helper. */
+function normalizeHelpers(data) {
+  const out = {};
+  const src = data.helpers && typeof data.helpers === 'object' ? data.helpers : {};
+  for (const [id, r] of Object.entries(src)) {
+    const h = HELPER_BY_ID[id];
+    if (!h || !r || typeof r !== 'object') continue;
+    const tier = Math.floor(num(r.tier, 0, 0, h.tiers.length));
+    if (!tier) continue;
+    const opts = {};
+    for (const o of h.options || []) if (r.opts && typeof r.opts[o.id] === 'boolean') opts[o.id] = r.opts[o.id];
+    out[id] = { tier, on: r.on !== false, opts };
+  }
+  if (data.upgrades?.autoFeeder && !out.feeder) out.feeder = { tier: 1, on: data.settings?.autoFeed !== false, opts: {} };
+  return out;
+}
+
 export function normalize(data) {
   if (!data || typeof data !== 'object') throw new Error('This file is not a Fishy Lagoon save.');
   if (data.format !== SAVE_FORMAT) throw new Error('This file is not a Fishy Lagoon save.');
@@ -212,6 +231,7 @@ export function normalize(data) {
       decorCap: Math.floor(num(data.upgrades?.decorCap, 0, 0, 20)),
       autoFeeder: !!data.upgrades?.autoFeeder,
     },
+    helpers: normalizeHelpers(data),
     themesOwned: Array.from(new Set(['lagoon', ...(Array.isArray(data.themesOwned) ? data.themesOwned : [])]))
       .filter((id) => THEME_BY_ID[id]),
     decorStore: countMap(data.decorStore, (k) => !!DECOR_ART[k]),

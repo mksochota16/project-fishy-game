@@ -40,6 +40,7 @@ import {
 } from '../src/sim/happiness.js';
 import { friendLevel, FRIEND_LEVELS, PERSONALITY_IDS } from '../src/data/traits.js';
 import { trickSlots, learnNext, canLearn } from '../src/sim/tricks.js';
+import { HelperSystem } from '../src/sim/helpers.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
@@ -386,19 +387,25 @@ test('decor: locked or unaffordable items are refused', () => {
   assert(!tank.buyDecor('kelpTall'), 'bought without coins');
 });
 
-test('upgrades: capacity steps and auto-feeder', () => {
+test('upgrades: capacity steps; helpers: buy, tiers, switch, feeder', () => {
   const st = newGameState();
   st.player.coins = 100000; st.player.pearls = 1000; st.player.level = 30;
   const g = fakeGame(st);
   for (let i = 0; i < 10; i++) g.tank.buyCap('fishCap');
   assert(fishCapacity(st) === 22 && g.tank.nextCap('fishCap') === null, `fish cap ${fishCapacity(st)}`);
-  assert(g.tank.buyAutoFeeder() && st.upgrades.autoFeeder, 'auto-feeder');
+  g.drawBehindFish = []; g.drawAboveFish = []; g.drawOnGlass = [];
+  const hs = new HelperSystem(g);
+  assert(hs.buy('feeder') && hs.tier('feeder') === 1, 'feeder bought');
   st.fish[0].hunger = 80;
-  g.tank.update(25);
+  hs.update(25, 25, 0);
   assert(g.dropped > 0, 'feeder drops food for hungry fish');
-  g.dropped = 0; st.settings.autoFeed = false;
-  g.tank.update(25);
-  assert(!g.dropped, 'switched-off feeder stays quiet');
+  g.dropped = 0; hs.setOn('feeder', false);
+  hs.update(25, 25, 0);
+  assert(!g.dropped && hs.tier('feeder') === 0, 'switched-off feeder stays quiet');
+  assert(hs.buy('filter') && hs.filterFactor() === 0.5 && hs.buy('filter') && hs.filterFactor() === 0.25 && !hs.buy('filter'), 'filter tiers');
+  assert(hs.buy('timer') && hs.tier('timer') === 0, 'food timer needs the feeder switched on');
+  st.player.level = 3;
+  assert(!hs.buy('octopus') && !st.helpers.octopus, 'level-locked helper not bought');
 });
 
 test('themes: buy, switch, and survive a save round-trip', () => {
@@ -560,6 +567,17 @@ test('tricks: slots open at friendship 3/4/5 and are learned in order', () => {
   assert(trickSlots(f) === 6 && learnNext(f).id === 'loop', 'level 5 unlocks more');
   const back = normalize(migrate(JSON.parse(JSON.stringify(serialize({ ...newGameState(), fish: [f] }))))).state;
   assert(back.fish[0].tricks.join() === 'roll,spin,loop', 'tricks saved');
+});
+
+
+test('helpers: old auto-feeder becomes the feeder helper; bad entries dropped', () => {
+  const old = { ...newGameState(), upgrades: { fishCap: 0, decorCap: 0, autoFeeder: true }, settings: { sound: true, music: true, autoFeed: false } };
+  old.helpers = { crab: { tier: 9, on: true, opts: { x: 1 } }, bogus: { tier: 1 }, snail: { tier: 0 }, octopus: { tier: 1, on: false, opts: { starred: true, room: 'yes' } } };
+  const st = normalize(migrate(serialize(old))).state;
+  assert(st.helpers.feeder && st.helpers.feeder.tier === 1 && st.helpers.feeder.on === false, 'feeder migrated, keeps off switch');
+  assert(st.helpers.crab.tier === 2, 'tier clamped to max');
+  assert(!st.helpers.bogus && !st.helpers.snail, 'unknown / zero-tier dropped');
+  assert(st.helpers.octopus.on === false && st.helpers.octopus.opts.starred === true && !('room' in st.helpers.octopus.opts), 'options sanitised');
 });
 
 for (const [name, fn] of queue) {

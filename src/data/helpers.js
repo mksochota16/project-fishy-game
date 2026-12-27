@@ -1,0 +1,124 @@
+/**
+ * Helpers: creatures, machines and gadgets that take care of chores while
+ * the game is open. Each has 1–2 tiers and can be switched off any time.
+ * `tiers[i].effect` is the plain-words description of tier i+1.
+ */
+export const HELPER_GROUPS = [
+  { id: 'creature', title: 'Creatures', note: 'Little tank-mates that help out. They don\'t take up fish space.' },
+  { id: 'machine', title: 'Machines', note: 'Equipment that keeps the tank running.' },
+  { id: 'gadget', title: 'Gadgets', note: 'Small tools that make looking after your fish easier.' },
+];
+
+export const HELPERS = [
+  // ---------- creatures ----------
+  {
+    id: 'snail', group: 'creature', name: 'Glass snail',
+    desc: 'Slowly crawls over the glass, eating algae as it goes.',
+    tiers: [
+      { price: { coins: 300 }, level: 5, effect: 'Eats algae about as fast as it grows', clean: 0.6 },
+      { price: { coins: 900, pearls: 3 }, level: 14, effect: 'Eats algae twice as fast', clean: 1.2 },
+    ],
+  },
+  {
+    id: 'crab', group: 'creature', name: 'Hermit crab',
+    desc: 'Scuttles along the sand and collects treasures for you.',
+    tiers: [
+      { price: { coins: 450 }, level: 7, effect: 'Collects treasures', speed: 45 },
+      { price: { coins: 1200, pearls: 4 }, level: 15, effect: 'Collects treasures much faster', speed: 85 },
+    ],
+  },
+  {
+    id: 'shrimp', group: 'creature', name: 'Cleaner shrimp',
+    desc: 'Visits bored fish to play with them and keeps their fun from running low.',
+    tiers: [
+      { price: { coins: 700 }, level: 10, effect: 'Keeps fun above 50%', every: 14, upTo: 50 },
+      { price: { coins: 1800, pearls: 6 }, level: 20, effect: 'Keeps fun above 75%', every: 9, upTo: 75 },
+    ],
+  },
+  {
+    id: 'octopus', group: 'creature', name: 'Matchmaker octopus',
+    desc: 'Brings together ready couples of the same species so they lay eggs.',
+    options: [
+      { id: 'starred', label: 'Only fish I starred' },
+      { id: 'room', label: 'Keep 2 spaces free in the tank', def: true },
+    ],
+    tiers: [
+      { price: { coins: 1500, pearls: 5 }, level: 18, effect: 'Pairs a couple every 2 minutes', every: 120 },
+      { price: { coins: 3000, pearls: 12 }, level: 30, effect: 'Pairs a couple every 45 seconds', every: 45 },
+    ],
+  },
+  {
+    id: 'nurse', group: 'creature', name: 'Seahorse nurse',
+    desc: 'Treats sick fish using medicine from your bag.',
+    tiers: [
+      { price: { coins: 1200, pearls: 4 }, level: 21, effect: 'Treats one sick fish at a time' },
+    ],
+  },
+  // ---------- machines ----------
+  {
+    id: 'feeder', group: 'machine', name: 'Auto-feeder',
+    desc: 'Drops basic flakes when your fish get hungry.',
+    options: [{ id: 'premium', label: 'Use treats from the bag first (tier 2)', tier: 2 }],
+    tiers: [
+      { price: { coins: 600 }, level: 8, effect: 'Feeds hungry fish', every: 20 },
+      { price: { coins: 1500, pearls: 5 }, level: 17, effect: 'Checks twice as often, can use treats', every: 10 },
+    ],
+  },
+  {
+    id: 'filter', group: 'machine', name: 'Water filter',
+    desc: 'Keeps the water clear so algae grows slower.',
+    tiers: [
+      { price: { coins: 400 }, level: 6, effect: 'Algae grows at half speed', filter: 0.5 },
+      { price: { coins: 1100, pearls: 4 }, level: 16, effect: 'Algae grows at a quarter speed', filter: 0.25 },
+    ],
+  },
+  {
+    id: 'bubbler', group: 'machine', name: 'Bubble toy',
+    desc: 'A little diver that puffs out rings of bubbles for your fish to play in.',
+    tiers: [
+      { price: { coins: 550 }, level: 9, effect: 'Bubble rings every 4 minutes', every: 240, fun: 5 },
+      { price: { coins: 1400, pearls: 4 }, level: 19, effect: 'Bigger rings every 2½ minutes', every: 150, fun: 7 },
+    ],
+  },
+  {
+    id: 'incubator', group: 'machine', name: 'Egg warmer',
+    desc: 'A warm glow under the eggs helps them hatch sooner.',
+    tiers: [
+      { price: { coins: 900, pearls: 2 }, level: 12, effect: 'Eggs hatch 50% faster', speed: 1.5 },
+      { price: { coins: 2000, pearls: 6 }, level: 24, effect: 'Eggs hatch twice as fast', speed: 2 },
+    ],
+  },
+  {
+    id: 'sorter', group: 'machine', name: 'Treasure sorter',
+    desc: 'Sells the treasure kinds you choose as soon as they\'re collected.',
+    options: [
+      { id: 'shell', label: 'Sell shells', def: true },
+      { id: 'glowstone', label: 'Sell glowstones' },
+      { id: 'gem', label: 'Sell sea gems' },
+      { id: 'goldNugget', label: 'Sell gold nuggets' },
+    ],
+    tiers: [{ price: { coins: 1000, pearls: 3 }, level: 14, effect: 'Sells the kinds you tick' }],
+  },
+  // ---------- gadgets ----------
+  {
+    id: 'timer', group: 'gadget', name: 'Smart food timer',
+    desc: 'Makes the auto-feeder drop food right above the fish that are hungry, and only for them.',
+    needs: 'feeder',
+    tiers: [{ price: { coins: 500 }, level: 11, effect: 'Aimed feeding' }],
+  },
+  {
+    id: 'lamp', group: 'gadget', name: 'Mood lamp',
+    desc: 'A soft, warm light that makes the tank cosier.',
+    tiers: [
+      { price: { coins: 800, pearls: 3 }, level: 15, effect: 'Comfort +5 for every fish', comfort: 5 },
+      { price: { coins: 1800, pearls: 8 }, level: 28, effect: 'Comfort +8 for every fish', comfort: 8 },
+    ],
+  },
+  {
+    id: 'alarm', group: 'gadget', name: 'Egg alarm',
+    desc: 'A little chime and a note when an egg is about to hatch.',
+    tiers: [{ price: { coins: 250 }, level: 10, effect: 'Tells you before eggs hatch' }],
+  },
+];
+
+export const HELPER_BY_ID = Object.fromEntries(HELPERS.map((h) => [h.id, h]));

@@ -1,0 +1,429 @@
+/**
+ * Helper system: creatures, machines and gadgets bought in Shop → Helpers.
+ * Everything here acts only while the game is open (like the rest of care).
+ *
+ * state.helpers[id] = { tier: 1|2, on: bool, opts: { … } }
+ */
+import { HELPERS, HELPER_BY_ID } from '../data/helpers.js';
+import { rand, pick } from '../core/rng.js';
+import { TAU, clamp, damp } from '../core/util.js';
+import { SAND_Y } from '../render/background.js';
+import { SWIM_TOP } from './behaviour.js';
+import { HUNGRY_AT } from './fish.js';
+import { addFun } from './happiness.js';
+import { breedStatus, readyPartners } from './breeding.js';
+import { fishCapacity } from '../data/economy.js';
+import { SPECIES_BY_ID } from '../data/species.js';
+import { PREMIUM_BY_ID } from '../data/upgrades.js';
+import { drawCrab, drawSnail, drawShrimp, drawOctopus, drawNurse, drawFilter, drawDiver, drawWarmGlow, drawLampGlow } from '../render/helperArt.js';
+import { drawTreasure } from './treasures.js';
+
+const XP_HELPER = 10;
+
+export class HelperSystem {
+  constructor(game) {
+    this.game = game;
+    game.helpers = this;
+    game.systems.push(this);
+    game.drawBehindFish.unshift((ctx, t) => this.drawBehind(ctx, t)); // under the eggs
+    game.drawAboveFish.push((ctx, t) => this.drawAbove(ctx, t));
+    game.drawOnGlass.push((ctx, t) => this.drawGlass(ctx, t));
+    this.feederTimer = 8;
+    this.crab = { x: 300, dir: 1, walk: 0, target: null, pause: 0, blink: 0 };
+    this.snail = { x: 500, y: 300, tx: 500, ty: 300, ang: 0, wipeT: 0 };
+    this.shrimp = { x: 200, y: 600, vx: 0, target: null, stay: 0, timer: 5, flick: 0, facing: 1 };
+    this.octo = { timer: 20, wave: 0, blink: 0 };
+    this.nurse = { x: 160, y: 200, target: null, timer: 6, facing: 1 };
+    this.bubbler = { timer: 60, puff: 0 };
+    this.rings = [];
+    this.sparkles = [];
+    game.events.on('treasure:collected', (t) => this.onCollected(t));
+  }
+
+  get state() { return this.game.state; }
+
+  // ---------- ownership ----------
+
+  rec(id) { return this.state.helpers?.[id] || null; }
+  ownedTier(id) { return this.rec(id)?.tier || 0; }
+  /** Active tier: 0 when not owned or switched off. */
+  tier(id) {
+    const r = this.rec(id);
+    if (!r || !r.on) return 0;
+    const need = HELPER_BY_ID[id]?.needs;
+    if (need && !this.tier(need)) return 0;
+    return r.tier;
+  }
+  tierDef(id) { const k = this.tier(id); return k ? HELPER_BY_ID[id].tiers[k - 1] : null; }
+  opt(id, key) {
+    const r = this.rec(id), def = HELPER_BY_ID[id].options?.find((o) => o.id === key);
+    return r?.opts?.[key] ?? !!def?.def;
+  }
+
+  /** The next tier to buy, or null when maxed. */
+  nextTier(id) {
+    const h = HELPER_BY_ID[id];
+    return h.tiers[this.ownedTier(id)] || null;
+  }
+
+  buy(id) {
+    const h = HELPER_BY_ID[id], next = this.nextTier(id), tank = this.game.tank;
+    if (!next) return false;
+    const why = tank.cannotAfford(next.price, next.level);
+    if (why) return tank.fail(why);
+    tank.pay(next.price);
+    const st = this.state;
+    const r = st.helpers[id] || (st.helpers[id] = { tier: 0, on: true, opts: {} });
+    r.tier++;
+    r.on = true;
+    this.game.xp(XP_HELPER);
+    const first = r.tier === 1;
+    this.game.toasts.show(first ? `${h.name} joined your tank! ${h.desc}` : `${h.name} upgraded: ${next.effect.toLowerCase()}.`, { icon: 'star', tone: 'good', ms: 5000 });
+    if (id === 'snail') { this.snail.x = rand(200, this.game.renderer.worldW - 200); this.snail.y = rand(200, 600); }
+    this.game.events.emit('helper:bought', id, r.tier);
+    this.game.events.emit('upgrade:bought', id);
+    this.game.events.emit('save:request');
+    return true;
+  }
+
+  setOn(id, on) {
+    const r = this.rec(id);
+    if (!r) return;
+    r.on = !!on;
+    this.game.events.emit('save:request');
+  }
+
+  setOpt(id, key, val) {
+    const r = this.rec(id);
+    if (!r) return;
+    r.opts = { ...r.opts, [key]: !!val };
+    this.game.events.emit('save:request');
+  }
+
+  // ---------- effects read by other systems ----------
+
+  filterFactor() { return this.tierDef('filter')?.filter || 1; }
+  comfortBonus() { return this.tierDef('lamp')?.comfort || 0; }
+  eggSpeed() { return this.tierDef('incubator')?.speed || 1; }
+
+  // ---------- simulation ----------
+
+  update(dt, simDt, t) {
+    if (dt <= 0) return;
+    const game = this.game;
+    if (game.wellbeing) game.wellbeing.filter = this.filterFactor();
+    const busy = !!game.minigames?.active; // creatures stay out of the way during games
+    this.updateFeeder(dt);
+    if (this.tier('crab') && !busy) this.updateCrab(dt, t);
+    if (this.tier('snail') && !game.wellbeing?.wiping) this.updateSnail(dt, simDt, t);
+    if (this.tier('shrimp') && !busy) this.updateShrimp(dt, t);
+    if (this.tier('octopus') && !busy) this.updateOctopus(dt);
+    if (this.tier('nurse') && !busy) this.updateNurse(dt);
+    if (this.tier('bubbler')) this.updateBubbler(dt);
+    if (this.tier('alarm')) this.updateAlarm();
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.t += dt;
+      r.y -= 60 * dt;
+      if (r.t > 3) this.rings.splice(i, 1);
+    }
+    for (let i = this.sparkles.length - 1; i >= 0; i--) {
+      const s = this.sparkles[i];
+      s.t += dt;
+      s.y -= 20 * dt;
+      if (s.t > 1) this.sparkles.splice(i, 1);
+    }
+  }
+
+  updateFeeder(dt) {
+    const def = this.tierDef('feeder');
+    if (!def) return;
+    this.feederTimer -= dt;
+    if (this.feederTimer > 0) return;
+    this.feederTimer = def.every;
+    const game = this.game, st = this.state;
+    const hungry = st.fish.filter((f) => f.hunger >= HUNGRY_AT - 10);
+    if (!hungry.length || game.food.items.length > 10) return;
+    // tier 2 can hand out a treat from the bag instead of flakes
+    let type = 'flakes';
+    if (this.tier('feeder') >= 2 && this.opt('feeder', 'premium')) {
+      const have = Object.keys(st.foods || {}).filter((k) => st.foods[k] > 0 && PREMIUM_BY_ID[k]);
+      if (have.length && game.tank.usePortion(have[0])) type = have[0];
+    }
+    const w = game.renderer.worldW;
+    if (this.tier('timer')) {
+      for (const f of hungry.slice(0, 5)) game.food.drop(clamp(f.m.x, 40, w - 40), 40, type, type === 'flakes' ? 2 : 1);
+    } else {
+      const n = Math.min(4, Math.ceil(hungry.length / 2) + 1);
+      for (let i = 0; i < n; i++) game.food.drop(w * (0.15 + Math.random() * 0.7), 40, type, type === 'flakes' ? 3 : 1);
+    }
+    game.events.emit('autofeeder:fed', hungry.length);
+  }
+
+  updateCrab(dt, t) {
+    const c = this.crab, st = this.state, w = this.game.renderer.worldW;
+    const speed = this.tierDef('crab').speed;
+    c.blink = Math.max(0, c.blink - dt * 6);
+    if (Math.random() < dt / 3) c.blink = 1;
+    if (c.pause > 0) { c.pause -= dt; return; }
+    if (c.target && !st.treasures.includes(c.target)) c.target = null;
+    if (!c.target) {
+      let best = null, bd = Infinity;
+      for (const tr of st.treasures) {
+        if (!tr.landed) continue;
+        const d = Math.abs(tr.xf * w - c.x);
+        if (d < bd) { bd = d; best = tr; }
+      }
+      c.target = best;
+    }
+    const tx = c.target ? c.target.xf * w : (c.wander ??= rand(100, w - 100));
+    const dx = tx - c.x;
+    if (Math.abs(dx) < 6) {
+      if (c.target) {
+        this.game.collectTreasure(c.target);
+        c.target = null;
+        c.pause = 0.5;
+        this.state.stats.crabbed = (this.state.stats.crabbed || 0) + 1;
+      } else {
+        c.wander = null;
+        c.pause = rand(1.5, 4);
+      }
+      return;
+    }
+    c.dir = Math.sign(dx);
+    const v = (c.target ? speed : speed * 0.4) * dt;
+    c.x += c.dir * Math.min(Math.abs(dx), v);
+    c.walk += dt * (c.target ? 1.2 : 0.6);
+  }
+
+  updateSnail(dt, simDt, t) {
+    const s = this.snail, w = this.game.renderer.worldW, st = this.state;
+    const def = this.tierDef('snail');
+    const clean = st.cleanliness ?? 100;
+    if (clean < 99.5) {
+      const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy);
+      if (d < 10) { s.tx = rand(80, w - 80); s.ty = rand(SWIM_TOP + 20, SAND_Y - 60); }
+      else {
+        const sp = 16 + def.clean * 20;
+        s.x += (dx / d) * sp * dt;
+        s.y += (dy / d) * sp * dt;
+        s.ang = Math.atan2(dy, dx);
+      }
+      st.cleanliness = Math.min(100, clean + def.clean * (simDt / 60));
+      s.wipeT -= dt;
+      if (s.wipeT <= 0) { s.wipeT = 0.25; this.game.wellbeing?.algae?.wipe(s.x, s.y, 30); }
+    }
+  }
+
+  updateShrimp(dt, t) {
+    const sh = this.shrimp, st = this.state, def = this.tierDef('shrimp'), w = this.game.renderer.worldW;
+    sh.flick = Math.max(0, sh.flick - dt * 3);
+    if (sh.target && !this.game.fishById(sh.target.id)) sh.target = null;
+    if (!sh.target) {
+      sh.timer -= dt;
+      if (sh.timer <= 0) {
+        sh.timer = def.every;
+        const bored = st.fish.filter((f) => (f.fun ?? 50) < def.upTo && !f.m.goalBy).sort((a, b) => a.fun - b.fun)[0];
+        if (bored) { sh.target = bored; sh.stay = 0; }
+      }
+      // idle near the bottom left, among the plants
+      this.swimShrimp(w * 0.2 + Math.sin(t * 0.3) * 80, SAND_Y - 90 + Math.sin(t * 0.8) * 20, 50, dt);
+      return;
+    }
+    const f = sh.target, m = f.m;
+    const hx = m.x - m.facing * 20 * m.size + 40, hy = m.y - 30 * m.size;
+    const d = this.swimShrimp(hx, hy, 170, dt);
+    if (d < 40) {
+      sh.stay += dt;
+      if (Math.random() < dt * 5) this.sparkles.push({ x: m.x + rand(-30, 30), y: m.y + rand(-20, 20), t: 0 });
+      if (sh.stay > 2.5) {
+        const room = def.upTo - (f.fun ?? 50);
+        if (room > 0) addFun(f, Math.min(8, room), this.game.events);
+        f.m.pulse = 1;
+        sh.target = null;
+      }
+    } else if (sh.stay === 0 && Math.random() < dt * 0.05) sh.target = null; // gave up chasing
+  }
+
+  swimShrimp(tx, ty, speed, dt) {
+    const sh = this.shrimp;
+    const dx = tx - sh.x, dy = ty - sh.y, d = Math.hypot(dx, dy);
+    if (d > 2) {
+      const step = Math.min(d, speed * dt);
+      sh.x += (dx / d) * step;
+      sh.y += (dy / d) * step;
+      if (Math.abs(dx) > 4) sh.facing = Math.sign(dx);
+      if (d > 30 && Math.random() < dt * 3) sh.flick = 1;
+    }
+    return d;
+  }
+
+  updateOctopus(dt) {
+    const o = this.octo, game = this.game, st = this.state;
+    o.wave = Math.max(0, o.wave - dt * 0.8);
+    o.blink = Math.max(0, o.blink - dt * 6);
+    if (Math.random() < dt / 4) o.blink = 1;
+    o.timer -= dt;
+    if (o.timer > 0) return;
+    o.timer = this.tierDef('octopus').every;
+    const br = game.breeding;
+    if (br.pairing || br.courtships.length) return;
+    const starred = this.opt('octopus', 'starred'), room = this.opt('octopus', 'room');
+    const busy = new Set();
+    const cap = fishCapacity(st);
+    for (const a of st.fish) {
+      if (starred && !a.starred) continue;
+      if (busy.has(a.id) || !breedStatus(a).ready) continue;
+      const free = cap - st.fish.length - st.eggs.length;
+      if (free < (room ? 3 : 1)) return; // "keep 2 spaces free" 
+      const partners = readyPartners(st, a).filter((b) => !starred || b.starred);
+      if (!partners.length) continue;
+      const b = pick(partners);
+      o.wave = 1;
+      br.beginCourtship(a, b);
+      game.toasts.show(`The octopus introduced ${a.name} and ${b.name}.`, { icon: 'heart', ms: 3500 });
+      st.stats.matched = (st.stats.matched || 0) + 1;
+      return;
+    }
+  }
+
+  updateNurse(dt) {
+    const n = this.nurse, game = this.game, st = this.state, w = game.renderer.worldW;
+    const hosp = game.hospital;
+    if (n.target && !game.fishById(n.target.id)) n.target = null;
+    if (!n.target) {
+      n.timer -= dt;
+      if (n.timer <= 0) {
+        n.timer = 8;
+        if (hosp && hosp.medicineFor) n.target = st.fish.find((f) => f.illness && hosp.medicineFor(f)) || null;
+      }
+      this.moveNurse(w * 0.12, 260 + Math.sin(performance.now() / 1500) * 30, 40, dt);
+      return;
+    }
+    const f = n.target;
+    const d = this.moveNurse(f.m.x - f.m.facing * 10, f.m.y - 70, 120, dt);
+    if (d < 20) {
+      for (let k = 0; k < 6; k++) this.sparkles.push({ x: f.m.x + rand(-30, 30), y: f.m.y + rand(-20, 20), t: 0, plus: true });
+      hosp?.treat?.(f, { by: 'nurse' });
+      n.target = null;
+    }
+  }
+
+  moveNurse(tx, ty, speed, dt) {
+    const n = this.nurse;
+    const dx = tx - n.x, dy = ty - n.y, d = Math.hypot(dx, dy);
+    if (d > 2) {
+      const step = Math.min(d, speed * dt);
+      n.x += (dx / d) * step;
+      n.y += (dy / d) * step;
+      if (Math.abs(dx) > 6) n.facing = Math.sign(dx);
+    }
+    return d;
+  }
+
+  updateBubbler(dt) {
+    const b = this.bubbler, def = this.tierDef('bubbler'), game = this.game, st = this.state;
+    b.puff = Math.max(0, b.puff - dt * 1.5);
+    b.timer -= dt;
+    if (b.timer > 0) return;
+    b.timer = def.every;
+    b.puff = 1;
+    const x = this.diverX(), y = SAND_Y - 40;
+    for (let i = 0; i < 3 + this.tier('bubbler'); i++) this.rings.push({ x: x + rand(-6, 6), y: y - i * 40, t: -i * 0.35, r: rand(16, 26) });
+    for (let k = 0; k < 14; k++) game.particles.spawnBubble(x + rand(-10, 10), y, rand(2, 6), k * 0.05);
+    for (const f of st.fish) if ((f.fun ?? 50) < 85) addFun(f, def.fun, game.events);
+    game.events.emit('helper:bubbles');
+  }
+
+  updateAlarm() {
+    const st = this.state, speed = this.eggSpeed();
+    for (const e of st.eggs) {
+      if (e.alarmed || e.progress >= 1) continue;
+      const left = ((1 - e.progress) * e.hatchMin * 60) / speed;
+      if (left <= 25) {
+        e.alarmed = true;
+        const sp = SPECIES_BY_ID[e.parentSpecies];
+        this.game.toasts.show(`Egg alarm: a ${sp?.name || 'baby fish'} egg is about to hatch!`, { icon: 'sprout', ms: 4000 });
+        this.game.events.emit('helper:alarm');
+      }
+    }
+  }
+
+  onCollected(t) {
+    if (!this.tier('sorter') || !this.opt('sorter', t.kind)) return;
+    const coins = this.game.sellItem(t.kind, 1);
+    if (coins) this.game.treasures.floaters.push({ text: `+${coins}`, x: t.xf * this.game.renderer.worldW, y: t.y - 50, t: 0, kind: 'coin' });
+  }
+
+  diverX() { return this.game.renderer.worldW * 0.66; }
+  octoX() { return this.game.renderer.worldW * 0.3; }
+
+  // ---------- drawing ----------
+
+  drawBehind(ctx, t) {
+    const game = this.game, w = game.renderer.worldW;
+    const inc = this.tier('incubator');
+    if (inc) for (const e of this.state.eggs) drawWarmGlow(ctx, e.xf * w, e.y, t, inc);
+    if (this.tier('filter')) {
+      ctx.save(); ctx.translate(w - 270, 26); ctx.scale(1.2, 1.2); drawFilter(ctx, t); ctx.restore();
+    }
+    if (this.tier('bubbler')) {
+      ctx.save(); ctx.translate(this.diverX(), SAND_Y + 2); ctx.scale(1.3, 1.3); drawDiver(ctx, t, { puff: this.bubbler.puff }); ctx.restore();
+    }
+    if (this.tier('octopus')) {
+      ctx.save(); ctx.translate(this.octoX(), SAND_Y + 4); ctx.scale(1.4, 1.4); drawOctopus(ctx, t, this.octo); ctx.restore();
+    }
+    if (this.tier('crab')) {
+      const c = this.crab;
+      const carry = c.target && Math.abs(c.target.xf * w - c.x) < 30 ? (g, x, y) => drawTreasure(g, c.target.kind, x, y, 0.6, t) : null;
+      ctx.save(); ctx.translate(c.x, SAND_Y + 22); ctx.scale(c.dir * 1.3, 1.3); drawCrab(ctx, t, { walk: c.walk, blink: c.blink, carry }); ctx.restore();
+    }
+  }
+
+  drawAbove(ctx, t) {
+    const w = this.game.renderer.worldW;
+    if (this.tier('shrimp')) {
+      const sh = this.shrimp;
+      ctx.save(); ctx.translate(sh.x, sh.y); ctx.scale(sh.facing * 1.15, 1.15); drawShrimp(ctx, t, { flick: sh.flick }); ctx.restore();
+    }
+    if (this.tier('nurse')) {
+      const n = this.nurse;
+      ctx.save(); ctx.translate(n.x, n.y + Math.sin(t * 1.3) * 5); ctx.scale(n.facing * 1.3, 1.3); drawNurse(ctx, t); ctx.restore();
+    }
+    for (const r of this.rings) {
+      if (r.t < 0) continue;
+      const k = r.t / 3;
+      ctx.strokeStyle = `rgba(255,255,255,${0.75 * (1 - k)})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(r.x + Math.sin(r.t * 2) * 10, r.y, r.r * (1 + k * 1.5), r.r * 0.45 * (1 + k * 1.5), 0, 0, TAU); ctx.stroke();
+    }
+    for (const s of this.sparkles) {
+      const a = 1 - s.t;
+      if (s.plus) {
+        ctx.fillStyle = `rgba(255,90,120,${a})`;
+        ctx.fillRect(s.x - 5, s.y - 1.5, 10, 3); ctx.fillRect(s.x - 1.5, s.y - 5, 3, 10);
+      } else {
+        ctx.fillStyle = `rgba(255,255,255,${a})`;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) { const ang = (i / 8) * TAU, rr = i % 2 ? 2 : 6; ctx.lineTo(s.x + Math.cos(ang) * rr, s.y + Math.sin(ang) * rr); }
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    const lamp = this.tier('lamp');
+    if (lamp) drawLampGlow(ctx, w, t, lamp);
+  }
+
+  drawGlass(ctx, t) {
+    if (!this.tier('snail')) return;
+    const s = this.snail;
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    const left = Math.cos(s.ang) < 0;
+    ctx.scale(left ? -1.3 : 1.3, 1.3);
+    ctx.rotate(left ? Math.PI - s.ang : s.ang);
+    drawSnail(ctx, t);
+    ctx.restore();
+  }
+}
+
+export { HELPERS };

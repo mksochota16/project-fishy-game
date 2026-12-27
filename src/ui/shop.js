@@ -9,7 +9,7 @@ import { SPECIES, RARITY } from '../data/species.js';
 import { TREASURES } from '../data/economy.js';
 import { formatDuration } from '../sim/fish.js';
 import { drawPortrait } from './portrait.js';
-import { renderDecorTab, renderFoodTab, renderTankTab, priceHtml } from './shopTabs.js';
+import { renderDecorTab, renderFoodTab, renderTankTab, renderHelpersTab, priceHtml } from './shopTabs.js';
 
 const speedLabel = (s) => (s < 35 ? 'Slow' : s < 55 ? 'Steady' : s < 75 ? 'Quick' : 'Speedy');
 const plural = (name) => (name.endsWith('s') ? name : name.endsWith('y') ? name : `${name}s`);
@@ -19,6 +19,7 @@ const TABS = [
   { id: 'decor', label: 'Decor' },
   { id: 'food', label: 'Food' },
   { id: 'tank', label: 'Tank' },
+  { id: 'helpers', label: 'Helpers' },
 ];
 
 export class ShopPanel extends SidePanel {
@@ -66,6 +67,7 @@ export class ShopPanel extends SidePanel {
     if (this.tab === 'fish') this.renderFish();
     else if (this.tab === 'decor') renderDecorTab(this);
     else if (this.tab === 'food') renderFoodTab(this);
+    else if (this.tab === 'helpers') renderHelpersTab(this);
     else renderTankTab(this);
     this.refresh();
   }

@@ -233,9 +233,10 @@ export class BreedingSystem {
       }
     }
 
-    // eggs develop with play time
+    // eggs develop with play time (faster with the egg warmer)
+    const eggSpeed = game.helpers?.eggSpeed() || 1;
     for (const e of st.eggs) {
-      if (e.progress < 1) e.progress = Math.min(1, e.progress + simDt / (e.hatchMin * 60));
+      if (e.progress < 1) e.progress = Math.min(1, e.progress + (simDt * eggSpeed) / (e.hatchMin * 60));
     }
     this.hatchCheck -= dt;
     if (this.hatchCheck <= 0) {

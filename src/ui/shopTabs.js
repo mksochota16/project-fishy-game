@@ -1,10 +1,12 @@
 /**
  * Shop tabs other than fish: decorations (with storage), premium food packs,
- * and the tank (capacity upgrades, auto-feeder, themes).
+ * the tank (capacity upgrades, themes) and helpers.
  */
 import { ICONS } from './icons.js';
 import { DECOR_ITEMS, DECOR_CATEGORIES, DECOR_BY_TYPE, decorRefund } from '../data/decor.js';
-import { CAP_UPGRADES, AUTO_FEEDER, THEMES_INFO, PREMIUM_FOODS } from '../data/upgrades.js';
+import { CAP_UPGRADES, THEMES_INFO, PREMIUM_FOODS } from '../data/upgrades.js';
+import { HELPERS, HELPER_GROUPS, HELPER_BY_ID } from '../data/helpers.js';
+import { drawHelperIcon } from '../render/helperArt.js';
 import { drawDecorIcon, drawThemeSwatch, drawFoodIcon } from './portrait.js';
 
 export function priceHtml(price) {
@@ -204,29 +206,6 @@ export function renderTankTab(panel) {
     }, () => tank.buyCap(key));
     ul.appendChild(li);
   }
-  // auto-feeder
-  const af = document.createElement('li');
-  af.className = 'item-row';
-  af.innerHTML = `<span class="item-icon icon-box">${ICONS.food}</span>
-    <div class="item-info"><b>${AUTO_FEEDER.name}</b><small></small></div><div class="item-actions item-actions-col"></div>`;
-  af.querySelector('small').textContent = AUTO_FEEDER.desc;
-  const afActions = af.querySelector('.item-actions');
-  liveButton(panel, afActions, () => {
-    if (st.upgrades.autoFeeder) return { done: ' ' };
-    return { price: AUTO_FEEDER.price, reason: tank.cannotAfford(AUTO_FEEDER.price, AUTO_FEEDER.level) };
-  }, () => tank.buyAutoFeeder());
-  const toggle = document.createElement('label');
-  toggle.className = 'switch';
-  toggle.innerHTML = '<input type="checkbox"><span class="switch-ui"></span><span class="switch-text">On</span>';
-  const cb = toggle.querySelector('input');
-  cb.addEventListener('change', () => tank.setAutoFeed(cb.checked));
-  afActions.appendChild(toggle);
-  panel.refreshers.push(() => {
-    toggle.hidden = !st.upgrades.autoFeeder;
-    cb.checked = !!st.settings.autoFeed;
-    toggle.querySelector('.switch-text').textContent = cb.checked ? 'On' : 'Off';
-  });
-  ul.appendChild(af);
   up.appendChild(ul);
   panel.body.appendChild(up);
 
@@ -268,4 +247,82 @@ export function renderTankTab(panel) {
   }
   th.appendChild(grid);
   panel.body.appendChild(th);
+}
+
+// ---------- helpers ----------
+
+function switchEl(text = 'On') {
+  const el = document.createElement('label');
+  el.className = 'switch';
+  el.innerHTML = `<input type="checkbox"><span class="switch-ui"></span><span class="switch-text">${text}</span>`;
+  return el;
+}
+
+export function renderHelpersTab(panel) {
+  const g = panel.game, st = g.state, hs = g.helpers, tank = g.tank;
+  const intro = document.createElement('p');
+  intro.className = 'note helpers-intro';
+  intro.textContent = 'Helpers take care of chores while you play. Switch any of them off whenever you like.';
+  panel.body.appendChild(intro);
+  for (const grp of HELPER_GROUPS) {
+    const sec = section(grp.title, grp.note);
+    const ul = document.createElement('ul');
+    ul.className = 'item-list';
+    for (const h of HELPERS.filter((x) => x.group === grp.id)) {
+      const li = document.createElement('li');
+      li.className = 'item-row helper-row';
+      li.innerHTML = `<canvas class="item-icon helper-icon" width="96" height="96"></canvas>
+        <div class="item-info"><b></b><small class="hr-desc"></small><small class="hr-tier"></small><div class="hr-opts"></div></div>
+        <div class="item-actions item-actions-col"></div>`;
+      drawHelperIcon(li.querySelector('canvas').getContext('2d'), h.id, 96, 96);
+      li.querySelector('b').textContent = h.name;
+      li.querySelector('.hr-desc').textContent = h.desc + (h.needs ? ` Needs the ${HELPER_BY_ID[h.needs].name.toLowerCase()}.` : '');
+      const tierEl = li.querySelector('.hr-tier');
+      const actions = li.querySelector('.item-actions');
+      liveButton(panel, actions, () => {
+        const next = hs.nextTier(h.id);
+        if (!next) return { done: h.tiers.length > 1 ? 'Fully upgraded' : ' ' };
+        const owned = hs.ownedTier(h.id);
+        const why = tank.cannotAfford(next.price, next.level);
+        return { price: next.price, label: owned ? 'Upgrade' : 'Buy', reason: why, locked: st.player.level < next.level };
+      }, () => hs.buy(h.id));
+      const sw = switchEl();
+      const cb = sw.querySelector('input');
+      cb.addEventListener('change', () => { hs.setOn(h.id, cb.checked); panel.refresh(); });
+      actions.appendChild(sw);
+      // options (checkboxes)
+      const optsEl = li.querySelector('.hr-opts');
+      const optEls = (h.options || []).map((o) => {
+        const lab = document.createElement('label');
+        lab.className = 'hr-opt';
+        lab.innerHTML = '<input type="checkbox"><span></span>';
+        lab.querySelector('span').textContent = o.label;
+        const box = lab.querySelector('input');
+        box.addEventListener('change', () => hs.setOpt(h.id, o.id, box.checked));
+        optsEl.appendChild(lab);
+        return { o, lab, box };
+      });
+      panel.refreshers.push(() => {
+        const owned = hs.ownedTier(h.id);
+        const next = hs.nextTier(h.id);
+        const lockedLvl = !owned && st.player.level < h.tiers[0].level;
+        li.classList.toggle('locked', lockedLvl);
+        tierEl.textContent = lockedLvl ? `Unlocks at level ${h.tiers[0].level}`
+          : owned ? `${h.tiers.length > 1 ? `Tier ${owned}: ` : ''}${h.tiers[owned - 1].effect}${next ? ` · Next: ${next.effect.toLowerCase()} (level ${next.level})` : ''}`
+            : h.tiers[0].effect;
+        sw.hidden = !owned;
+        const rec = hs.rec(h.id);
+        cb.checked = !!rec?.on;
+        sw.querySelector('.switch-text').textContent = cb.checked ? 'On' : 'Off';
+        optsEl.hidden = !owned;
+        for (const { o, lab, box } of optEls) {
+          lab.hidden = !!o.tier && owned < o.tier;
+          box.checked = hs.opt(h.id, o.id);
+        }
+      });
+      ul.appendChild(li);
+    }
+    sec.appendChild(ul);
+    panel.body.appendChild(sec);
+  }
 }

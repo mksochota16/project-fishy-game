@@ -5,7 +5,7 @@
 import { rand } from '../core/rng.js';
 import { DECOR_BY_TYPE, decorRefund, XP_DECOR } from '../data/decor.js';
 import { decorCapacity } from '../data/economy.js';
-import { CAP_UPGRADES, AUTO_FEEDER, THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
+import { CAP_UPGRADES, THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
 import { HUNGRY_AT } from './fish.js';
 import { newId } from './fish.js';
 
@@ -15,7 +15,6 @@ export const XP_THEME = 25;
 export class Tank {
   constructor(game) {
     this.game = game;
-    this.feederTimer = 10;
     game.systems.push(this);
     game.events.on('state:loaded', (st) => game.renderer.setTheme(st.theme));
   }
@@ -155,25 +154,6 @@ export class Tank {
     return true;
   }
 
-  buyAutoFeeder() {
-    if (this.state.upgrades.autoFeeder) return false;
-    const why = this.cannotAfford(AUTO_FEEDER.price, AUTO_FEEDER.level);
-    if (why) return this.fail(why);
-    this.pay(AUTO_FEEDER.price);
-    this.state.upgrades.autoFeeder = true;
-    this.state.settings.autoFeed = true;
-    this.game.xp(XP_UPGRADE);
-    this.game.toasts.show('Auto-feeder installed! It sprinkles flakes when your fish get hungry.', { icon: 'food', tone: 'good', ms: 5000 });
-    this.game.events.emit('upgrade:bought', 'autoFeeder');
-    this.game.events.emit('save:request');
-    return true;
-  }
-
-  setAutoFeed(on) {
-    this.state.settings.autoFeed = !!on;
-    this.game.events.emit('save:request');
-  }
-
   // ---------- themes ----------
 
   buyTheme(id) {
@@ -228,19 +208,5 @@ export class Tank {
     fish[pf.effect] = Math.max(fish[pf.effect] || 0, Date.now()) + pf.effectMin * 60000;
   }
 
-  // ---------- auto-feeder ----------
-
-  update(dt) {
-    const st = this.state;
-    if (!st.upgrades.autoFeeder || !st.settings.autoFeed) return;
-    this.feederTimer -= dt;
-    if (this.feederTimer > 0) return;
-    this.feederTimer = AUTO_FEEDER.checkEverySec;
-    const hungry = st.fish.filter((f) => f.hunger >= HUNGRY_AT - 10);
-    if (!hungry.length || this.game.food.items.length > 10) return;
-    const w = this.game.renderer.worldW;
-    const n = Math.min(4, Math.ceil(hungry.length / 2) + 1);
-    for (let i = 0; i < n; i++) this.game.food.drop(w * (0.15 + Math.random() * 0.7), 40, 'flakes', 3);
-    this.game.events.emit('autofeeder:fed', hungry.length);
-  }
+  update() {}
 }

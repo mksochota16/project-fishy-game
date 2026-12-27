@@ -32,6 +32,7 @@ export class FishPanel {
           <div class="fp-name-row">
             <span class="fp-name"></span>
             <button class="icon-btn fp-rename" aria-label="Rename">${ICONS.pencil}</button>
+            <button class="icon-btn fp-star" aria-label="Star this fish" aria-pressed="false">${ICONS.star}</button>
           </div>
           <div class="fp-sub"><span class="fp-sex"></span><span class="fp-species"></span></div>
           <span class="chip fp-rarity"></span>
@@ -80,6 +81,14 @@ export class FishPanel {
     this.$('.fp-rename').addEventListener('click', () => this.rename());
     this.$('.fp-sell').addEventListener('click', () => this.sell());
     this.$('.fp-pet').addEventListener('click', () => { if (this.fish) { this.game.wellbeing.pet(this.fish); this.refresh(); } });
+    this.$('.fp-star').addEventListener('click', () => {
+      const f = this.fish;
+      if (!f) return;
+      f.starred = !f.starred;
+      this.game.toasts.show(f.starred ? `${f.name} is starred. The octopus can be told to pair only starred fish.` : `${f.name} is no longer starred.`, { icon: 'star', ms: 2600 });
+      this.game.events.emit('save:request');
+      this.update?.();
+    });
     this.$('.fp-hoops').addEventListener('click', () => {
       const f = this.fish;
       if (!f) return;
@@ -203,6 +212,9 @@ export class FishPanel {
     const hearts = Array.from({ length: 5 }, (_, i) => `<i class="fh ${i < lvl ? 'on' : ''}">${ICONS.heart}</i>`).join('');
     this.$('.fp-friend').innerHTML = `<span class="fh-row" title="${FRIEND_NAMES[lvl - 1]}">${hearts}</span>` +
       (lvl < 5 ? `<span class="fh-next"><i style="width:${Math.round(friendProgress(f.friendship) * 100)}%"></i></span>` : '');
+    const star = this.$('.fp-star');
+    star.classList.toggle('on', !!f.starred);
+    star.setAttribute('aria-pressed', String(!!f.starred));
     const slots = trickSlots(f);
     const known = (f.tricks || []).map((id) => TRICK_BY_ID[id]?.name).filter(Boolean);
     this.$('.fp-tricks').textContent = slots === 0 ? `From friendship ${TRICK_LEVEL}` : known.length ? `${known.join(', ')} (${known.length}/${slots})` : `None yet (0/${slots})`;

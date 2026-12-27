@@ -178,6 +178,13 @@ function devHooks() {
       game.applyTimeAway(3 * 3600e3);
     }
     if (params.has('items')) st.inventory = { shell: 3, gem: 2, glowstone: 1 };
+    if (params.has('fishCap')) st.upgrades.fishCap = Number(params.get('fishCap'));
+    if (params.has('helpers')) {
+      for (const tok of (params.get('helpers') || '').split(',')) {
+        const [id, tier] = tok.split(':');
+        if (id) st.helpers[id] = { tier: Number(tier) || 1, on: true, opts: {} };
+      }
+    }
     if (params.has('decorAll')) {
       st.upgrades.decorCap = 6;
       for (const t of (params.get('decorAll') || 'castle,archRock,clam,chest,kelpTall,seaFan,starfish,conch,cave,anchor').split(',')) game.tank.placeNew(t);
@@ -220,6 +227,10 @@ function devHooks() {
     if (params.has('decorate')) game.decorate.enter();
     if (params.has('collection')) game.collection.open(params.get('collection') || null);
     if (params.has('play')) game.play.open(params.get('play') || null);
+    if (params.has('ff')) {
+      // fast-forward N seconds of play (sandbox testing)
+      setTimeout(() => { for (let s = 0; s < Number(params.get('ff')); s += 1 / 30) game.update(1 / 30, s); }, 300);
+    }
     if (params.has('minigame')) {
       // minigame=id[:secondsToFastForward] starts straight away (no intro card)
       const [mid, ff] = params.get('minigame').split(':');

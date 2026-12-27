@@ -790,3 +790,14 @@ body.minigame .toasts { top: calc(92px + var(--safe-t)); }
 .fp-train .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .fp-train svg { width: 18px; height: 18px; flex: none; }
 .fp-tricks { text-align: right; max-width: 65%; font-size: 13px; }
+/* helpers tab */
+.helpers-intro { margin: 0 0 6px; }
+.helper-icon { width: 56px; height: 56px; border-radius: 14px; background: #e3f6fb; flex: none; }
+.helper-row.locked .helper-icon { filter: grayscale(.8) opacity(.6); }
+.helper-row .item-info small { display: block; }
+.hr-tier { font-weight: 800; color: var(--lagoon-deep); margin-top: 2px; }
+.hr-opts { display: grid; gap: 2px; margin-top: 4px; }
+.hr-opt { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #35596b; }
+.hr-opt input { width: 18px; height: 18px; accent-color: var(--orange); }
+.fp-star svg path { fill: #d5e3ea; }
+.fp-star.on svg path { fill: #ffd23f; }
