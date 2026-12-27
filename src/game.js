@@ -26,12 +26,13 @@ export class Game {
     this.timeScale = timeScale;
     this.events = new Events();
     this.food = new FoodSystem();
-    this.state = { fish: [] };
+    this.state = null;
     this.dying = [];
     this.tool = null;
     this.selectedId = null;
-    this.flags = {};
     this.pendingHungry = [];
+    this.paused = false;
+    this._decorSorted = null;
 
     this.toasts = new Toasts();
     this.panel = new FishPanel(this);
@@ -46,9 +47,40 @@ export class Game {
 
   fishById(id) { return this.state.fish.find((f) => f.id === id); }
 
+  /** Replace the whole game state (new game, load, import, restore). */
+  loadState(state) {
+    this.panel.close();
+    this.state = state;
+    this.food.items.length = 0;
+    this.dying.length = 0;
+    this.selectedId = null;
+    for (const f of state.fish) f.m = createMotion(this.renderer.worldW, fishSize(f));
+    this.invalidateDecor();
+  }
+
+  get flags() { return this.state.flags; }
+
+  /**
+   * Real time that passed while the game was closed. Only wall-clock systems
+   * advance offline (treasures in milestone 4, breeding cooldowns in milestone 5);
+   * hunger, health, growth and eggs stay paused by design.
+   */
+  applyTimeAway(ms) {
+    this.awayMs = ms;
+  }
+
+  invalidateDecor() { this._decorSorted = null; }
+
+  decorSorted() {
+    if (!this._decorSorted) this._decorSorted = [...this.state.decor].sort((a, b) => a.d - b.d);
+    return this._decorSorted;
+  }
+
   addFish(fish) {
     fish.m = createMotion(this.renderer.worldW, fishSize(fish));
     this.state.fish.push(fish);
+    if (!this.state.discovered.includes(fish.speciesId)) this.state.discovered.push(fish.speciesId);
+    this.events.emit('save:request');
     return fish;
   }
 
@@ -90,6 +122,8 @@ export class Game {
       this.toasts.show(msg, { icon: 'sprout', tone: 'good' });
     });
     ev.on('fish:died', (f) => this.killFish(f));
+    ev.on('fish:renamed', () => ev.emit('save:request'));
+    ev.on('fish:grew', () => ev.emit('save:request'));
   }
 
   killFish(f) {
@@ -99,6 +133,7 @@ export class Game {
     this.dying.push({ fish: f, t: 0 });
     if (this.selectedId === f.id) this.panel.close();
     this.toasts.show(`${f.name} passed away after going hungry too long.`, { icon: 'sad', tone: 'sad', ms: 6000 });
+    this.events.emit('save:request');
   }
 
   // ---------- input ----------
@@ -159,6 +194,7 @@ export class Game {
   }
 
   select(f) {
+    this.settingsPanel?.close();
     this.selectedId = f.id;
     this.panel.open(f);
     this.events.emit('fish:selected', f);
@@ -167,7 +203,9 @@ export class Game {
   // ---------- simulation step ----------
 
   update(dt, t) {
+    if (!this.state || this.paused) return;
     const simDt = dt * this.timeScale;
+    this.state.playSeconds += dt;
     const worldW = this.renderer.worldW;
     const foods = this.food.items;
 
@@ -211,6 +249,7 @@ export class Game {
         if (dMouth < 14 + 12 * m.size || dBody < 18 * m.size) {
           this.food.remove(target);
           feed(f, target.nutrition);
+          this.state.stats.fed++;
           m.foodId = 0;
           m.pause = rand(0.3, 0.55);
           m.pulse = 1;
@@ -236,11 +275,11 @@ export class Game {
   }
 
   /** Scene description consumed by the renderer. */
-  sceneView(decorSorted) {
+  sceneView() {
     return {
       particles: this.particles,
-      decorSorted,
-      fish: this.state.fish,
+      decorSorted: this.state ? this.decorSorted() : [],
+      fish: this.state ? this.state.fish : [],
       dying: this.dying,
       food: this.food,
       selectedId: this.selectedId,

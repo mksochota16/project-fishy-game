@@ -67,8 +67,8 @@ export class FishPanel {
   }
 
   close() {
+    if (this.el.classList.contains('open')) document.body.classList.remove('panel-open');
     this.el.classList.remove('open');
-    document.body.classList.remove('panel-open');
     clearInterval(this.timer);
     this.fish = null;
     this.game.onPanelClosed?.();

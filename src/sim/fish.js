@@ -15,7 +15,7 @@ const BASE_HUNGER_RATE = 100 / (50 * 60);  // 0 -> 100 in ~50 min for an average
 const STARVE_RATE = 100 / (90 * 60);       // health 100 -> 0 in ~1.5 h at full hunger
 const RECOVER_RATE = 100 / (20 * 60);      // full recovery in ~20 min once fed
 
-const MIN_SIZE = Math.min(...SPECIES.map((s) => s.adultSize)) * 0.35;
+const MIN_SIZE = Math.min(...SPECIES.map((s) => s.adultSize)) * 0.45;
 const MAX_SIZE = Math.max(...SPECIES.map((s) => s.adultSize));
 
 const NAMES = [
@@ -59,7 +59,7 @@ export const speciesOf = (f) => SPECIES_BY_ID[f.speciesId];
 
 /** Current body size multiplier (1 ≈ 100-unit long fish). */
 export function fishSize(f) {
-  return speciesOf(f).adultSize * (0.35 + 0.65 * f.growth);
+  return speciesOf(f).adultSize * (0.45 + 0.55 * f.growth);
 }
 
 /** Bigger fish get hungry and starve faster: ×0.75 (smallest) … ×1.25 (largest). */

@@ -26,7 +26,7 @@ export class Toasts {
     n.querySelector('.toast-text').textContent = text;
     n.addEventListener('click', () => this.dismiss(n));
     this.el.appendChild(n);
-    requestAnimationFrame(() => n.classList.add('in'));
+    setTimeout(() => n.classList.add('in'), 20);
     setTimeout(() => this.dismiss(n), ms);
   }
 

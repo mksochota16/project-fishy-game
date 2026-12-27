@@ -13,19 +13,25 @@
 <h1>Fishy Lagoon tests</h1>
 <div id="summary">Running…</div>
 <ol id="out"></ol>
+<script>
+  // with tools/devserver.py, ?hold=N delays the load event so headless screenshots see async results
+  const hold = new URLSearchParams(location.search).get('hold');
+  if (hold) document.write(`<img src="/__delay?ms=${Number(hold)}" hidden alt="">`);
+</script>
 <script type="module">
 import {
   createFish, updateNeeds, feed, sizeFactor, stageOf, secondsToNextStage, HUNGRY_AT,
 } from '../src/sim/fish.js';
+import { newGameState, serialize, normalize, checksum, SAVE_VERSION } from '../src/save/schema.js';
+import { migrate } from '../src/save/migrate.js';
+import { parseImport } from '../src/save/exportImport.js';
+import { elapsedSince } from '../src/save/saveManager.js';
+import { SaveStore } from '../src/save/storage.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
-function test(name, fn) {
-  const li = document.createElement('li');
-  try { fn(); li.className = 'pass'; li.textContent = '✓ ' + name; pass++; }
-  catch (e) { li.className = 'fail'; li.textContent = '✗ ' + name + ' — ' + e.message; fail++; }
-  out.appendChild(li);
-}
+const queue = [];
+const test = (name, fn) => queue.push([name, fn]);
 const assert = (c, msg) => { if (!c) throw new Error(msg); };
 const near = (v, target, tol, label) => assert(Math.abs(v - target) <= tol, `${label}: ${v.toFixed(1)} not within ${tol} of ${target}`);
 
@@ -97,6 +103,119 @@ test('growth pauses while unwell', () => {
   near(f.growth, 0.2, 1e-9, 'growth');
 });
 
+// ---------- save system ----------
+const withFish = () => {
+  const st = newGameState();
+  st.fish.push(createFish('stripe_dart', { growth: 0.6, hunger: 40, health: 80 }));
+  st.player.coins = 321;
+  return st;
+};
+
+test('save round-trip keeps fish, player and decor', () => {
+  const st = withFish();
+  const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
+  assert(back.fish.length === 2, 'fish count');
+  assert(back.player.coins === 321, 'coins');
+  assert(back.fish[1].speciesId === 'stripe_dart' && Math.abs(back.fish[1].growth - 0.6) < 1e-9, 'fish fields');
+  assert(back.decor.length === st.decor.length, 'decor');
+});
+
+test('serialize drops transient motion state', () => {
+  const st = withFish();
+  st.fish[0].m = { x: 1, y: 2 };
+  assert(!('m' in serialize(st).fish[0]), 'motion leaked into save');
+});
+
+test('checksum detects a damaged save', () => {
+  const data = serialize(withFish());
+  assert(data.checksum === checksum(data), 'fresh checksum valid');
+  data.player.coins = 999999;
+  assert(data.checksum !== checksum(data), 'tampering not detected');
+});
+
+test('import: rejects non-JSON, foreign JSON and newer versions', () => {
+  assert(!parseImport('hello').ok, 'non-JSON accepted');
+  assert(!parseImport('{"a":1}').ok, 'foreign JSON accepted');
+  const data = serialize(withFish());
+  data.version = SAVE_VERSION + 1;
+  const r = parseImport(JSON.stringify(data));
+  assert(!r.ok && /newer version/.test(r.error), 'newer version accepted');
+});
+
+test('import: valid file gives a preview; edited file gives a warning', () => {
+  const data = serialize(withFish());
+  const r = parseImport(JSON.stringify(data));
+  assert(r.ok && r.summary.fishCount === 2 && r.summary.coins === 321 && r.warnings.length === 0, 'preview');
+  data.player.coins = 5;
+  const r2 = parseImport(JSON.stringify(data));
+  assert(r2.ok && r2.warnings.length === 1, 'edited file should warn but load');
+});
+
+test('import repairs bad values and skips unknown species', () => {
+  const data = serialize(withFish());
+  data.fish[0].hunger = 5000; data.fish[0].growth = -3;
+  data.fish.push({ speciesId: 'dragon', name: 'X' });
+  delete data.checksum;
+  const r = parseImport(JSON.stringify(data));
+  assert(r.ok, r.error);
+  assert(r.state.fish.length === 2, 'unknown species should be skipped');
+  assert(r.state.fish[0].hunger === 100 && r.state.fish[0].growth === 0, 'values clamped');
+});
+
+test('clock moved backwards counts as no time away', () => {
+  const now = Date.now();
+  assert(elapsedSince(now + 3600e3, now).ms === 0, 'negative time');
+  assert(elapsedSince(now - 5000, now).ms === 5000, 'normal elapsed');
+});
+
+test('storage: saves to IndexedDB + localStorage and loads the newest', async () => {
+  localStorage.removeItem('fishy-lagoon-test:save');
+  const store = new SaveStore('fishy-lagoon-test');
+  await store.init();
+  const a = serialize(withFish(), 1000);
+  await store.save(a);
+  const b = serialize(withFish(), 2000); b.player.coins = 777; b.checksum = checksum(b);
+  await store.save(b);
+  const loaded = await store.load();
+  assert(loaded.player.coins === 777, 'newest not loaded');
+});
+
+test('storage: damaged localStorage copy falls back to IndexedDB', async () => {
+  const store = new SaveStore('fishy-lagoon-test');
+  await store.init();
+  const a = serialize(withFish(), 3000); a.player.coins = 42; a.checksum = checksum(a);
+  await store.save(a);
+  localStorage.setItem('fishy-lagoon-test:save', '{broken json');
+  const loaded = await store.load();
+  assert(loaded && loaded.player.coins === 42, 'fallback failed');
+});
+
+test('storage: localStorage copy is used if IndexedDB has an older save', async () => {
+  const store = new SaveStore('fishy-lagoon-test');
+  await store.init();
+  const old = serialize(withFish(), 4000);
+  await store.save(old);
+  const newer = serialize(withFish(), 5000); newer.player.coins = 55; newer.checksum = checksum(newer);
+  localStorage.setItem('fishy-lagoon-test:save', JSON.stringify(newer)); // e.g. pagehide wrote only the mirror
+  const loaded = await store.load();
+  assert(loaded.player.coins === 55, 'mirror ignored');
+});
+
+test('storage: backups are forced with a reason and capped at 3', async () => {
+  const store = new SaveStore('fishy-lagoon-test');
+  await store.init();
+  for (let i = 0; i < 5; i++) await store.maybeBackup(serialize(withFish(), 10000 + i), 'Before import');
+  const list = await store.listBackups();
+  assert(list.length === 3, `expected 3 backups, got ${list.length}`);
+  assert(list[0].at === 10004 && list[0].reason === 'Before import', 'newest first with reason');
+});
+
+for (const [name, fn] of queue) {
+  const li = document.createElement('li');
+  try { await fn(); li.className = 'pass'; li.textContent = '✓ ' + name; pass++; }
+  catch (e) { li.className = 'fail'; li.textContent = '✗ ' + name + ' — ' + e.message; fail++; }
+  out.appendChild(li);
+}
 document.getElementById('summary').innerHTML =
   `<span class="${fail ? 'fail' : 'pass'}">${pass} passed, ${fail} failed</span>`;
 </script>

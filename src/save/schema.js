@@ -1,0 +1,156 @@
+/**
+ * Save format: one JSON document describing the whole aquarium.
+ * Transient things (fish motion, food particles) are never saved.
+ *
+ * Bump SAVE_VERSION when the shape changes and add a step in migrate.js.
+ */
+import { SPECIES_BY_ID } from '../data/species.js';
+import { DECOR_ART } from '../render/decorArt.js';
+import { createFish, newId } from '../sim/fish.js';
+import { clamp } from '../core/util.js';
+
+export const SAVE_FORMAT = 'fishy-lagoon-save';
+export const SAVE_VERSION = 1;
+
+const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'variant', 'growth', 'ageSec', 'hunger', 'health',
+  'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving'];
+
+/** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
+export function newGameState(now = Date.now()) {
+  const starter = createFish('sunny_dotfish', { growth: 0.05, hunger: 25 });
+  return {
+    createdAt: now,
+    savedAt: now,
+    playSeconds: 0,
+    player: { coins: 150, pearls: 5, xp: 0, level: 1 },
+    fish: [starter],
+    decor: [
+      { id: newId(), type: 'grassTuft', x: 0.22, d: 0.4, seed: 8, flip: false },
+      { id: newId(), type: 'seaweedGreen', x: 0.78, d: 0.15, seed: 14, flip: false },
+    ],
+    eggs: [],
+    treasures: [],
+    inventory: {},
+    discovered: ['sunny_dotfish'],
+    stats: { fed: 0, bought: 0, bred: 0, collected: 0 },
+    flags: {},
+    settings: { sound: true, music: true },
+    meta: { lastExportAt: null },
+  };
+}
+
+/** Strip transient fields and wrap state for storage. */
+export function serialize(state, now = Date.now()) {
+  const data = {
+    format: SAVE_FORMAT,
+    version: SAVE_VERSION,
+    ...state,
+    savedAt: now,
+    fish: state.fish.map((f) => {
+      const o = {};
+      for (const k of FISH_FIELDS) o[k] = f[k];
+      return o;
+    }),
+  };
+  data.checksum = checksum(data);
+  return data;
+}
+
+/** FNV-1a hash over the save without its checksum field: detects truncation/damage. */
+export function checksum(data) {
+  const { checksum: _omit, ...rest } = data;
+  const str = JSON.stringify(rest);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+const num = (v, def, lo = -Infinity, hi = Infinity) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : def);
+
+/**
+ * Validate and repair an (already migrated) save object into a usable state.
+ * Throws on anything that isn't recognisably a Fishy Lagoon save.
+ * Returns { state, warnings }.
+ */
+export function normalize(data) {
+  if (!data || typeof data !== 'object') throw new Error('This file is not a Fishy Lagoon save.');
+  if (data.format !== SAVE_FORMAT) throw new Error('This file is not a Fishy Lagoon save.');
+  if (!Array.isArray(data.fish)) throw new Error('The save is missing its fish list.');
+  const warnings = [];
+  const base = newGameState();
+
+  const fish = [];
+  for (const f of data.fish) {
+    if (!f || !SPECIES_BY_ID[f.speciesId]) { warnings.push('Skipped a fish of an unknown species.'); continue; }
+    const d = createFish(f.speciesId);
+    fish.push({
+      ...d,
+      id: typeof f.id === 'string' ? f.id : d.id,
+      name: typeof f.name === 'string' && f.name.trim() ? f.name.slice(0, 16) : d.name,
+      sex: f.sex === 'm' || f.sex === 'f' ? f.sex : d.sex,
+      variant: typeof f.variant === 'string' ? f.variant : 'base',
+      growth: num(f.growth, 0, 0, 1),
+      ageSec: num(f.ageSec, 0, 0),
+      hunger: num(f.hunger, 20, 0, 100),
+      health: num(f.health, 100, 0, 100),
+      appetite: num(f.appetite, d.appetite, 0.8, 1.2),
+      wobble: num(f.wobble, 1, 0.9, 1.1),
+      wobbleTarget: num(f.wobbleTarget, 1, 0.9, 1.1),
+      wobbleTimer: num(f.wobbleTimer, d.wobbleTimer, 0),
+      warnedHungry: !!f.warnedHungry,
+      warnedStarving: !!f.warnedStarving,
+    });
+  }
+  // a dead (health 0) fish should not be restored
+  const alive = fish.filter((f) => f.health > 0);
+
+  const decor = (Array.isArray(data.decor) ? data.decor : [])
+    .filter((d) => d && DECOR_ART[d.type])
+    .map((d) => ({
+      id: typeof d.id === 'string' ? d.id : newId(),
+      type: d.type,
+      x: num(d.x, 0.5, 0, 1),
+      d: num(d.d, 0.5, 0, 1),
+      seed: num(d.seed, 1),
+      flip: !!d.flip,
+    }));
+
+  const player = data.player || {};
+  const state = {
+    createdAt: num(data.createdAt, Date.now(), 0),
+    savedAt: num(data.savedAt, Date.now(), 0),
+    playSeconds: num(data.playSeconds, 0, 0),
+    player: {
+      coins: Math.floor(num(player.coins, base.player.coins, 0)),
+      pearls: Math.floor(num(player.pearls, base.player.pearls, 0)),
+      xp: Math.floor(num(player.xp, 0, 0)),
+      level: Math.floor(num(player.level, 1, 1, 99)),
+    },
+    fish: alive,
+    decor,
+    eggs: Array.isArray(data.eggs) ? data.eggs : [],
+    treasures: Array.isArray(data.treasures) ? data.treasures : [],
+    inventory: data.inventory && typeof data.inventory === 'object' ? data.inventory : {},
+    discovered: Array.isArray(data.discovered) ? data.discovered.filter((id) => SPECIES_BY_ID[id]) : [],
+    stats: { ...base.stats, ...(data.stats || {}) },
+    flags: data.flags && typeof data.flags === 'object' ? data.flags : {},
+    settings: { ...base.settings, ...(data.settings || {}) },
+    meta: { ...base.meta, ...(data.meta || {}) },
+  };
+  for (const f of state.fish) if (!state.discovered.includes(f.speciesId)) state.discovered.push(f.speciesId);
+  return { state, warnings };
+}
+
+/** Short human summary used in import previews and backup lists. */
+export function summarize(data) {
+  return {
+    level: data.player?.level ?? 1,
+    coins: data.player?.coins ?? 0,
+    pearls: data.player?.pearls ?? 0,
+    fishCount: Array.isArray(data.fish) ? data.fish.length : 0,
+    savedAt: data.savedAt ?? 0,
+  };
+}
