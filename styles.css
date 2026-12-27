@@ -859,3 +859,54 @@ body.minigame .toasts { top: calc(92px + var(--safe-t)); }
 .de-badge-got svg { width: 18px; height: 18px; }
 .de-hint-btn { margin-top: 4px; display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 700px) { .de-top { grid-template-columns: 1fr; } }
+
+/* ---------- daily tasks ---------- */
+.daily-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.daily-task { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 12px; box-shadow: 0 3px 0 rgba(14,111,140,.12); }
+.daily-task.done { box-shadow: 0 3px 0 rgba(255,143,60,.45); }
+.daily-task.claimed { opacity: .6; }
+.dt-main { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+.dt-text { grid-column: 1 / -1; font-size: 14px; }
+.dt-bar { height: 8px; border-radius: 999px; background: #e3eef3; overflow: hidden; }
+.dt-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #4fb3e8, #7bd567); }
+.dt-count { font-size: 12px; font-weight: 800; color: #6a8a98; }
+.dt-reward { display: grid; justify-items: end; font-size: 13px; font-weight: 800; }
+.dt-reward small { color: #6a8a98; font-weight: 700; }
+.dt-reward svg, .daily-bonus svg { width: 15px; height: 15px; vertical-align: -3px; }
+.daily-bonus { margin-top: 10px; }
+
+/* ---------- contests ---------- */
+.contest-card { background: #fff; border-radius: 16px; padding: 10px 12px; margin-bottom: 10px; box-shadow: 0 3px 0 rgba(14,111,140,.12); }
+.contest-card.locked { opacity: .7; }
+.cc-head { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.cc-head h3 { margin: 0; font-size: 16px; }
+.cc-blurb { margin: 2px 0 0; font-size: 13px; color: #35596b; }
+.cc-icon svg { width: 34px; height: 34px; }
+.cc-tier { color: #fff; font-weight: 900; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+.cc-trophies { display: flex; align-items: center; gap: 4px; margin: 6px 0; }
+.cc-trophy svg { width: 20px; height: 20px; opacity: .22; filter: grayscale(1); }
+.cc-trophy.won svg { opacity: 1; filter: none; }
+.cc-trophies small { margin-left: 6px; color: #6a8a98; font-weight: 700; }
+.cc-prize { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+.cc-prize svg { width: 14px; height: 14px; vertical-align: -2px; }
+.cc-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin-bottom: 4px; }
+.cc-fish { display: grid; justify-items: center; gap: 1px; padding: 6px; border-radius: 12px; border: 2px solid #e3eef3; background: #f6fbfd; font: inherit; color: inherit; cursor: pointer; }
+.cc-fish:not(:disabled):hover, .cc-fish:not(:disabled):focus-visible { border-color: var(--orange); }
+.cc-fish:disabled { opacity: .55; cursor: default; }
+.cc-fish canvas { width: 90px; height: 58px; }
+.cc-fish b { font-size: 13px; }
+.cc-fish small { font-size: 11px; color: #6a8a98; text-align: center; }
+.contest-stage { width: min(680px, 94vw); max-height: 94vh; overflow: auto; }
+.cs-canvas { width: 100%; height: auto; border-radius: 14px; display: block; }
+.cs-result h3 { margin: 10px 0 4px; font-size: 20px; text-align: center; color: var(--lagoon-deep); }
+.cs-result .place-1 { color: #d98a00; }
+.cs-board { margin: 0 auto 6px; padding-left: 22px; max-width: 360px; font-size: 13px; }
+.cs-board li { display: flex; justify-content: space-between; gap: 10px; }
+.cs-board li.you { font-weight: 900; color: #d9732a; }
+.cs-prize { text-align: center; font-size: 14px; margin: 4px 0; }
+.cs-prize svg { width: 15px; height: 15px; vertical-align: -3px; }
+.merchant-list { margin-top: 6px; }
+.merchant-list .item-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed #e3eef3; }
+.merchant-list .ir-text { display: grid; }
+.merchant-list small { color: #6a8a98; }
+.merchant-list .btn svg { width: 14px; height: 14px; vertical-align: -2px; }

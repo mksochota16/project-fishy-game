@@ -42,6 +42,10 @@ import { HelperSystem } from './sim/helpers.js';
 import { DayNight } from './sim/daynight.js';
 import { recordFish, recordBred, rebuildDex } from './sim/dex.js';
 import { FishdexPanel } from './ui/fishdex.js';
+import { DailySystem } from './sim/daily.js';
+import { ContestSystem } from './sim/contests.js';
+import { VisitorSystem } from './sim/visitors.js';
+import { renderDaily, renderContests, dailyKey, contestsKey } from './ui/playTabs.js';
 import { Hospital } from './sim/illness.js';
 
 const FOOD_SENSE_RADIUS = 520;   // world units a fish can notice food from
@@ -90,6 +94,12 @@ export class Game {
     new DayNight(this); // sets this.daynight
     this.play = this.registerPanel(new PlayPanel(this));
     this.fishdex = this.registerPanel(new FishdexPanel(this));
+    new DailySystem(this); // sets this.daily
+    new ContestSystem(this); // sets this.contests
+    new VisitorSystem(this); // sets this.visitors
+    this.play.addTab('daily', 'Daily', (el) => renderDaily(el, this));
+    this.play.addTab('contests', 'Contests', (el) => renderContests(el, this));
+    this.play.extraKey = () => dailyKey(this.state) + contestsKey(this.state);
     this.events.on('egg:hatched', (f) => recordBred(this.state, f.speciesId));
     this.inputCapture = null; // a running minigame takes all taps
     this.onPanelClosed = () => { this.selectedId = null; };

@@ -195,9 +195,15 @@ export class BreedingSystem {
     const boost = ((a.loveUntil || 0) > now || (b.loveUntil || 0) > now) ? 0.1 : 0;
     const worldW = game.renderer.worldW;
     const baseX = Math.min(worldW - 80, Math.max(80, c.meet.x));
+    const potion = (st.colorPotion || 0) > 0;
     for (let i = 0; i < n; i++) {
       const child = rollOffspring(st, a, b, now, boost);
       const csp = SPECIES_BY_ID[child.speciesId];
+      if (potion && !csp.breedingOnly) {
+        const parentMorphs = [a.morph || 0, b.morph || 0];
+        const fresh = [0, 1, 2].filter((m) => !parentMorphs.includes(m));
+        child.morph = fresh.length ? fresh[randInt(0, fresh.length - 1)] : randInt(0, 2);
+      }
       st.eggs.push({
         id: newId(),
         speciesId: child.speciesId,
@@ -213,6 +219,10 @@ export class BreedingSystem {
       });
     }
     for (const f of [a, b]) f.breedReadyAt = now + SPECIES_BY_ID[f.speciesId].cooldownH * 3600e3 * ((f.loveUntil || 0) > now ? 0.5 : 1);
+    if (potion) {
+      st.colorPotion--;
+      game.toasts.show('The colour potion worked! These eggs will hatch in a new colour.', { icon: 'sparkle', tone: 'good', ms: 4000 });
+    }
     st.stats.bred++;
     game.xp(XP_BREED);
     game.toasts.show(`${a.name} and ${b.name} laid ${n} egg${n === 1 ? '' : 's'}!`, { icon: 'heart', tone: 'good' });

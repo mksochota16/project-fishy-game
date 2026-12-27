@@ -43,6 +43,8 @@ import { trickSlots, learnNext, canLearn } from '../src/sim/tricks.js';
 import { matchingRecipes, recipeText } from '../src/sim/rareRules.js';
 import { isNewMoon, isFullMoon, moonPhase } from '../src/core/moon.js';
 import { inheritMorph } from '../src/sim/breeding.js';
+import { rollTasks, normalizeDaily, TASKS, dayKey } from '../src/sim/daily.js';
+import { CONTESTS, TIERS, runContest, makeRivals, cannotEnter, normalizeContests } from '../src/sim/contests.js';
 import { DEX_ORDER, DEX_NO, hintStage, nextHintPrice, recordFish, badgeReady, variantsOf } from '../src/sim/dex.js';
 import { updateIllness, illnessRisk } from '../src/sim/illness.js';
 import { morphName, paletteFor as palFor } from '../src/render/fishArt.js';
@@ -703,6 +705,46 @@ test('fishdex: numbered 1–50, records, badges, hint stages', () => {
   assert(hintStage(back, rare) === 2 && nextHintPrice(back, rare) === 12, 'clue stage');
   const again = normalize(migrate(serialize(back))).state;
   assert(again.dex.phoenix_wrasse.hint === 2 && again.dex.mint_molly.v.length === 6, 'dex saved');
+});
+
+test('daily tasks: three distinct tasks, save round-trip, rollover key', () => {
+  const st = newGameState();
+  st.player.level = 30;
+  const fakeGame = { minigames: { games: new Map([['chase', { id: 'chase', title: 'Light chase', unlockLevel: 1 }]]) } };
+  for (let k = 0; k < 30; k++) {
+    const d = rollTasks(st, fakeGame);
+    assert(d.tasks.length === 3 && new Set(d.tasks.map((t) => t.kind)).size === 3, 'three different tasks');
+    assert(d.tasks.filter((t) => t.pearls > 0).length === 1, 'one task gives pearls');
+    assert(d.tasks.every((t) => t.coins > 0 && t.n >= 1), 'rewards and targets');
+  }
+  st.daily = rollTasks(st, fakeGame);
+  st.daily.tasks[0].have = 2;
+  const back = normalize(migrate(serialize(st))).state;
+  assert(back.daily.day === dayKey() && back.daily.tasks[0].have === 2, 'daily saved');
+  assert(normalizeDaily({ day: 'x', tasks: [{ kind: 'nope' }] }).tasks.length === 0, 'unknown tasks dropped');
+  assert(dayKey(new Date(2026, 0, 5)) === '2026-01-05', 'local day key');
+});
+
+test('contests: scoring, rivals, entry rules', () => {
+  const st = newGameState();
+  st.player.level = 20;
+  const beauty = CONTESTS.find((c) => c.id === 'beauty'), tricks = CONTESTS.find((c) => c.id === 'tricks');
+  const plain = { name: 'A', speciesId: 'sunny_dotfish', growth: 1, health: 100, happiness: 60, friendship: 0, morph: 0, shiny: false, tricks: [] };
+  const fancy = { ...plain, speciesId: 'golden_dotfish', shiny: true, morph: 0, happiness: 95, friendship: 5000 };
+  assert(beauty.score(fancy) > beauty.score(plain) + 30, 'shiny legendary friends score much higher');
+  assert(beauty.score(plain) > TIERS[0].target, 'a happy adult can win bronze');
+  assert(cannotEnter(st, tricks, plain), 'trick show needs tricks');
+  assert(cannotEnter(st, beauty, { ...plain, growth: 0.5 }), 'babies cannot enter');
+  assert(!cannotEnter(st, beauty, plain), 'healthy adult may enter');
+  let wins = 0;
+  for (let k = 0; k < 200; k++) if (runContest(st, beauty, fancy, 0).place === 1) wins++;
+  assert(wins > 190, 'a champion-level fish nearly always wins bronze');
+  wins = 0;
+  for (let k = 0; k < 200; k++) if (runContest(st, beauty, plain, 3).place === 1) wins++;
+  assert(wins < 5, 'a plain fish rarely wins champion');
+  assert(makeRivals(st, 2).length === 3, 'three rivals');
+  const n = normalizeContests({ beauty: { tier: 9, lastAt: 5, wins: 2, trophies: ['bronze', 'x'] }, bogus: {} });
+  assert(n.beauty.tier === 3 && n.beauty.trophies.length === 1 && !n.bogus, 'contest records sanitized');
 });
 
 for (const [name, fn] of queue) {

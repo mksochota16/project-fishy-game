@@ -11,6 +11,8 @@ import { clamp } from '../core/util.js';
 import { TREASURES } from '../data/economy.js';
 import { HELPER_BY_ID } from '../data/helpers.js';
 import { rebuildDex } from '../sim/dex.js';
+import { normalizeDaily } from '../sim/daily.js';
+import { normalizeContests } from '../sim/contests.js';
 import { THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
 import { SAND_Y } from '../render/background.js';
 import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
@@ -55,6 +57,9 @@ export function newGameState(now = Date.now()) {
     dex: {},
     dexRewards: { claimed: [], badges: [] },
     seen: [],
+    daily: null,
+    contests: {},
+    colorPotion: 0,
     shinies: [],
     flags: {},
     settings: { sound: true, music: true, autoFeed: true, alwaysDay: false },
@@ -262,6 +267,9 @@ export function normalize(data) {
       badges: (Array.isArray(data.dexRewards?.badges) ? data.dexRewards.badges : []).filter((id) => SPECIES_BY_ID[id]),
     },
     seen: (Array.isArray(data.seen) ? data.seen : []).filter((id) => SPECIES_BY_ID[id]),
+    daily: normalizeDaily(data.daily),
+    contests: normalizeContests(data.contests),
+    colorPotion: Math.floor(num(data.colorPotion, 0, 0, 99)),
     themesOwned: Array.from(new Set(['lagoon', ...(Array.isArray(data.themesOwned) ? data.themesOwned : [])]))
       .filter((id) => THEME_BY_ID[id]),
     decorStore: countMap(data.decorStore, (k) => !!DECOR_ART[k]),

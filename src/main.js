@@ -230,6 +230,16 @@ function devHooks() {
     if (params.has('fishdex')) game.fishdex.open(params.get('fishdex') || null);
     if (params.has('play')) game.play.open(params.get('play') || null);
     if (params.has('hour')) game.daynight.forcedHour = Number(params.get('hour'));
+    if (params.has('visitor')) setTimeout(() => game.visitors.start(params.get('visitor')), 400);
+    if (params.has('merchantOpen')) setTimeout(() => game.visitors.openMerchant(game.visitors.active), 1500);
+    if (params.has('contest')) {
+      setTimeout(async () => {
+        const { showContest } = await import('./ui/playTabs.js');
+        const f = st.fish.find((x) => x.growth >= 1);
+        const res = f && game.contests.enter(params.get('contest'), f);
+        if (res) showContest(game, res);
+      }, 500);
+    }
     if (params.has('ff')) {
       // fast-forward N seconds of play (sandbox testing)
       setTimeout(() => { for (let s = 0; s < Number(params.get('ff')); s += 1 / 30) game.update(1 / 30, s); }, 300);
