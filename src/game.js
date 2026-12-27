@@ -10,7 +10,7 @@ import { SPECIES_BY_ID } from './data/species.js';
 import { XP, TREASURES, fishCapacity, fishSaleValue } from './data/economy.js';
 import { createMotion, updateMotion, separate } from './sim/behaviour.js';
 import {
-  createFish, speciesOf, fishSize, updateNeeds, feed, wantsFood, distress, HUNGRY_AT,
+  createFish, speciesOf, fishSize, drawSize, updateNeeds, feed, wantsFood, distress, HUNGRY_AT,
   STAGE_LABEL,
 } from './sim/fish.js';
 import { ROT_DIRT } from './sim/food.js';
@@ -143,7 +143,7 @@ export class Game {
     this.food.items.length = 0;
     this.dying.length = 0;
     this.selectedId = null;
-    for (const f of state.fish) f.m = createMotion(this.renderer.worldW, fishSize(f));
+    for (const f of state.fish) f.m = createMotion(this.renderer.worldW, drawSize(f));
     rebuildDex(state);
     if (fresh) resetTreasureTimers(state);
     this.invalidateDecor();
@@ -171,7 +171,7 @@ export class Game {
     this.dying.length = 0;
     this.selectedId = null;
     for (const f of st.fish) {
-      if (!f.m) f.m = createMotion(this.renderer.worldW, fishSize(f));
+      if (!f.m) f.m = createMotion(this.renderer.worldW, drawSize(f));
       if (!f.nextTreasureAt) f.nextTreasureAt = now + 60e3 * rand(1, 3);
     }
     this.invalidateDecor();
@@ -215,7 +215,7 @@ export class Game {
   }
 
   addFish(fish) {
-    fish.m = createMotion(this.renderer.worldW, fishSize(fish));
+    fish.m = createMotion(this.renderer.worldW, drawSize(fish));
     this.state.fish.push(fish);
     this.state.stats.maxFish = Math.max(this.state.stats.maxFish || 0, this.state.fish.length);
     recordFish(this.state, fish);
@@ -491,7 +491,7 @@ export class Game {
 
     for (const f of this.state.fish) {
       const m = f.m;
-      m.size = fishSize(f);
+      m.size = drawSize(f);
       const sp = speciesOf(f);
       const dis = distress(f);
       const energy = (1 - dis * 0.6) * (f.hunger >= HUNGRY_AT ? 0.92 : 1);

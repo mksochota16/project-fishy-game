@@ -12,7 +12,7 @@ import { SAND_Y } from '../render/background.js';
 import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
 import { DECOR_ITEMS } from '../data/decor.js';
 import { createMotion } from './behaviour.js';
-import { createFish, fishSize, newId } from './fish.js';
+import { createFish, fishSize, drawSize, newId } from './fish.js';
 import { giftTreasure, drawTreasure } from './treasures.js';
 import { markSeen } from './dex.js';
 import { confirmDialog } from '../ui/dialogs.js';
@@ -79,7 +79,7 @@ export class VisitorSystem {
       const fish = [];
       for (let i = 0; i < n; i++) {
         const f = { speciesId: sp.id, species: sp, growth: 0.8, health: 100, morph: randInt(0, 2), shiny: false };
-        f.m = createMotion(W, fishSize(f));
+        f.m = createMotion(W, drawSize(f));
         Object.assign(f.m, { x: dir > 0 ? -80 - i * 45 - rand(0, 40) : W + 80 + i * 45 + rand(0, 40), y: y0 + rand(-70, 70), facing: dir, face: dir });
         f.vx = dir * rand(95, 120);
         fish.push(f);
@@ -93,7 +93,7 @@ export class VisitorSystem {
     } else if (id === 'baby') {
       const pool = SPECIES.filter((s) => !s.breedingOnly && s.unlockLevel <= lvl && s.rarity !== 'rare');
       const f = createFish(pick(pool).id, { growth: 0.06, takenNames: new Set(st.fish.map((x) => x.name)) });
-      f.m = createMotion(W, fishSize(f));
+      f.m = createMotion(W, drawSize(f));
       Object.assign(f.m, { x: -40, y: rand(300, 500), facing: 1, face: 1 });
       this.active = { id, fish: f, t: 0, tx: rand(W * 0.3, W * 0.7) };
       g.toasts.show(`A lost baby ${SPECIES_BY_ID[f.speciesId].name} swam in. Tap it!`, { icon: 'heart', ms: 4000 });

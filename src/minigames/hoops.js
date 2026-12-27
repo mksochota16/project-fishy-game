@@ -43,7 +43,7 @@ export class HoopTraining extends Minigame {
     for (let i = 0; i < HOOPS; i++) {
       x += dir * rand(W * 0.14, W * 0.22);
       if (x > W * 0.88 || x < W * 0.12) { dir = -dir; x = clamp(x, W * 0.12, W * 0.88); }
-      this.rings.push({ x, y: rand(SWIM_TOP + 90, SAND_Y - 110), r: 54, done: false, pop: 0 });
+      this.rings.push({ x, y: rand(SWIM_TOP + 130, SAND_Y - 140), r: 92, done: false, pop: 0 });
     }
     const f = this.fish;
     const can = f && friendLevel(f.friendship) >= TRICK_LEVEL;
@@ -100,7 +100,7 @@ export class HoopTraining extends Minigame {
       ctx.save();
       ctx.translate(r.x, r.y);
       ctx.scale(0.55 * s, s);
-      ctx.lineWidth = 11;
+      ctx.lineWidth = 15;
       ctx.strokeStyle = r.done ? `rgba(255,255,255,${0.35 * r.pop})` : isNext ? '#ff5d8f' : 'rgba(255,200,60,0.75)';
       if (!r.done || r.pop > 0) { ctx.beginPath(); ctx.arc(0, 0, r.r, 0, TAU); ctx.stroke(); }
       if (!r.done) {
@@ -111,7 +111,7 @@ export class HoopTraining extends Minigame {
       ctx.restore();
       if (!r.done) {
         ctx.fillStyle = isNext ? '#ff5d8f' : 'rgba(255,255,255,0.8)';
-        ctx.font = '900 18px ui-rounded, "Nunito", system-ui, sans-serif';
+        ctx.font = '900 24px ui-rounded, "Nunito", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(String(i + 1), r.x, r.y - r.r - 10);
       }
@@ -122,7 +122,7 @@ export class HoopTraining extends Minigame {
       ctx.strokeStyle = 'rgba(255,255,255,0.6)';
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 6]);
-      ctx.beginPath(); ctx.arc(f.m.x, f.m.y, 50 * f.m.size + 10, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(f.m.x, f.m.y, 30 * f.m.size + 12, 0, TAU); ctx.stroke();
       ctx.setLineDash([]);
     }
   }

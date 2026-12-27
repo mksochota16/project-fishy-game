@@ -15,7 +15,7 @@ import { drawShark, drawWarn, drawFishAt, drawPopText, drawHearts } from '../ren
 import { drawTreasure } from '../sim/treasures.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 
-const SHARK_SCALE = 0.95;
+const SHARK_SCALE = 1.7;  // tank fish are drawn at 2×, the shark must still look scary
 
 export function heartsFor(stamina) { return stamina >= 70 ? 3 : stamina >= 35 ? 2 : 1; }
 
@@ -112,7 +112,7 @@ export class SharkEscape extends Minigame {
       p.x += p.vx * dt;
       p.y += Math.sin(t * 1.5 + p.ph) * 20 * dt;
       if (p.x < -100 || p.x > W + 100) { this.puffers.splice(i, 1); continue; }
-      if (Math.hypot(p.x - m.x, p.y - m.y) < 52) this.hit();
+      if (Math.hypot(p.x - m.x, p.y - m.y) < 40 + 10 * m.size) this.hit();
     }
 
     // pickups: coins and boost bubbles
@@ -125,7 +125,7 @@ export class SharkEscape extends Minigame {
       const p = this.pickups[i];
       p.life -= dt;
       if (p.life <= 0) { this.pickups.splice(i, 1); continue; }
-      if (Math.hypot(p.x - m.x, p.y - m.y) < 50) {
+      if (Math.hypot(p.x - m.x, p.y - m.y) < 36 + 14 * m.size) {
         this.pickups.splice(i, 1);
         if (p.kind === 'coin') { this.coins += 3; this.pops.push({ x: p.x, y: p.y - 20, text: '+3', t: 1 }); }
         else { this.boost = 2.5; this.pops.push({ x: p.x, y: p.y - 20, text: 'Zoom!', t: 1, color: '#bfefff' }); }
@@ -167,10 +167,10 @@ export class SharkEscape extends Minigame {
     }
     sh.x += sh.vx * dt;
     sh.y += sh.vy * dt;
-    sh.y = clamp(sh.y, SWIM_TOP + 40, SAND_Y - 70);
+    sh.y = clamp(sh.y, SWIM_TOP + 70, SAND_Y - 110);
     if (Math.abs(sh.vx) > 20) sh.face = Math.sign(sh.vx);
     const mo = this.mouth(sh);
-    if (sh.dizzy <= 0 && Math.hypot(mo.x - m.x, mo.y - m.y) < 54) {
+    if (sh.dizzy <= 0 && Math.hypot(mo.x - m.x, mo.y - m.y) < 44 + 10 * m.size) {
       if (this.hit()) { sh.state = 'rest'; sh.timer = 1.6; sh.dizzy = 1.2; sh.vx = -sh.face * 200; }
     }
   }
@@ -200,7 +200,7 @@ export class SharkEscape extends Minigame {
       }
       ctx.restore();
     }
-    for (const p of this.puffers) drawFishAt(ctx, 'puffer_pom', p.x, p.y, 0.8, Math.sign(p.vx), t, { puff: 1 });
+    for (const p of this.puffers) drawFishAt(ctx, 'puffer_pom', p.x, p.y, 1.4, Math.sign(p.vx), t, { puff: 1 });
     for (const sh of this.sharks) {
       drawShark(ctx, sh.x, sh.y, SHARK_SCALE, sh.face, t, { open: sh.state === 'warn' ? 1 : sh.state === 'dash' ? 0.7 : 0.1, dash: sh.state === 'dash' ? 1 : 0, dizzy: sh.dizzy });
       if (sh.state === 'warn') drawWarn(ctx, sh.x, sh.y - 80, t);
@@ -215,7 +215,7 @@ export class SharkEscape extends Minigame {
       ctx.strokeStyle = this.inv > 0 ? 'rgba(255,120,120,0.7)' : 'rgba(255,255,255,0.45)';
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 6]);
-      ctx.beginPath(); ctx.arc(f.m.x, f.m.y, 50 * f.m.size + 10, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(f.m.x, f.m.y, 30 * f.m.size + 12, 0, TAU); ctx.stroke();
       ctx.setLineDash([]);
     }
     for (const p of this.pops) drawPopText(ctx, p.x, p.y - (1 - p.t) * 30, p.text, Math.min(1, p.t * 2), p.color);

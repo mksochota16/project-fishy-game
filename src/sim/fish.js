@@ -77,6 +77,11 @@ export function fishSize(f) {
   return speciesOf(f).adultSize * (0.45 + 0.55 * f.growth);
 }
 
+/** Fish are drawn (and swim, and are tapped) at twice their art size, so they read well on a phone. */
+export const FISH_SCALE = 2;
+/** Size used for drawing and motion in the tank. */
+export const drawSize = (f) => fishSize(f) * FISH_SCALE;
+
 /** Bigger fish get hungry and starve faster: ×0.75 (smallest) … ×1.25 (largest). */
 export function sizeFactor(f) {
   const s = clamp((fishSize(f) - MIN_SIZE) / (MAX_SIZE - MIN_SIZE), 0, 1);

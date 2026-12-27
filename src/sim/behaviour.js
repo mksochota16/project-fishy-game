@@ -153,8 +153,9 @@ export function updateMotion(m, species, dt, env) {
   if (m.x < margin) m.vx += (margin - m.x) * 3 * dt;
   if (m.x > env.worldW - margin) m.vx -= (m.x - (env.worldW - margin)) * 3 * dt;
   // fish may dip right down to the sand when chasing food
-  const floor = species.swim === 'bottom' ? SAND_Y - 26 - 6 * m.size : SWIM_BOTTOM + 10;
-  m.y = clamp(m.y, SWIM_TOP, env.override ? SAND_Y - 8 - 10 * m.size : floor);
+  // (bigger fish keep their whole body in the water and out of the sand)
+  const floor = species.swim === 'bottom' ? SAND_Y - 10 - 20 * m.size : Math.min(SWIM_BOTTOM + 10, SAND_Y + 8 - 30 * m.size);
+  m.y = clamp(m.y, SWIM_TOP + 16 * m.size, env.override ? SAND_Y - 6 - 20 * m.size : floor);
 
   // facing with hysteresis, animated cartoon flip
   if (m.vx > 6) m.facing = 1;

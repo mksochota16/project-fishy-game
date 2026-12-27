@@ -68,7 +68,7 @@ export class BubblePop extends Minigame {
     const golden = chance(0.08);
     this.bubbles.push({
       x0: m.x + m.facing * 34 * m.size, x: m.x, y: m.y - 6,
-      r: golden ? 26 : rand(20, 28), vy: rand(80, 115) * (1 + this.time / 60),
+      r: golden ? 36 : rand(30, 38), vy: rand(80, 115) * (1 + this.time / 60),
       t: 0, ph: rand(0, TAU), golden,
     });
   }
