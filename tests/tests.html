@@ -27,7 +27,9 @@ import { migrate } from '../src/save/migrate.js';
 import { parseImport } from '../src/save/exportImport.js';
 import { elapsedSince } from '../src/save/saveManager.js';
 import { SaveStore } from '../src/save/storage.js';
-import { fishCapacity, fishSaleValue, xpToNext, coinValue, TREASURE_CAP_PER_FISH, TREASURE_CAP_TOTAL } from '../src/data/economy.js';
+import { fishCapacity, fishSaleValue, xpToNext, coinValue, TREASURE_CAP_PER_FISH, TREASURE_CAP_TOTAL, treasureCapTotal, incomePerHour, incomeTarget } from '../src/data/economy.js';
+import { firstPrize } from '../src/sim/contests.js';
+import { lessonPrice, treatPrice, spaPrice } from '../src/data/care.js';
 import { addXp } from '../src/sim/progression.js';
 import { catchUpTreasures } from '../src/sim/treasures.js';
 import { SPECIES, SPECIES_BY_ID } from '../src/data/species.js';
@@ -259,13 +261,16 @@ test('XP: levels up, carries over XP and awards pearls', () => {
   addXp(st, xpToNext(1) + xpToNext(2) + 5, events);
   assert(st.player.level === 3 && st.player.xp === 5, `level ${st.player.level} xp ${st.player.xp}`);
   assert(ups.join() === '2,3', 'level-up events');
-  assert(st.player.pearls === pearls0 + 4, 'pearls for two level-ups');
+  assert(st.player.pearls === pearls0 + 6, 'pearls for two level-ups');
 });
 
-test('XP curve totals roughly 3–4 weeks of casual play (10k–16k XP)', () => {
+test('XP curve: steady climb to level 50 (tuned with tests/economy-sim.html)', () => {
   let total = 0;
-  for (let l = 1; l < 30; l++) total += xpToNext(l);
-  assert(total > 10000 && total < 16000, `total ${total}`);
+  for (let l = 1; l < 50; l++) {
+    assert(xpToNext(l + 1) >= xpToNext(l), `level ${l + 1} needs less XP than ${l}`);
+    total += xpToNext(l);
+  }
+  assert(total > 60000 && total < 95000, `total ${total}`);
 });
 
 test('offline treasures: follow elapsed time and respect caps', () => {
@@ -745,6 +750,64 @@ test('contests: scoring, rivals, entry rules', () => {
   assert(makeRivals(st, 2).length === 3, 'three rivals');
   const n = normalizeContests({ beauty: { tier: 9, lastAt: 5, wins: 2, trophies: ['bronze', 'x'] }, bogus: {} });
   assert(n.beauty.tier === 3 && n.beauty.trophies.length === 1 && !n.bogus, 'contest records sanitized');
+});
+
+test('economy: pricier shop fish earn more and pay back in 0.8-4 h', () => {
+  const shop = SPECIES.filter((s) => !s.breedingOnly).sort((a, b) => a.price.coins - b.price.coins);
+  assert(shop.length === 30, `30 shop fish, got ${shop.length}`);
+  for (const sp of shop) {
+    const inc = incomePerHour(sp), pay = sp.price.coins / inc;
+    assert(pay >= 0.8 && pay <= 4, `${sp.id} pays back in ${pay.toFixed(2)} h`);
+    assert(Math.abs(inc / incomeTarget(sp) - 1) < 0.15 || Math.abs(inc - incomeTarget(sp)) <= 6, `${sp.id} income ${inc.toFixed(0)} is off the curve (${incomeTarget(sp).toFixed(0)})`);
+  }
+  // income rises with price (allow small rounding wobble between near-equal prices)
+  for (let i = 1; i < shop.length; i++) {
+    const a = shop[i - 1], b = shop[i];
+    if (b.price.coins >= a.price.coins * 1.15) assert(incomePerHour(b) > incomePerHour(a), `${b.id} should earn more than ${a.id}`);
+  }
+  const top = shop[shop.length - 1], bottom = shop[0];
+  assert(incomePerHour(top) > 20 * incomePerHour(bottom), 'the priciest fish earns far more than the cheapest');
+});
+
+test('economy: growth is at most 6 h of play for every species', () => {
+  for (const sp of SPECIES) assert(sp.growthMin > 0 && sp.growthMin <= 360, `${sp.id} grows in ${sp.growthMin} min`);
+});
+
+test('economy: away-cap grows with the tank; piles respect caps', () => {
+  const st = newGameState();
+  assert(treasureCapTotal(st) === TREASURE_CAP_TOTAL, 'small tank uses the minimum');
+  st.upgrades.fishCap = 10;
+  assert(treasureCapTotal(st) === 2 * fishCapacity(st) && fishCapacity(st) === 40, `40 fish -> ${treasureCapTotal(st)}`);
+  st.fish = Array.from({ length: 40 }, () => createFish('stripe_dart', { growth: 1, hunger: 10 }));
+  const now = Date.now();
+  for (const f of st.fish) f.nextTreasureAt = now - 1e9;
+  catchUpTreasures(st, now);
+  assert(st.treasures.length === 80, `a long absence with 40 fish gives 80 treasures, got ${st.treasures.length}`);
+  const pileSp = SPECIES.find((s) => (s.treasure.count || 1) > 1);
+  const st2 = newGameState();
+  st2.fish = [createFish(pileSp.id, { growth: 1, hunger: 10 })];
+  st2.fish[0].nextTreasureAt = now - SPECIES_BY_ID[pileSp.id].treasure.everyMin * 60000 * 1.5;
+  catchUpTreasures(st2, now);
+  assert(st2.treasures.length % pileSp.treasure.count === 0 && st2.treasures.length > 0, `${pileSp.id} drops piles of ${pileSp.treasure.count}`);
+});
+
+test('contests: repeat wins pay less than the first', () => {
+  for (const tier of TIERS) {
+    const a = firstPrize(tier, false), b = firstPrize(tier, true);
+    assert(a.coins === tier.prize.coins, 'first win pays in full');
+    assert(b.coins < a.coins * 0.5 && b.pearls <= 3, `${tier.id} repeat ${b.coins}c ${b.pearls}p`);
+    assert(b.coins > tier.fee.coins, `${tier.id} repeat still beats the entry fee`);
+  }
+});
+
+test('care: prices grow with use', () => {
+  const f = createFish('sunny_dotfish', { growth: 1 });
+  const p0 = lessonPrice(f), t0 = treatPrice(f);
+  f.tricks = ['flip']; f.treats = 2;
+  assert(lessonPrice(f) > p0 && treatPrice(f) > t0, 'lesson and treat prices rise');
+  const st = newGameState();
+  st.fish = Array.from({ length: 30 }, () => createFish('sunny_dotfish'));
+  assert(spaPrice(st) > spaPrice(newGameState()), 'spa costs more for a bigger tank');
 });
 
 for (const [name, fn] of queue) {

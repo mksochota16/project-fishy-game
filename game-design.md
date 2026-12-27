@@ -264,3 +264,14 @@ Small decisions made while building, on top of the confirmed design above:
 - **Visitors** every 8–15 minutes of play. The merchant sells a decoration from up to 8 levels ahead (25% more), a mystery egg, a colour potion (3 pearls: the next eggs laid get a colour neither parent has) and medicine at 80%.
 - **Contests.** Beauty (level 6), Speed (10), Trick show (14, needs a fish with tricks). Fees 40/120/300/600+2 pearls; first prize 150 / 400+3 / 900+6 / 1800+12 and a trophy decoration the first time per tier. Second place gets 40% of the prize, third gets the fee back. Every entry is a fun day out (+fun, +friendship).
 - **Tips.** One-time contextual toasts the first time Play, the Fishdex, Helpers, contests, night, algae, illness, eggs, unhappiness and visitors come up.
+
+### Economy balance pass (December 2026)
+
+Tuned with the economy simulator (`tests/economy-sim.html`), which plays the real game code with a bot: 40 min a day, normal care, a minigame every 15 min, sensible buying. Target: level 50 in 2–3 months at 30–45 min a day.
+- **Measured.** Level 10 at about 3 h of play, level 20 at about 11 h, level 50 at about 50–57 h (day 75–86 at 40 min a day). By level 50 the bot owns every theme, capacity step and helper.
+- **Growth.** At most 6 h of play: common 1–2 h, uncommon about 2.5–3.5 h, rare shop fish about 3.5–5.5 h, legendary about 5–5.5 h, mythic 6 h.
+- **Fish income follows price.** An adult earns about 1.25 × price^0.8 coins per hour of play (legendary ×1.5, mythic ×2). It pays itself back in about 1 h (cheapest) to about 4 h (priciest), and a top fish earns about 40× what the cheapest does. Each species keeps its own treasure type; the top ones drop small piles of 2–3. Pearl droppers are balanced at 1 pearl ≈ 200 coins.
+- **Away-cap.** Up to 2 treasures per fish slot wait on the sand (at least 40), so a full 40-fish tank collects up to 80 while you're away.
+- **Contests.** The tier advances after each win, so repeats only happen at Champion. Once you own a Champion trophy, winning again pays 45% of the coins and 3 pearls.
+- **Pearls.** 3 per level (8 every fifth level). The late tank-size steps are cheaper (18 fish: 3000, 35: 8500, 40: 10500).
+- **Spending surplus coins.** A **trick lesson** (level 16, from 300 coins, +250 per trick known, needs friendship 3) and a **friendship treat** (level 12, from 150, +90 per treat, +150 friendship) are in each fish's panel. A **spa day** (level 10, 40 coins per fish, once an hour) is in Shop → Food & care and fills every fish's fun. From level 25 the merchant also sells a **trick scroll** (6 pearls) and a **golden egg** (15 pearls, always shiny).

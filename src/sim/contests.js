@@ -14,6 +14,15 @@ const friendshipLevel = (f) => friendLevel(f.friendship || 0);
 import { markSeen } from './dex.js';
 
 export const CONTEST_COOLDOWN_MS = 2 * 3600e3;
+/** After a tier's trophy is won, winning it again pays less (stops endless farming). */
+export const REPEAT_COINS = 0.45;
+export const REPEAT_PEARLS_MAX = 3;
+
+/** First prize for `tier` given whether its trophy is already owned. */
+export function firstPrize(tier, repeat) {
+  if (!repeat) return { coins: tier.prize.coins, pearls: tier.prize.pearls || 0 };
+  return { coins: Math.round(tier.prize.coins * REPEAT_COINS), pearls: Math.min(REPEAT_PEARLS_MAX, Math.floor((tier.prize.pearls || 0) / 4)) };
+}
 
 const RARITY_PTS = { common: 0, uncommon: 6, rare: 12, legendary: 22, mythic: 32 };
 
@@ -141,8 +150,9 @@ export class ContestSystem {
 
     const prize = { coins: 0, pearls: 0, trophy: null, nextTier: null };
     if (res.place === 1) {
-      prize.coins = tier.prize.coins;
-      prize.pearls = tier.prize.pearls || 0;
+      const p1 = firstPrize(tier, rec.trophies.includes(tier.id));
+      prize.coins = p1.coins;
+      prize.pearls = p1.pearls;
       rec.wins++;
       st.stats.wins = (st.stats.wins || 0) + 1;
       if (!rec.trophies.includes(tier.id)) {
@@ -152,7 +162,7 @@ export class ContestSystem {
       }
       if (rec.tier < TIERS.length - 1) { rec.tier++; prize.nextTier = TIERS[rec.tier].name; }
     } else if (res.place === 2) {
-      prize.coins = Math.round(tier.prize.coins * 0.4);
+      prize.coins = Math.round(firstPrize(tier, rec.trophies.includes(tier.id)).coins * 0.4);
     } else if (res.place === 3) {
       prize.coins = tier.fee.coins || 0;
     }

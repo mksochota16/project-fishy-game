@@ -18,6 +18,7 @@ import { markSeen } from './dex.js';
 import { confirmDialog } from '../ui/dialogs.js';
 import { priceHtml } from '../ui/shopTabs.js';
 import { MEDICINE } from './illness.js';
+import { canLearn, learnNext } from './tricks.js';
 
 export const POTION_PRICE = { pearls: 3 };
 const EVENTS = [
@@ -115,6 +116,10 @@ export class VisitorSystem {
     offers.push({ kind: 'egg', name: 'Mystery egg', desc: 'Who knows what will hatch? Maybe a fish you have never seen.', price: { coins: 120 + lvl * 25 } });
     offers.push({ kind: 'potion', name: 'Colour potion', desc: 'The next eggs your fish lay all hatch in a new colour.', price: POTION_PRICE });
     offers.push({ kind: 'medicine', name: `Medicine ×${MEDICINE.pack}`, desc: 'A little cheaper than in the shop.', price: { coins: Math.round(MEDICINE.price.coins * 0.8) } });
+    if (lvl >= 25) {
+      if (st.fish.some(canLearn)) offers.push({ kind: 'scroll', name: 'Trick scroll', desc: 'Your friendliest fish with room to learn picks up a new trick.', price: { pearls: 6 } });
+      offers.push({ kind: 'golden', name: 'Golden egg', desc: 'Always hatches a shiny fish.', price: { pearls: 15 } });
+    }
     return offers;
   }
 
@@ -294,13 +299,21 @@ export class VisitorSystem {
     } else if (o.kind === 'potion') {
       st.colorPotion = (st.colorPotion || 0) + 1;
       g.toasts.show('Colour potion ready: the next eggs laid will hatch in a new colour.', { icon: 'sparkle', tone: 'good', ms: 4500 });
-    } else if (o.kind === 'egg') {
+    } else if (o.kind === 'scroll') {
+      const f = [...st.fish].filter(canLearn).sort((a, b) => (b.friendship || 0) - (a.friendship || 0))[0];
+      const t = f && learnNext(f);
+      if (t) {
+        st.stats.tricks = (st.stats.tricks || 0) + 1;
+        g.events.emit('trick:learned', f, t);
+        g.toasts.show(`${f.name} learned ${t.name}!`, { icon: 'sparkle', tone: 'good' });
+      }
+    } else if (o.kind === 'egg' || o.kind === 'golden') {
       const lvl = st.player.level;
-      const pool = SPECIES.filter((s) => !s.breedingOnly && s.unlockLevel <= lvl + 10);
+      const pool = SPECIES.filter((s) => !s.breedingOnly && s.unlockLevel <= lvl + (o.kind === 'golden' ? 0 : 10));
       const sp = pick(pool);
-      st.eggs.push({ id: newId(), speciesId: sp.id, morph: randInt(0, 2), shiny: chance(0.1), special: false, parentSpecies: sp.id, parents: [],
+      st.eggs.push({ id: newId(), speciesId: sp.id, morph: randInt(0, 2), shiny: o.kind === 'golden' || chance(0.1), special: o.kind === 'golden', parentSpecies: sp.id, parents: [],
         xf: rand(0.15, 0.85), y: SAND_Y + rand(10, 34), progress: 0, hatchMin: sp.hatchMin });
-      g.toasts.show('The mystery egg is resting on the sand.', { icon: 'sprout', tone: 'good' });
+      g.toasts.show(o.kind === 'golden' ? 'The golden egg is resting on the sand. It glimmers!' : 'The mystery egg is resting on the sand.', { icon: 'sprout', tone: 'good' });
     }
   }
 

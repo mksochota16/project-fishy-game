@@ -8,6 +8,7 @@ import { CAP_UPGRADES, THEMES_INFO, PREMIUM_FOODS } from '../data/upgrades.js';
 import { HELPERS, HELPER_GROUPS, HELPER_BY_ID } from '../data/helpers.js';
 import { drawHelperIcon } from '../render/helperArt.js';
 import { MEDICINE } from '../sim/illness.js';
+import { SPA, TREAT, LESSON, spaPrice, spaBlocked, spaDay } from '../data/care.js';
 import { drawDecorIcon, drawThemeSwatch, drawFoodIcon } from './portrait.js';
 
 export function priceHtml(price) {
@@ -194,7 +195,26 @@ export function renderFoodTab(panel) {
   panel.refreshers.push(() => { own.textContent = `You have ${st.medicine || 0}`; });
   liveButton(panel, li.querySelector('.item-actions'), () => ({ price: MEDICINE.price, reason: tank.cannotAfford(MEDICINE.price, MEDICINE.level) }), () => g.hospital.buyMedicine());
   cl.appendChild(li);
+  if (st.player.level >= SPA.level) {
+    const spa = document.createElement('li');
+    spa.className = 'item-row';
+    spa.innerHTML = `<span class="item-icon icon-box med-icon">${ICONS.sparkle}</span>
+      <div class="item-info"><b>Spa day</b><small class="desc">Every fish gets pampered: fun fills right up. Once an hour.</small></div>
+      <div class="item-actions item-actions-col"></div>`;
+    liveButton(panel, spa.querySelector('.item-actions'), () => ({ price: { coins: spaPrice(st) }, reason: spaBlocked(st) }), () => {
+      if (spaDay(g)) g.toasts.show('Spa day! Your fish are having a wonderful time.', { icon: 'sparkle', tone: 'good' });
+    });
+    cl.appendChild(spa);
+  }
   care.appendChild(cl);
+  if (st.player.level >= TREAT.level) {
+    const tip = document.createElement('p');
+    tip.className = 'note';
+    tip.textContent = st.player.level >= LESSON.level
+      ? 'Friendship treats and trick lessons are in each fish\'s panel: tap a fish to give one.'
+      : 'Friendship treats are in each fish\'s panel: tap a fish to give one.';
+    care.appendChild(tip);
+  }
   panel.body.appendChild(care);
 }
 

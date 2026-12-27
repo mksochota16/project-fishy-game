@@ -15,9 +15,32 @@ export const TREASURES = {
 
 export const ITEM_ORDER = ['shell', 'glowstone', 'gem', 'goldNugget'];
 
+/**
+ * Income curve: what one adult earns per hour of play, before the happiness
+ * bonus. Pricier fish earn more, and pay themselves back in about 1 hour
+ * (cheapest) to about 4 hours (priciest). Rare bred fish use a stand-in price
+ * and a bonus. Treasure kinds, intervals and pile sizes in species.js are set
+ * to follow this curve (tests check it).
+ */
+export const INCOME_K = 1.25;
+export const INCOME_EXP = 0.805;
+export const PEARL_WORTH = 200; // coins a pearl is worth when balancing pearl droppers
+export function incomeTarget(species) {
+  const price = species.price?.coins || (species.rarity === 'mythic' ? 2800 : 2000);
+  const bonus = species.rarity === 'mythic' ? 2 : species.rarity === 'legendary' ? 1.5 : 1;
+  return INCOME_K * Math.pow(price, INCOME_EXP) * bonus;
+}
+
 /** Coins in one coin drop from this species. */
 export function coinValue(species) {
-  return Math.max(3, Math.round(species.sellBase / 7));
+  return Math.max(3, Math.round(incomeTarget(species) * species.treasure.everyMin / 60));
+}
+
+/** Coin-equivalent income per hour for one adult (base rates). */
+export function incomePerHour(species) {
+  const { kind, everyMin, count = 1 } = species.treasure;
+  const per = kind === 'pearl' ? PEARL_WORTH : kind === 'coin' ? coinValue(species) : TREASURES[kind].sell;
+  return (per * count * 60) / everyMin;
 }
 
 /** Value of one treasure dropped by `species` of `kind`. */
@@ -28,8 +51,11 @@ export function treasureValue(species, kind) {
 }
 
 // ---------- treasure caps ----------
-export const TREASURE_CAP_PER_FISH = 8;
-export const TREASURE_CAP_TOTAL = 40;
+export const TREASURE_CAP_PER_FISH = 8;   // per fish, times its pile size
+export const TREASURE_CAP_TOTAL = 40;     // minimum for the whole tank
+/** Treasures that can wait on the sand at once: grows with the tank (2 per fish slot). */
+export const treasureCapTotal = (state) => Math.max(TREASURE_CAP_TOTAL, 2 * fishCapacity(state));
+export const treasureCapFish = (species) => TREASURE_CAP_PER_FISH * (species.treasure.count || 1);
 
 // ---------- capacity ----------
 export const FISH_CAP_STEPS = [6, 8, 10, 12, 15, 18, 22, 26, 30, 35, 40];
@@ -40,7 +66,10 @@ export const decorCapacity = (state) => DECOR_CAP_STEPS[Math.min(state.upgrades?
 // ---------- XP & levels ----------
 export const MAX_LEVEL = 50;
 /** XP needed to go from `level` to `level + 1`. */
-export const xpToNext = (level) => Math.round((12 * Math.pow(level, 1.3) + 20) * (level > 30 ? 1 + (level - 30) * 0.06 : 1));
+export const xpToNext = (level) => Math.round((12 * Math.pow(level, 1.3) + 20)
+  * (level > 30 ? 1 + (level - 30) * 0.06 : 1)
+  // early levels come fast from first-time rewards, so they need relatively more XP
+  * (1 + 0.8 * Math.max(0, (45 - level) / 44)));
 
 export const XP = {
   eat: 1,              // per flake eaten
@@ -54,7 +83,7 @@ export const XP = {
 };
 
 /** Pearls awarded on reaching `level`. */
-export const levelPearls = (level) => 2 + (level % 5 === 0 ? 5 : 0);
+export const levelPearls = (level) => 3 + (level % 5 === 0 ? 5 : 0);
 
 // ---------- selling fish ----------
 /** What a fish sells for: depends on species, growth, health, rarity and variant. */

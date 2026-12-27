@@ -10,11 +10,11 @@ export const FISH_CAP_PRICES = [
   { coins: 800, level: 9 },
   { coins: 1400, pearls: 5, level: 13 },
   { coins: 2200, pearls: 10, level: 18 },
-  { coins: 3500, pearls: 20, level: 24 },
+  { coins: 3000, pearls: 20, level: 24 },
   { coins: 5000, pearls: 30, level: 31 },
   { coins: 7000, pearls: 40, level: 37 },
-  { coins: 9500, pearls: 50, level: 41 },
-  { coins: 13000, pearls: 65, level: 47 },
+  { coins: 8500, pearls: 50, level: 41 },
+  { coins: 10500, pearls: 65, level: 47 },
 ];
 export const DECOR_CAP_PRICES = [
   { coins: 120, level: 2 },

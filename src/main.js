@@ -55,7 +55,7 @@ if (params.has('debug')) {
     box.textContent = text;
     document.body.appendChild(box);
   };
-  window.addEventListener('error', (e) => show(`${e.message}\n${e.filename}:${e.lineno}`));
+  window.addEventListener('error', (e) => show(`${e.message}\n${e.filename}:${e.lineno}\n${e.error?.stack || ''}`));
   window.addEventListener('unhandledrejection', (e) => show(`Unhandled: ${e.reason?.message || e.reason}\n${e.reason?.stack || ''}`));
 }
 
@@ -180,6 +180,9 @@ function devHooks() {
     if (params.has('items')) st.inventory = { shell: 3, gem: 2, glowstone: 1 };
     if (params.has('sick')) { const ids = params.get('sick').split(','); st.fish.forEach((f, i) => { if (ids[i]) f.illness = { id: ids[i], since: Date.now() }; }); st.medicine = 2; }
     if (params.has('fishCap')) st.upgrades.fishCap = Number(params.get('fishCap'));
+    if (params.has('trophy')) {
+      for (const id of params.get('trophy').split(',')) st.contests[id] = { tier: 3, lastAt: 0, wins: 4, trophies: ['bronze', 'silver', 'gold', 'champion'] };
+    }
     if (params.has('helpers')) {
       for (const tok of (params.get('helpers') || '').split(',')) {
         const [id, tier] = tok.split(':');

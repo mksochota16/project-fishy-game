@@ -508,7 +508,7 @@ export class Game {
   /** Scene description consumed by the renderer. */
   sceneView() {
     return {
-      game: this,
+      game: this.state ? this : null, // hooks (helpers, visitors, night…) draw only once a save is loaded
       particles: this.particles,
       decorSorted: this.state ? this.decorSorted() : [],
       fish: this.state ? this.state.fish : [],

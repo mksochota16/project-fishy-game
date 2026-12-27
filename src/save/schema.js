@@ -23,7 +23,7 @@ export const SAVE_VERSION = 2;
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'morph', 'shiny', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
   'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil',
-  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred'];
+  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
 export function newGameState(now = Date.now()) {
@@ -60,6 +60,7 @@ export function newGameState(now = Date.now()) {
     daily: null,
     contests: {},
     colorPotion: 0,
+    spaAt: 0,
     shinies: [],
     flags: {},
     settings: { sound: true, music: true, autoFeed: true, alwaysDay: false },
@@ -189,6 +190,7 @@ export function normalize(data) {
       illness: f.illness && ['finrot', 'spots', 'hiccups'].includes(f.illness.id) ? { id: f.illness.id, since: num(f.illness.since, 0, 0) } : null,
       tricks: Array.isArray(f.tricks) ? f.tricks.filter((t) => typeof t === 'string').slice(0, 8) : [],
       starred: !!f.starred,
+      treats: Math.floor(num(f.treats, 0, 0, 999)),
     });
   }
   // a dead (health 0) fish should not be restored
@@ -270,6 +272,7 @@ export function normalize(data) {
     daily: normalizeDaily(data.daily),
     contests: normalizeContests(data.contests),
     colorPotion: Math.floor(num(data.colorPotion, 0, 0, 99)),
+    spaAt: num(data.spaAt, 0, 0),
     themesOwned: Array.from(new Set(['lagoon', ...(Array.isArray(data.themesOwned) ? data.themesOwned : [])]))
       .filter((id) => THEME_BY_ID[id]),
     decorStore: countMap(data.decorStore, (k) => !!DECOR_ART[k]),

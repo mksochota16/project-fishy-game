@@ -10,7 +10,7 @@ import { rand } from '../core/rng.js';
 import { TAU, damp } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
 import { SPECIES_BY_ID } from '../data/species.js';
-import { treasureValue, TREASURE_CAP_PER_FISH, TREASURE_CAP_TOTAL } from '../data/economy.js';
+import { treasureValue, treasureCapTotal, treasureCapFish } from '../data/economy.js';
 import { newId } from './fish.js';
 import { treasureIntervalFactor, treasureUpgradeChance } from './happiness.js';
 import { friendLevel } from '../data/traits.js';
@@ -69,11 +69,15 @@ export function catchUpTreasures(state, now = Date.now()) {
     if (!f.nextTreasureAt || f.nextTreasureAt - now > iv * 2) f.nextTreasureAt = now + iv * rand(0.5, 1); // unset or clock went back
     if (!canProduce(f)) continue;
     let mine = countFor(state, f.id);
-    while (f.nextTreasureAt <= now && mine < TREASURE_CAP_PER_FISH && state.treasures.length < TREASURE_CAP_TOTAL) {
-      state.treasures.push(makeTreasure(f, sp, rand(0.05, 0.95), 0, true));
+    const capF = treasureCapFish(sp), capT = treasureCapTotal(state), n = sp.treasure.count || 1;
+    while (f.nextTreasureAt <= now && mine < capF && state.treasures.length < capT) {
+      const xf = rand(0.05, 0.95);
+      for (let k = 0; k < n && state.treasures.length < capT; k++) {
+        state.treasures.push(makeTreasure(f, sp, Math.min(0.97, Math.max(0.03, xf + (k - (n - 1) / 2) * 0.025)), 0, true));
+        mine++;
+        added++;
+      }
       f.nextTreasureAt += iv * rand(0.85, 1.15);
-      mine++;
-      added++;
     }
     if (f.nextTreasureAt <= now) f.nextTreasureAt = now + iv * rand(0.3, 1); // caps reached: skip the rest
   }
@@ -108,13 +112,17 @@ export class TreasureSystem {
         const iv = intervalMs(sp, f);
         if (!f.nextTreasureAt || f.nextTreasureAt - now > iv * 2) f.nextTreasureAt = now + iv * rand(0.5, 1);
         if (now < f.nextTreasureAt || !canProduce(f)) continue;
-        if (countFor(state, f.id) >= TREASURE_CAP_PER_FISH || state.treasures.length >= TREASURE_CAP_TOTAL) {
+        if (countFor(state, f.id) >= treasureCapFish(sp) || state.treasures.length >= treasureCapTotal(state)) {
           f.nextTreasureAt = now + iv * 0.5;
           continue;
         }
-        const t = makeTreasure(f, sp, f.m.x / worldW, f.m.y, false);
-        t.vy = 0;
-        state.treasures.push(t);
+        const n = sp.treasure.count || 1;
+        let t;
+        for (let k = 0; k < n; k++) {
+          t = makeTreasure(f, sp, (f.m.x + (k - (n - 1) / 2) * 22) / worldW, f.m.y - k * 6, false);
+          t.vy = -k * 25;
+          state.treasures.push(t);
+        }
         f.nextTreasureAt = now + iv * rand(0.85, 1.15) * ((f.boostUntil || 0) > now ? 0.5 : 1);
         f.m.pulse = 1;
         this.game.events.emit('treasure:dropped', t, f);

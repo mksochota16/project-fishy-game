@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Economy simulator</title>
+<style>body{font:13px/1.4 system-ui,sans-serif;margin:12px;color:#123}table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #cde;padding:2px 6px;text-align:right}th{background:#eef6fa}
+.pass{color:#287a2a}.fail{color:#b42318;font-weight:700}pre{white-space:pre-wrap}</style></head>
+<body>
+<h1>Economy simulator</h1>
+<p>Plays the real game code with a bot on a simulated clock. Params: <code>?min=40&amp;days=120</code>. Uses no saves.</p>
+<pre id="summary">running…</pre>
+<div id="out"></div>
+<script>
+// simulated clock: must run before any game module loads
+(() => {
+  const RealDate = Date;
+  window.__SIM = { now: RealDate.now() };
+  class SimDate extends RealDate {
+    constructor(...a) { if (a.length) super(...a); else super(window.__SIM.now); }
+    static now() { return window.__SIM.now; }
+  }
+  window.Date = SimDate;
+  try { window.localStorage.setItem('__simtest', '1'); } catch (e) {}
+})();
+</script>
+<script type="module">
+import { runSim, incomeTable } from './sim/bot.js';
+const q = new URLSearchParams(location.search);
+const min = Number(q.get('min') || 40), days = Number(q.get('days') || 120);
+const out = document.getElementById('out');
+const table = (rows, cols) => `<table><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr>${rows.map((r) => `<tr>${cols.map((c) => `<td>${r[c] ?? ''}</td>`).join('')}</tr>`).join('')}</table>`;
+const inc = incomeTable();
+setTimeout(() => {
+  const t0 = performance.now();
+  const R = runSim({ min, days });
+  const secs = ((performance.now() - t0) / 1000).toFixed(1);
+  const at = (L) => R.levels.find((x) => x.level >= L);
+  const checks = [];
+  const chk = (name, ok, detail) => checks.push(`${ok ? 'PASS' : 'FAIL'} ${name}: ${detail}`);
+  const l10 = at(10), l20 = at(20), l50 = at(50);
+  chk('level 10 within ~4 h', l10 && l10.h <= 4.5, l10 ? `${l10.h} h` : 'not reached');
+  chk('level 20 within ~15 h', l20 && l20.h <= 16, l20 ? `${l20.h} h` : 'not reached');
+  chk('level 50 in 45-60 h', l50 && l50.h >= 42 && l50.h <= 62, l50 ? `${l50.h} h (day ${l50.day})` : `not reached (level ${R.final.level} after ${R.final.h} h)`);
+  let maxStep = 0;
+  for (let i = 1; i < R.levels.length; i++) maxStep = Math.max(maxStep, R.levels[i].h - R.levels[i - 1].h);
+  chk('no level over ~2.5 h', maxStep <= 2.6, `${maxStep.toFixed(2)} h`);
+  chk('pearl waits under 3 h', R.maxPearlWait <= 180, `${Math.round(R.maxPearlWait)} min (${R.pearlWaitFor || '-'})`);
+  chk('coin waits under 1.5 h', R.maxCoinWait <= 90, `${Math.round(R.maxCoinWait)} min (${R.coinWaitFor || '-'})`);
+  const shopInc = inc;
+  const badPay = shopInc.filter((r) => r.payback < 0.8 || r.payback > 4);
+  chk('fish payback 0.8-4 h', !badPay.length, badPay.length ? badPay.map((r) => `${r.id} ${r.payback}`).join(', ') : 'all in range');
+  document.getElementById('summary').textContent =
+    `${min} min/day, ${R.final.days} days simulated in ${secs}s\n` + checks.join('\n') +
+    `\nfinal: ${JSON.stringify(R.final)}\ngames ${R.games}, contests ${R.contests} (wins ${R.wins}), fish sold ${R.sold}`;
+  out.innerHTML = '<h2>Levels</h2>' + table(R.levels.filter((x, i) => x.level % 5 === 0 || x.level <= 3 || i === R.levels.length - 1), ['level', 'h', 'day', 'coins', 'pearls', 'fish']) +
+    '<h2>Fish income (one adult, per hour of play)</h2>' + table(inc, ['id', 'price', 'pearlsPrice', 'kind', 'every', 'coinsH', 'pearlsH', 'payback', 'growthH']) +
+    '<h2>Purchases</h2>' + table(R.buys, ['h', 'day', 'what']);
+  window.__simDone = true;
+}, 50);
+</script>
+</body></html>

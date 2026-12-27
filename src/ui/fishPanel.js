@@ -1,12 +1,14 @@
 /**
  * Fish information panel: opens when a fish is tapped. Live-updates while open.
  */
+import { LESSON, TREAT, lessonPrice, treatPrice, lessonBlocked, treatBlocked, giveLesson, giveTreat } from '../data/care.js';
+import { priceHtml } from './shopTabs.js';
 import { ICONS, moodFace } from './icons.js';
 import { DECOR_BY_TYPE } from '../data/decor.js';
 import { FOODS } from '../sim/food.js';
 import { PERSONALITIES, friendLevel, friendProgress, FRIEND_NAMES } from '../data/traits.js';
 import { happinessParts, moodWord } from '../sim/happiness.js';
-import { TRICK_BY_ID, trickSlots } from '../sim/tricks.js';
+import { TRICK_BY_ID, trickSlots, canLearn } from '../sim/tricks.js';
 import { ILLNESSES } from '../sim/illness.js';
 import { TRICK_LEVEL } from '../data/traits.js';
 import { RARITY } from '../data/species.js';
@@ -72,6 +74,10 @@ export class FishPanel {
           <button class="btn btn-ghost btn-small fp-hoops">${ICONS.play} Train</button>
           <button class="btn btn-ghost btn-small fp-show">${ICONS.sparkle} Show off</button>
         </div>
+        <div class="fp-care">
+          <button class="btn btn-ghost btn-small fp-lesson"></button>
+          <button class="btn btn-ghost btn-small fp-gift"></button>
+        </div>
         <div class="fp-row fp-treasure-row"><span>Treasure</span><b class="fp-treasure"></b></div>
         <div class="fp-extra"></div>
       </div>
@@ -93,7 +99,7 @@ export class FishPanel {
       f.starred = !f.starred;
       this.game.toasts.show(f.starred ? `${f.name} is starred. The octopus can be told to pair only starred fish.` : `${f.name} is no longer starred.`, { icon: 'star', ms: 2600 });
       this.game.events.emit('save:request');
-      this.update?.();
+      this.refreshMood(f);
     });
     this.$('.fp-hoops').addEventListener('click', () => {
       const f = this.fish;
@@ -101,6 +107,23 @@ export class FishPanel {
       if (this.game.state.player.level < 2) { this.game.toasts.show('Hoop training unlocks at level 2.', { icon: 'play' }); return; }
       this.game.minigames.trainee = f;
       this.game.minigames.start('hoops');
+    });
+    this.$('.fp-lesson').addEventListener('click', () => {
+      const f = this.fish;
+      if (!f) return;
+      const why = lessonBlocked(this.game.state, f);
+      if (why) { this.game.toasts.show(why, { icon: 'warn', ms: 2500 }); return; }
+      const n = f.tricks.length;
+      if (giveLesson(this.game, f)) this.game.toasts.show(`${f.name} learned a new trick: ${TRICK_BY_ID[f.tricks[n]]?.name || 'trick'}!`, { icon: 'sparkle', tone: 'good' });
+      this.refreshMood(f);
+    });
+    this.$('.fp-gift').addEventListener('click', () => {
+      const f = this.fish;
+      if (!f) return;
+      const why = treatBlocked(this.game.state, f);
+      if (why) { this.game.toasts.show(why, { icon: 'warn', ms: 2500 }); return; }
+      if (giveTreat(this.game, f)) this.game.toasts.show(`${f.name} loved the treat!`, { icon: 'heart', tone: 'good', ms: 2200 });
+      this.refreshMood(f);
     });
     this.$('.fp-show').addEventListener('click', () => {
       const f = this.fish;
@@ -232,6 +255,14 @@ export class FishPanel {
     const known = (f.tricks || []).map((id) => TRICK_BY_ID[id]?.name).filter(Boolean);
     this.$('.fp-tricks').textContent = slots === 0 ? `From friendship ${TRICK_LEVEL}` : known.length ? `${known.join(', ')} (${known.length}/${slots})` : `None yet (0/${slots})`;
     this.$('.fp-show').hidden = !known.length;
+    const st = this.game.state;
+    const lb = this.$('.fp-lesson'), gb = this.$('.fp-gift');
+    lb.hidden = st.player.level < LESSON.level || slots === 0 || !canLearn(f);
+    lb.innerHTML = `Trick lesson ${priceHtml({ coins: lessonPrice(f) })}`;
+    lb.classList.toggle('dim', !!lessonBlocked(st, f));
+    gb.hidden = st.player.level < TREAT.level || friendLevel(f.friendship || 0) >= 5;
+    gb.innerHTML = `${ICONS.heart} Treat ${priceHtml({ coins: treatPrice(f) })}`;
+    gb.classList.toggle('dim', !!treatBlocked(st, f));
     const cd = f.m?.petAt ? Math.max(0, 90 - (performance.now() / 1000 - f.m.petAt)) : 0;
     const pet = this.$('.fp-pet');
     pet.disabled = cd > 0;

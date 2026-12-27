@@ -6,7 +6,7 @@ import { priceHtml } from './shopTabs.js';
 import { drawPortrait } from './portrait.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { taskText, taskDone, ALL_DONE_BONUS } from '../sim/daily.js';
-import { CONTESTS, TIERS, contestRecord, cannotEnter, cooldownLeft } from '../sim/contests.js';
+import { CONTESTS, TIERS, contestRecord, cannotEnter, cooldownLeft, firstPrize } from '../sim/contests.js';
 import { formatDuration } from '../sim/fish.js';
 
 // ---------- daily ----------
@@ -76,7 +76,9 @@ export function renderContests(el, game) {
     if (locked) body.innerHTML = `<span class="lock-note">${ICONS.lock} Unlocks at level ${c.level}</span>`;
     else if (wait > 0) body.innerHTML = `<span class="note">Next entry in ${formatDuration(wait / 1000)}.</span>`;
     else {
-      body.innerHTML = `<div class="cc-prize"><span>Entry ${priceHtml(tier.fee)}</span><span>First prize ${priceHtml(tier.prize)} + ${tier.name.toLowerCase()} trophy</span></div><div class="cc-pick"></div>`;
+      const repeat = rec.trophies.includes(tier.id);
+      const prizeText = repeat ? `Repeat prize ${priceHtml(firstPrize(tier, true))} (trophy already won)` : `First prize ${priceHtml(tier.prize)} + ${tier.name.toLowerCase()} trophy`;
+      body.innerHTML = `<div class="cc-prize"><span>Entry ${priceHtml(tier.fee)}</span><span>${prizeText}</span></div><div class="cc-pick"></div>`;
       const pick = body.querySelector('.cc-pick');
       const adults = st.fish.filter((f) => f.growth >= 1);
       if (!adults.length) pick.innerHTML = '<span class="note">You need a grown-up fish to enter.</span>';
