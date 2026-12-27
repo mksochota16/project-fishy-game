@@ -9,6 +9,9 @@ import { friendLevel } from './traits.js';
 
 const ownedThemes = (s) => s.themesOwned.length;
 const stat = (k) => (s) => s.stats[k] || 0;
+const best = (id) => (s) => s.games?.[id]?.best || 0;
+/** Minigames in the Play panel (kept in step with game.js; a test checks it). */
+export const GAME_COUNT = 12;
 
 const tiers = (id, name, desc, get, targets, rewards) => targets.map((target, i) => ({
   id: `${id}_${i + 1}`,
@@ -64,6 +67,20 @@ export const ACHIEVEMENTS = [
     stat('tasks'), [10, 60, 300], [{ coins: 200, pearls: 2 }, { coins: 900, pearls: 10 }, { coins: 3000, pearls: 30 }]),
   ...tiers('visitors', ['Welcoming host', 'Popular spot'], 'Meet {n} visitors',
     stat('visitors'), [5, 40], [{ coins: 150, pearls: 2 }, { coins: 1000, pearls: 10 }]),
+  ...tiers('shark', ['Shark dodger', 'Untouchable'], 'Score {n} in Shark escape',
+    best('shark'), [40, 70], [{ coins: 200, pearls: 2 }, { coins: 800, pearls: 8 }]),
+  ...tiers('tower', ['Up we go', 'Sky high'], 'Climb {n} m in Swim tower',
+    best('tower'), [25, 50], [{ coins: 200, pearls: 2 }, { coins: 800, pearls: 8 }]),
+  ...tiers('dive', ['Pearl diver', 'Deep diver'], 'Bank {n} worth of treasure in Treasure dive',
+    best('dive'), [100, 250], [{ coins: 250, pearls: 2 }, { coins: 900, pearls: 8 }]),
+  ...tiers('says', ['Good memory', 'Perfect memory'], 'Repeat a sequence of {n} in Fish says',
+    best('says'), [6, 10], [{ coins: 150, pearls: 2 }, { coins: 700, pearls: 6 }]),
+  ...tiers('buddy', ['Playmates', 'Best buddies'], 'Play {n} games with the same fish',
+    (s) => Math.max(0, ...s.fish.map((f) => f.plays || 0)), [10, 25], [{ coins: 150, pearls: 1 }, { coins: 600, pearls: 5 }]),
+  {
+    id: 'allstars', group: 'allstars', name: 'Arcade star', desc: 'Get 3 stars in every minigame',
+    progress: (s) => [Object.values(s.games || {}).filter((g) => g.stars >= 3).length, GAME_COUNT], reward: { coins: 2000, pearls: 20 },
+  },
   {
     id: 'themes_all', group: 'themes', name: 'Every colour of the sea', desc: `Own all ${THEMES_INFO.length} tank themes`,
     progress: (s) => [ownedThemes(s), THEMES_INFO.length], reward: { coins: 800, pearls: 10 },

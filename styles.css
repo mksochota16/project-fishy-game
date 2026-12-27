@@ -913,3 +913,32 @@ body.minigame .toasts { top: calc(92px + var(--safe-t)); }
 .merchant-list .ir-text { display: grid; }
 .merchant-list small { color: #6a8a98; }
 .merchant-list .btn svg { width: 14px; height: 14px; vertical-align: -2px; }
+
+/* ---------- fish picker & stats ---------- */
+.picker-dialog { width: min(640px, 100%); }
+.picker-how { margin: 0 0 6px; color: #3d6276; }
+.picker-ask { margin: 8px 0 6px; font-weight: 900; }
+.picker-ask small { font-weight: 700; color: #4b6f82; }
+.picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.picker-card {
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px;
+  padding: 6px 8px 8px; border: 2px solid #cdebf3; border-radius: 16px; background: #fff;
+  font: inherit; color: var(--ink); text-align: left; cursor: pointer;
+}
+.picker-card:hover, .picker-card:focus-visible { border-color: var(--orange); outline: none; }
+.picker-card.buddy { border-color: #ff8fb0; }
+.picker-card canvas { width: 100%; height: auto; aspect-ratio: 3 / 2; background: #e6f8fc; border-radius: 10px; }
+.pc-name { font-size: 14px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-sub { font-size: 11px; color: #4b6f82; font-weight: 700; min-height: 14px; }
+.stat-bars { display: grid; gap: 3px; margin-top: 3px; }
+.stat-bar { display: grid; grid-template-columns: 56px 1fr 26px; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: #3d6276; }
+.stat-bars.compact .stat-bar { grid-template-columns: 50px 1fr; font-size: 10.5px; gap: 4px; }
+.stat-bar i { display: block; height: 7px; background: #dcf0f5; border-radius: 4px; overflow: hidden; }
+.stat-bar b { display: block; height: 100%; border-radius: 4px; }
+.stat-bar em { font-style: normal; text-align: right; }
+.stat-speed b { background: #4fb3e8; }
+.stat-agility b { background: #5fd36a; }
+.stat-stamina b { background: #ff9a3c; }
+.fp-stats { margin: 2px 0 4px; }
+.fp-buddy { margin-left: 6px; background: #ffe0ea; color: #c2335f; font-size: 11px; }
+.de-stats .stat-bars { max-width: 320px; }

@@ -51,6 +51,11 @@ import { DEX_ORDER, DEX_NO, hintStage, nextHintPrice, recordFish, badgeReady, va
 import { updateIllness, illnessRisk } from '../src/sim/illness.js';
 import { morphName, paletteFor as palFor } from '../src/render/fishArt.js';
 import { HelperSystem } from '../src/sim/helpers.js';
+import { speciesStats, fishStats } from '../src/data/stats.js';
+import { bestBuddy, BUDDY_MIN } from '../src/sim/buddy.js';
+import { recordPearl } from '../src/minigames/manager.js';
+import { ALL_GAMES } from '../src/minigames/index.js';
+import { GAME_COUNT } from '../src/data/achievements.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
@@ -808,6 +813,66 @@ test('care: prices grow with use', () => {
   const st = newGameState();
   st.fish = Array.from({ length: 30 }, () => createFish('sunny_dotfish'));
   assert(spaPrice(st) > spaPrice(newGameState()), 'spa costs more for a bigger tank');
+});
+
+test('fish stats: in range for every species and make sense', () => {
+  for (const sp of SPECIES) {
+    const st = speciesStats(sp);
+    for (const k of ['speed', 'agility', 'stamina']) assert(st[k] >= 10 && st[k] <= 100, `${sp.id} ${k} ${st[k]}`);
+  }
+  const S = (id) => speciesStats(SPECIES_BY_ID[id]);
+  assert(S('lantern_tetra').agility > S('giant_sunfloat').agility, 'small fish are more agile');
+  assert(S('pearlback_grouper').stamina > S('lantern_tetra').stamina, 'big fish have more stamina');
+  assert(S('stripe_dart').speed > S('jelly_bell').speed, 'darts are faster than jellies');
+  const happy = createFish('stripe_dart', { growth: 1, happiness: 100 }); happy.friendship = 5000;
+  const glum = createFish('stripe_dart', { growth: 1, happiness: 20 });
+  const baby = createFish('stripe_dart', { growth: 0.1, happiness: 20 });
+  assert(fishStats(happy).speed > fishStats(glum).speed && fishStats(glum).speed > fishStats(baby).speed, 'mood and age shift stats');
+  assert(fishStats(happy).speed <= Math.round(S('stripe_dart').speed * 1.1) + 1, 'form bonus is at most +10%');
+});
+
+test('best buddy: most games played (at least the minimum), ties to the closer friend', () => {
+  const st = newGameState();
+  const a = createFish('sunny_dotfish'), b = createFish('sunny_dotfish'), c = createFish('sunny_dotfish');
+  st.fish = [a, b, c];
+  a.plays = BUDDY_MIN - 1; b.plays = 3;
+  assert(bestBuddy(st) === null, 'nobody before the minimum');
+  a.plays = BUDDY_MIN + 2; b.plays = BUDDY_MIN + 2; a.friendship = 10; b.friendship = 50;
+  assert(bestBuddy(st) === b, 'tie goes to the closer friend');
+  c.plays = 40;
+  assert(bestBuddy(st) === c, 'most games wins');
+});
+
+test('minigames: record pearl once a day, star thresholds rise, game list complete', () => {
+  const rec = { best: 0 };
+  assert(recordPearl(rec, true, 2, '2027-01-01') === 1, 'first record pays');
+  assert(recordPearl(rec, true, 3, '2027-01-01') === 0, 'second record the same day does not');
+  assert(recordPearl(rec, true, 0, '2027-01-02') === 0, 'a zero-star record does not');
+  assert(recordPearl(rec, true, 1, '2027-01-02') === 1, 'next day pays again');
+  assert(recordPearl(rec, false, 3, '2027-01-03') === 0, 'not a record');
+  assert(ALL_GAMES.length === GAME_COUNT, `GAME_COUNT ${GAME_COUNT} vs ${ALL_GAMES.length} games`);
+  const ids = new Set(ALL_GAMES.map((G) => G.id));
+  assert(ids.size === ALL_GAMES.length, 'game ids are unique');
+  const st = newGameState();
+  st.fish = [createFish('sunny_dotfish', { growth: 1 })];
+  const fakeMgr = { game: { state: st, renderer: { worldW: 1900 }, events: { emit() {}, on() {} } } };
+  for (const G of ALL_GAMES) {
+    assert(/^[a-z]{2,12}$/.test(G.id), `${G.id} fits the save format`);
+    const g = new G(fakeMgr);
+    const t = g.starThresholds();
+    assert(t.length === 3 && t[0] > 0 && t[0] < t[1] && t[1] < t[2], `${G.id} thresholds ${t}`);
+  }
+});
+
+test('save: per-fish bests, plays and game stars survive a round trip', () => {
+  const st = newGameState();
+  st.fish[0].bests = { shark: 42, tower: 31, 'BAD KEY': 5 };
+  st.fish[0].plays = 17;
+  st.games = { tower: { best: 31, plays: 4, lastAt: 1, pearlDay: '2027-01-02', stars: 2 } };
+  const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
+  assert(back.fish[0].bests.shark === 42 && back.fish[0].bests.tower === 31 && !('BAD KEY' in back.fish[0].bests), 'bests kept and cleaned');
+  assert(back.fish[0].plays === 17, 'plays kept');
+  assert(back.games.tower.stars === 2 && back.games.tower.pearlDay === '2027-01-02', 'game record kept');
 });
 
 for (const [name, fn] of queue) {

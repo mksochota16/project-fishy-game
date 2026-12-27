@@ -13,6 +13,8 @@ const TIPS = {
   egg: 'Eggs glimmer when a rare fish might be inside. Eggs hatch while you play.',
   unhappy: 'A fish is feeling down. Feed it, play a game, and check that the tank is clean and not too crowded.',
   visitor: 'Visitors drop by now and then. Tap them; they leave on their own if you are busy.',
+  stats: 'Every fish has speed, agility and stamina. They change how it does in action games, so try different fish! Tap a fish to see its stats.',
+  record: 'New record! Beating a game\'s record wins a pearl, once a day for each game.',
 };
 
 export class Tips {
@@ -29,6 +31,8 @@ export class Tips {
     ev.on('fish:bred', () => this.show('egg', 4000));
     ev.on('fish:unhappy', () => this.show('unhappy', 1500));
     ev.on('visitor:arrived', () => this.show('visitor', 5000));
+    ev.on('minigame:finished', (id) => { if (game.minigames.games.get(id)?.solo) this.show('stats', 2500); });
+    ev.on('minigame:record', () => this.show('record', 2500));
     this.checkT = 5;
     game.systems.push(this);
   }
@@ -38,6 +42,8 @@ export class Tips {
   show(id, delay = 600) {
     const st = this.game.state;
     if (!st || this.seen(id) || this.game.tutorial?.active) return;
+    // never during a game: try again a little later
+    if (this.game.minigames?.running) { setTimeout(() => this.show(id, 0), 4000); return; }
     st.flags.tips ||= {};
     st.flags.tips[id] = 1;
     setTimeout(() => this.game.toasts.show(TIPS[id], { icon: 'star', ms: 6500 }), delay);

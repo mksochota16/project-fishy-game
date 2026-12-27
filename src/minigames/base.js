@@ -12,6 +12,11 @@ export class Minigame {
   static howTo = '';          // shown on the intro card
   static duration = 40;       // seconds (0 = no time limit)
   static unlockLevel = 1;
+  static solo = false;        // played with one fish, chosen in the fish picker
+  static scene = false;       // draws its own full-screen scene over the tank
+  static statHint = '';       // which stats matter, shown in the picker
+  /** Format a score for display (override for metres etc.). */
+  static formatScore(v) { return String(v); }
 
   constructor(manager) {
     this.mgr = manager;
@@ -24,6 +29,15 @@ export class Minigame {
 
   get state() { return this.game.state; }
   get worldW() { return this.game.renderer.worldW; }
+
+  /** The fish chosen for a solo game (picker, fish panel, or the best friend in the tank). */
+  takeFish() {
+    const game = this.game;
+    const f = this.mgr.trainee || (game.selectedId && game.fishById(game.selectedId))
+      || [...game.state.fish].sort((a, b) => (b.growth - a.growth) || (b.friendship - a.friendship))[0] || null;
+    this.mgr.trainee = null;
+    return f;
+  }
 
   /** Fish taking part (they get the fun and friendship). */
   participants() { return this.state.fish.slice(); }
@@ -40,7 +54,7 @@ export class Minigame {
   }
 
   /** Text for the score box (override for percentages etc.). */
-  scoreText() { return String(this.score); }
+  scoreText() { return this.constructor.formatScore(this.score); }
 
   begin() {}
   update(dt, t) {}

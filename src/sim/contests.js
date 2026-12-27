@@ -4,6 +4,7 @@
  * against three rivals and first place wins a prize, a trophy decoration
  * and the next tier. One entry per contest every 2 hours of real time.
  */
+import { speciesStats } from '../data/stats.js';
 import { rand, pick, randInt } from '../core/rng.js';
 import { clamp } from '../core/util.js';
 import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
@@ -38,10 +39,10 @@ export const CONTESTS = [
   },
   {
     id: 'speed', name: 'Speed race', level: 10,
-    blurb: 'A dash across the reef. Quick species, close friends and trained fish win.',
+    blurb: 'A dash across the reef. Fast, nimble fish, close friends and trained fish win.',
     score: (f) => {
-      const sp = SPECIES_BY_ID[f.speciesId];
-      return sp.speed * 0.55 + friendshipLevel(f) * 5 + (f.tricks?.length || 0) * 3 + (f.happiness ?? 60) * 0.15 + f.growth * 10;
+      const st = speciesStats(SPECIES_BY_ID[f.speciesId]);
+      return st.speed * 0.4 + st.agility * 0.1 + st.stamina * 0.05 + friendshipLevel(f) * 5 + (f.tricks?.length || 0) * 3 + (f.happiness ?? 60) * 0.15 + f.growth * 10;
     },
   },
   {

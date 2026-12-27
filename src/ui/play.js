@@ -60,7 +60,7 @@ export class PlayPanel extends SidePanel {
     const game = this.game, st = game.state, mgr = game.minigames;
     const intro = document.createElement('p');
     intro.className = 'play-intro';
-    intro.textContent = 'Games cheer your fish up and build friendship. Every fish in the tank joins in.';
+    intro.textContent = 'Games cheer your fish up and build friendship. In some, you pick one fish to play with, and its speed, agility and stamina matter.';
     el.appendChild(intro);
     const grid = document.createElement('div');
     grid.className = 'game-grid';
@@ -101,5 +101,11 @@ const GAME_ICONS = {
   glass: `<svg viewBox="0 0 48 48"><rect x="5" y="7" width="38" height="34" rx="6" fill="#bfeaf5"/><circle cx="13" cy="33" r="7" fill="#8fbf5f" opacity=".8"/><circle cx="35" cy="14" r="6" fill="#8fbf5f" opacity=".8"/><path d="M14 14l18 18" stroke="#fff" stroke-width="7" stroke-linecap="round"/><rect x="28" y="28" width="12" height="7" rx="2" transform="rotate(45 34 31)" fill="#ff9a3c"/></svg>`,
   hoops: `<svg viewBox="0 0 48 48"><ellipse cx="16" cy="24" rx="6" ry="12" fill="none" stroke="#ff5d8f" stroke-width="4"/><ellipse cx="34" cy="20" rx="5" ry="10" fill="none" stroke="#ffc83d" stroke-width="4"/><path d="M4 34q6-5 12 0q-6 5-12 0z" fill="#4fb3e8"/></svg>`,
   memory: `<svg viewBox="0 0 48 48"><path d="M6 34q8-16 16 0z" fill="#ffb3c7"/><path d="M26 34q8-16 16 0z" fill="#ffb3c7"/><circle cx="34" cy="38" r="4" fill="#fff6e0" stroke="#e8d3a8" stroke-width="1.5"/><path d="M10 34h8M30 34h8" stroke="#e07a98" stroke-width="2"/></svg>`,
+  shark: `<svg viewBox="0 0 48 48"><path d="M4 26q10-14 30-10q8 2 11 8q-3 6-11 8q-20 4-30-6z" fill="#7aa3c4"/><path d="M18 17l6-10l4 10z" fill="#5f86a8"/><path d="M4 26l-3-9v18z" fill="#5f86a8"/><path d="M30 29q6 3 13-3" stroke="#7a2e3e" stroke-width="2.5" fill="none"/><circle cx="36" cy="21" r="2.6" fill="#fff"/><circle cx="36.6" cy="21" r="1.4" fill="#1f2a3a"/><path d="M8 40q4-3 8 0q-4 3-8 0z" fill="#ff9a3c"/></svg>`,
+  tower: `<svg viewBox="0 0 48 48"><path d="M8 40q8-5 16 0q-8 4-16 0z" fill="#5fbf5a"/><path d="M24 28q8-5 16 0q-8 4-16 0z" fill="#ffd34d"/><path d="M10 16q8-5 16 0q-8 4-16 0z" fill="#e8cf95"/><path d="M30 12q4-4 8 0q-4 4-8 0z" fill="#ff9a3c"/><path d="M30 12l-3-3v6z" fill="#ff7a2a"/><path d="M34 18v6M31 21l3 3l3-3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`,
+  rush: `<svg viewBox="0 0 48 48"><path d="M4 12h14M10 20h12M2 30h10M8 38h14" stroke="#bfefff" stroke-width="3" stroke-linecap="round"/><path d="M18 24q8-7 16 0q-8 7-16 0z" fill="#ff9a3c"/><path d="M18 24l-5-4v8z" fill="#ff7a2a"/><circle cx="29" cy="23" r="1.6" fill="#1f2a3a"/><circle cx="42" cy="34" r="6" fill="#7d8a96"/></svg>`,
+  dive: `<svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="8" fill="#0f3550"/><path d="M4 10h40" stroke="#bff3ff" stroke-width="3"/><path d="M18 22q6-5 12 0q-6 5-12 0z" fill="#ffc83d"/><path d="M24 28v6M21 31l3 3l3-3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M14 40l4-5l4 5z" fill="#4fd3c4"/><circle cx="32" cy="38" r="3" fill="#ffd34d"/></svg>`,
+  says: `<svg viewBox="0 0 48 48"><circle cx="14" cy="14" r="8" fill="#ff5d8f"/><circle cx="34" cy="14" r="8" fill="#ffc83d" opacity=".55"/><circle cx="14" cy="34" r="8" fill="#5fd36a" opacity=".55"/><circle cx="34" cy="34" r="8" fill="#4fb3e8" opacity=".55"/><circle cx="14" cy="14" r="11" fill="none" stroke="#ff5d8f" stroke-width="2"/></svg>`,
+  frenzy: `<svg viewBox="0 0 48 48"><circle cx="31" cy="15" r="11" fill="#fff"/><circle cx="20" cy="27" r="3" fill="#fff"/><path d="M26 14l6-5l5 4l-6 5z" fill="#e8833a"/><path d="M6 38q8-7 16 0q-8 7-16 0z" fill="#7bd567"/><path d="M6 38l-4-4v8z" fill="#4fb04f"/><circle cx="17" cy="37" r="1.6" fill="#1f2a3a"/></svg>`,
   catch: `<svg viewBox="0 0 48 48"><circle cx="14" cy="10" r="3" fill="#ff9a3c"/><circle cx="26" cy="18" r="3" fill="#ffc83d"/><circle cx="36" cy="8" r="3" fill="#ff9a3c"/><path d="M12 36q10-9 20 0q-10 9-20 0z" fill="#7bd567"/><path d="M12 36l-5-5v10z" fill="#4fb04f"/><circle cx="27" cy="34" r="2" fill="#1d2a3a"/></svg>`,
 };

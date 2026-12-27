@@ -6,8 +6,18 @@
 import { confirmDialog, choiceDialog } from '../ui/dialogs.js';
 import { ICONS } from '../ui/icons.js';
 import { addFun, addFriendship } from '../sim/happiness.js';
+import { pickFish } from '../ui/fishPicker.js';
+import { dayKey } from '../sim/daily.js';
+import { BUDDY_FRIEND_BONUS } from '../sim/buddy.js';
 
 const REPEAT_WINDOW = 10 * 60e3;
+
+/** A new all-time record with at least one star pays a pearl, once a day per game. Mutates `rec`. */
+export function recordPearl(rec, isRecord, stars, today) {
+  if (!isRecord || stars < 1 || rec.pearlDay === today) return 0;
+  rec.pearlDay = today;
+  return 1;
+}
 const COINS = [4, 12, 24, 40];
 const XP = [3, 8, 14, 20];
 
@@ -18,7 +28,7 @@ export class MinigameManager {
     this.active = null;       // running Minigame instance
     this.phase = 'idle';      // idle | intro | countdown | play | results
     game.systems.push(this);
-    game.drawAboveFish.push((ctx, t) => this.active?.draw(ctx, t));
+    game.drawAboveFish.push((ctx, t) => { if (!this.active?.constructor.scene) this.active?.draw(ctx, t); });
     game.minigames = this;
 
     this.hud = document.createElement('div');
@@ -63,12 +73,20 @@ export class MinigameManager {
     game.setTool(null);
     game.breeding?.cancelPairing();
     if (game.decorate?.active) game.decorate.exit();
-    const body = document.createElement('div');
-    body.className = 'mg-intro';
-    body.innerHTML = `<p></p>${this.tired(id) ? '<p class="note">You played this a moment ago, so rewards are halved for a few minutes.</p>' : ''}`;
-    body.querySelector('p').textContent = Cls.howTo;
-    const ok = skipIntro || await confirmDialog({ title: Cls.title, body, confirm: 'Start', cancel: 'Not now' });
-    if (!ok) { this.phase = 'idle'; return; }
+    let ok = skipIntro;
+    if (!ok && Cls.solo && !this.trainee && game.state.fish.length > 1) {
+      // choosing the fish doubles as the intro card
+      const f = await pickFish(game, Cls, { tiredNote: this.tired(id) });
+      if (f) { this.trainee = f; ok = true; }
+    } else if (!ok) {
+      const body = document.createElement('div');
+      body.className = 'mg-intro';
+      body.innerHTML = `<p></p>${this.tired(id) ? '<p class="note">You played this a moment ago, so rewards are halved for a few minutes.</p>' : ''}`;
+      body.querySelector('p').textContent = Cls.howTo;
+      if (Cls.solo && this.trainee) body.insertAdjacentHTML('beforeend', `<p class="note">Playing with ${this.trainee.name.replace(/[<>&]/g, '')}.</p>`);
+      ok = await confirmDialog({ title: Cls.title, body, confirm: 'Start', cancel: 'Not now' });
+    }
+    if (!ok) { this.phase = 'idle'; this.trainee = null; return; }
     this.active = new Cls(this);
     document.body.classList.add('minigame');
     this.hud.querySelector('.mg-title').textContent = Cls.title;
@@ -146,12 +164,13 @@ export class MinigameManager {
     this.phase = 'results';
     g.finish();
     g.release();
-    const game = this.game, st = game.state, id = g.constructor.id;
+    const game = this.game, st = game.state, id = g.constructor.id, Cls0 = g.constructor;
     const stars = g.stars();
     const k = this.tired(id) ? 0.5 : 1;
     const rec = this.record(id);
     const best = g.score > rec.best;
     rec.best = Math.max(rec.best, g.score);
+    rec.stars = Math.max(rec.stars || 0, stars);
     rec.plays++;
     rec.lastAt = Date.now();
     st.stats.games = (st.stats.games || 0) + 1;
@@ -159,7 +178,24 @@ export class MinigameManager {
     const fish = g.participants().filter((f) => game.fishById(f.id));
     const fun = (12 + 12 * stars) * k;
     const friend = (4 + 6 * stars) * k;
-    for (const f of fish) { addFun(f, fun, game.events); addFriendship(f, friend, game.events); }
+    const buddyId = game.buddy?.id();
+    for (const f of fish) {
+      addFun(f, fun, game.events);
+      addFriendship(f, friend * (f.id === buddyId ? BUDDY_FRIEND_BONUS : 1), game.events);
+      f.plays = (f.plays || 0) + 1;
+    }
+    // personal best for the one fish in a solo game
+    const solo = Cls0.solo && fish.length === 1 ? fish[0] : null;
+    let fishBest = false;
+    if (solo && g.score > 0) {
+      solo.bests ||= {};
+      fishBest = g.score > (solo.bests[id] || 0);
+      solo.bests[id] = Math.max(solo.bests[id] || 0, g.score);
+    }
+    // beating the all-time record pays a pearl, once a day per game
+    const pearl = recordPearl(rec, best, stars, dayKey());
+    st.player.pearls += pearl;
+    if (best || fishBest) game.events.emit('minigame:record', id, { score: g.score, fish: solo });
     const coins = Math.round(COINS[stars] * k);
     st.player.coins += coins;
     st.stats.earned += coins;
@@ -171,13 +207,16 @@ export class MinigameManager {
     body.className = 'mg-results';
     body.innerHTML = `
       <div class="mg-stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</div>
-      <p class="mg-final">Score <b></b>${best && g.score > 0 ? ' <span class="chip mg-best">New best!</span>' : ''}</p>
+      <p class="mg-final">Score <b></b>${best && g.score > 0 ? ' <span class="chip mg-best">New record!</span>' : fishBest ? ' <span class="chip mg-best mg-fishbest"></span>' : ''}</p>
       <ul class="mg-rewards">
         <li>${ICONS.smile} ${fish.length === 1 ? `${fish[0].name} had fun` : `${fish.length} fish had fun`} (+${Math.round(fun)} fun)</li>
         <li>${ICONS.heart} Friendship +${Math.round(friend)}</li>
         <li>${ICONS.coin} ${coins} coins</li>
+        ${pearl ? `<li>${ICONS.pearl || ICONS.star} 1 pearl for the new record</li>` : ''}
       </ul>${k < 1 ? '<p class="note">Rewards were halved because you played this recently.</p>' : ''}`;
     body.querySelector('.mg-final b').textContent = g.scoreText();
+    const fb = body.querySelector('.mg-fishbest');
+    if (fb) fb.textContent = `New best for ${solo.name}!`;
     this.cleanup();
     const next = await choiceDialog({
       title: stars === 3 ? 'Amazing!' : stars ? 'Well played!' : 'Nice try!',
@@ -185,6 +224,9 @@ export class MinigameManager {
       choices: [{ label: 'Play again', value: 'again' }, { label: 'Done', value: 'done', tone: 'primary' }],
       dismiss: 'done',
     });
-    if (next === 'again') this.start(id);
+    if (next === 'again') {
+      if (solo && game.fishById(solo.id)) this.trainee = solo;
+      this.start(id);
+    }
   }
 }

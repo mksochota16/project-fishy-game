@@ -15,6 +15,9 @@ import { THEMES_INFO, CAP_UPGRADES } from '../../src/data/upgrades.js';
 import { HELPERS } from '../../src/data/helpers.js';
 import { ACHIEVEMENTS, achStatus } from '../../src/data/achievements.js';
 import { TREASURES, fishSaleValue, MAX_LEVEL, incomePerHour, PEARL_WORTH } from '../../src/data/economy.js';
+import { ALL_GAMES } from '../../src/minigames/index.js';
+import { recordPearl } from '../../src/minigames/manager.js';
+import { dayKey } from '../../src/sim/daily.js';
 import { giveLesson, giveTreat, spaDay, lessonPrice, treatPrice } from '../../src/data/care.js';
 import { feed } from '../../src/sim/fish.js';
 import { canPair } from '../../src/sim/breeding.js';
@@ -37,7 +40,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   const R = {
     levels: [{ level: 1, h: 0, day: 0, coins: st.player.coins, pearls: st.player.pearls }],
     buys: [], pearlWait: 0, maxPearlWait: 0, coinWait: 0, maxCoinWait: 0,
-    games: 0, contests: 0, wins: 0, sold: 0, care: 0,
+    games: 0, contests: 0, wins: 0, sold: 0, care: 0, recordPearls: 0,
   };
   let play = 0; // play seconds
   let t = 0;
@@ -158,14 +161,24 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   }
 
   function playGame() {
-    // a 2-star game with every fish (the manager's reward rules)
+    // a 2-star game (the manager's reward rules); solo games cheer one fish, the rest every fish
     const stars = 2, coins = 24, xp = 14;
-    for (const f of st.fish) { addFun(f, 12 + 12 * stars, game.events); addFriendship(f, 4 + 6 * stars, game.events); }
+    const open = ALL_GAMES.filter((G) => st.player.level >= G.unlockLevel && !G.cannotStart(game));
+    const G = st.cleanliness < 55 ? ALL_GAMES.find((x) => x.id === 'glass') : open[R.games % open.length];
+    const players = G.solo ? [st.fish[R.games % st.fish.length]] : st.fish;
+    for (const f of players) { addFun(f, 12 + 12 * stars, game.events); addFriendship(f, 4 + 6 * stars, game.events); f.plays = (f.plays || 0) + 1; }
     st.player.coins += coins; st.stats.earned += coins; st.stats.games++;
     game.xp(xp);
-    const id = st.cleanliness < 55 ? 'glass' : ['chase', 'bubbles', 'hoops', 'shells', 'catch'][R.games % 5];
-    if (id === 'glass') { st.cleanliness = 100; st.stats.cleaned++; }
-    game.events.emit('minigame:finished', id, { score: 50, stars, coins });
+    if (G.id === 'glass') { st.cleanliness = 100; st.stats.cleaned++; }
+    // records get rarer the more a game is played
+    const rec = game.minigames.record(G.id);
+    rec.plays++;
+    const isRecord = Math.random() < 2 / (rec.plays + 1);
+    const pearl = recordPearl(rec, isRecord, stars, dayKey());
+    st.player.pearls += pearl;
+    R.recordPearls += pearl;
+    game.events.emit('minigame:finished', G.id, { score: 50, stars, coins });
+    if (isRecord) game.events.emit('minigame:record', G.id, { score: 50 });
     R.games++;
   }
 
@@ -191,7 +204,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   }
   R.final = { h: +(play / 3600).toFixed(1), days: dayN + 1, level: st.player.level, coins: st.player.coins, pearls: st.player.pearls,
     fish: st.fish.length, discovered: st.discovered.length, themes: st.themesOwned.length, helpers: Object.values(st.helpers).filter((h) => h.tier > 0).length,
-    decor: st.decor.length, caps: { ...st.upgrades }, care: R.care, coinsEarned: st.stats.earned };
+    decor: st.decor.length, caps: { ...st.upgrades }, care: R.care, coinsEarned: st.stats.earned, recordPearls: R.recordPearls };
   return R;
 }
 

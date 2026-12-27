@@ -275,3 +275,21 @@ Tuned with the economy simulator (`tests/economy-sim.html`), which plays the rea
 - **Contests.** The tier advances after each win, so repeats only happen at Champion. Once you own a Champion trophy, winning again pays 45% of the coins and 3 pearls.
 - **Pearls.** 3 per level (8 every fifth level). The late tank-size steps are cheaper (18 fish: 3000, 35: 8500, 40: 10500).
 - **Spending surplus coins.** A **trick lesson** (level 16, from 300 coins, +250 per trick known, needs friendship 3) and a **friendship treat** (level 12, from 150, +90 per treat, +150 friendship) are in each fish's panel. A **spa day** (level 10, 40 coins per fish, once an hour) is in Shop → Food & care and fills every fish's fun. From level 25 the merchant also sells a **trick scroll** (6 pearls) and a **golden egg** (15 pearls, always shiny).
+
+### Fun update (December 2026)
+
+- **Six new minigames** (12 in total). The rewards per star are the same as the other games.
+  - **Fish says** (level 5): repeat the order in which four fish light up.
+  - **Shark escape** (level 8): steer one fish away from a goofy shark that flashes "!" before each dash. A second shark joins at 25 s; pufferfish get in the way; bubbles give a speed burst.
+  - **Feeding frenzy** (level 9): tap the food a fish asks for, then the fish. 3 hearts.
+  - **Swim tower** (level 12): a full-screen climber. Bounce up kelp leaves, sponges (extra high), crumbling ledges, jellies and bubbles. The sides wrap around, and the water brightens near the surface.
+  - **Current rush** (level 18): a full-screen side-scroller. Dodge rocks, jellies and nets; grab coins and pearls.
+  - **Treasure dive** (level 22): dive into a dark trench and bank treasure at the surface before your air runs out. Carried treasure slows the fish; anglerfish and morays knock it loose.
+- **Fish picker.** One-fish games (Hoop training, Catch the food, Shark escape, Swim tower, Current rush, Treasure dive) open with a picker that shows each fish's stats and best score. "Train" in the fish panel and "Play again" keep the same fish.
+- **Fish stats** (0–100, derived from species data). Speed is the species' own speed. Agility is higher for small, nimble fish. Stamina is higher for big and rare fish. A happy, friendly fish gets up to +10%, and young fish are a bit weaker. Stats show in the Fishdex and the fish panel. They set movement, hearts (1–3) and air in the action games, and are blended into the speed race.
+- **Personal bests.** Each fish keeps a best score per game. A new all-time record with at least one star pays 1 pearl, once a day per game.
+- **Best buddy.** The fish with the most games played (10 or more) wears a ribbon and gets +25% friendship from games.
+- **Goals and daily tasks.**
+  - New achievements: Shark escape, Swim tower, Treasure dive and Fish says scores, 10 and 25 games with one fish, and 3 stars in every game.
+  - New daily tasks: "Climb 30 m in Swim tower" and "Beat a personal best".
+- **Economy check.** In the simulator the bot rotates through all 12 games. Level 50 still takes 49–57 h of play, and record pearls add about 50 over the whole game.

@@ -31,12 +31,8 @@ import { addFoodSection } from './ui/foodBag.js';
 import { CollectionPanel } from './ui/collection.js';
 import { PlayPanel } from './ui/play.js';
 import { MinigameManager } from './minigames/manager.js';
-import { LightChase } from './minigames/lightChase.js';
-import { BubblePop } from './minigames/bubblePop.js';
-import { GlassClean } from './minigames/glassClean.js';
-import { HoopTraining } from './minigames/hoops.js';
-import { ShellMemory } from './minigames/shellMemory.js';
-import { CatchFood } from './minigames/catchFood.js';
+import { ALL_GAMES } from './minigames/index.js';
+import { BuddySystem } from './sim/buddy.js';
 import { TrickSystem } from './sim/tricks.js';
 import { HelperSystem } from './sim/helpers.js';
 import { DayNight } from './sim/daynight.js';
@@ -90,7 +86,8 @@ export class Game {
     addFoodSection(this);
     this.collection = this.registerPanel(new CollectionPanel(this));
     this.minigames = new MinigameManager(this);
-    for (const G of [LightChase, BubblePop, GlassClean, HoopTraining, ShellMemory, CatchFood]) this.minigames.register(G);
+    for (const G of ALL_GAMES) this.minigames.register(G);
+    new BuddySystem(this);
     this.tricks = new TrickSystem(this);
     new DayNight(this); // sets this.daynight
     this.play = this.registerPanel(new PlayPanel(this));

@@ -20,6 +20,7 @@ export class HoopTraining extends Minigame {
   static howTo = 'Drag your finger and the fish follows. Swim through all the hoops in order before time runs out. Fish at friendship level 3 or higher learn a new trick when they clear the course.';
   static duration = 45;
   static unlockLevel = 2;
+  static solo = true;
 
   /** The fish to train: the one open in the info panel, else the best friend in the tank. */
   static pickTrainee(game) {

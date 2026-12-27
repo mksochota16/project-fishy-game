@@ -28,6 +28,8 @@ export const TASKS = [
     text: (n, arg, game) => `Play ${game.minigames.games.get(arg)?.title || 'a game'} ${n === 1 ? 'once' : 'twice'}`,
     on: 'minigame:finished', amount: (arg, id) => (id === arg ? 1 : 0) },
   { kind: 'games', level: 2, n: [3, 4], text: (n) => `Play ${n} games`, on: 'minigame:finished' },
+  { kind: 'tower', level: 12, n: [1, 1], text: () => 'Climb 30 m in Swim tower', on: 'minigame:finished', amount: (arg, id, r) => (id === 'tower' && r?.score >= 30 ? 1 : 0) },
+  { kind: 'record', level: 5, n: [1, 1], text: () => 'Beat a personal best in any game', on: 'minigame:record' },
   { kind: 'stars', level: 3, n: [5, 8], text: (n) => `Earn ${n} stars in games`, on: 'minigame:finished', amount: (arg, id, r) => r?.stars || 0 },
   { kind: 'sell', level: 4, n: [5, 12], text: (n) => `Sell ${n} treasures from your bag`, on: 'item:sold', amount: (arg, kind, n) => n || 1 },
   { kind: 'decorate', level: 2, n: [1, 1], text: () => 'Move a decoration somewhere new', on: 'decor:moved' },

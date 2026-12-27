@@ -23,7 +23,7 @@ export const SAVE_VERSION = 2;
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'morph', 'shiny', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
   'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil',
-  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats'];
+  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats', 'bests', 'plays'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
 export function newGameState(now = Date.now()) {
@@ -191,6 +191,9 @@ export function normalize(data) {
       tricks: Array.isArray(f.tricks) ? f.tricks.filter((t) => typeof t === 'string').slice(0, 8) : [],
       starred: !!f.starred,
       treats: Math.floor(num(f.treats, 0, 0, 999)),
+      plays: Math.floor(num(f.plays, 0, 0, 1e6)),
+      bests: Object.fromEntries(Object.entries(f.bests && typeof f.bests === 'object' ? f.bests : {})
+        .filter(([k]) => /^[a-z]{2,12}$/.test(k)).map(([k, v]) => [k, Math.floor(num(v, 0, 0, 1e6))])),
     });
   }
   // a dead (health 0) fish should not be restored
@@ -241,11 +244,11 @@ export function normalize(data) {
     cleanliness: num(data.cleanliness, 100, 0, 100),
     games: Object.fromEntries(Object.entries(data.games && typeof data.games === 'object' ? data.games : {})
       .filter(([k, v]) => /^[a-z]{2,12}$/.test(k) && v && typeof v === 'object')
-      .map(([k, v]) => [k, { best: Math.floor(num(v.best, 0, 0, 1e6)), plays: Math.floor(num(v.plays, 0, 0, 1e7)), lastAt: num(v.lastAt, 0, 0) }])),
+      .map(([k, v]) => [k, { best: Math.floor(num(v.best, 0, 0, 1e6)), plays: Math.floor(num(v.plays, 0, 0, 1e7)), lastAt: num(v.lastAt, 0, 0), pearlDay: typeof v.pearlDay === 'string' ? v.pearlDay.slice(0, 10) : '', stars: Math.floor(num(v.stars, 0, 0, 3)) }])),
     curiousUntil: num(data.curiousUntil, 0, 0),
     treasures: (Array.isArray(data.treasures) ? data.treasures : [])
       .filter((t) => t && TREASURES[t.kind])
-      .slice(0, 60)
+      .slice(0, 120)
       .map((t) => ({
         id: typeof t.id === 'string' ? t.id : newId(),
         kind: t.kind,

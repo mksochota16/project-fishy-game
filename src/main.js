@@ -40,6 +40,7 @@ const clock = new Clock();
 const particles = new Particles();
 // ?speed=60 makes needs and growth run 60× faster (for testing)
 const game = new Game({ renderer, particles, timeScale: Math.max(1, Number(params.get('speed')) || 1) });
+if (params.has('debug')) window.__game = game;
 const store = new SaveStore();
 const saves = new SaveManager(game, store);
 const sound = new Sound();
@@ -247,6 +248,7 @@ function devHooks() {
       // fast-forward N seconds of play (sandbox testing)
       setTimeout(() => { for (let s = 0; s < Number(params.get('ff')); s += 1 / 30) game.update(1 / 30, s); }, 300);
     }
+    if (params.has('mgPick')) game.minigames.start(params.get('mgPick'));
     if (params.has('minigame')) {
       // minigame=id[:secondsToFastForward] starts straight away (no intro card)
       const [mid, ff] = params.get('minigame').split(':');
@@ -265,6 +267,66 @@ function devHooks() {
           if (mid === 'hoops') { const r = g.rings[g.next]; if (r) { (s < 1 / 29 ? mg.down : mg.move).call(mg, { x: r.x, y: r.y }); } }
           if (mid === 'catch') { const it = g.items.filter((i) => i.kind !== 'pebble').sort((a, b) => b.y - a.y)[0]; if (it) mg.move({ x: it.x, y: 600 }); }
           if (mid === 'memory' && g.phase === 'pick') mg.down({ x: g.shells.find((sh) => sh.slot === g.pearl).x, y: g.y() - 20 });
+          if (mid === 'shark') {
+            const m = g.fish.m;
+            // dodge sideways off any dash line; otherwise head for the spot farthest from the sharks
+            let p = null;
+            for (const sh of g.sharks) {
+              if (sh.state !== 'warn' && sh.state !== 'dash') continue;
+              const nx = -sh.dir.y, ny = sh.dir.x;
+              const side = ((m.x - sh.x) * nx + (m.y - sh.y) * ny) >= 0 ? 1 : -1;
+              let q = { x: m.x + nx * side * 300, y: m.y + ny * side * 300 };
+              if (q.y < 120 || q.y > 740 || q.x < 60 || q.x > W - 60) q = { x: m.x - nx * side * 300, y: m.y - ny * side * 300 };
+              p = q;
+            }
+            if (!p) {
+              let best = -1;
+              for (let gx = 1; gx < 8; gx++) for (let gy = 1; gy < 5; gy++) {
+                const c = { x: (W * gx) / 8, y: 70 + (720 * gy) / 5 };
+                const dmin = Math.min(...g.sharks.map((sh) => Math.hypot(c.x - sh.x, c.y - sh.y)), ...g.puffers.map((pf) => Math.hypot(c.x - pf.x, c.y - pf.y) * 2));
+                if (dmin > best) { best = dmin; p = c; }
+              }
+            }
+            s < 1 / 29 ? mg.down(p) : mg.move(p);
+          }
+          if (mid === 'tower') {
+            // aim for the next platform up while rising; land on whatever is below while falling
+            // the apex of this jump: aim for the highest platform still below it
+            const apex = g.py - (g.vy < 0 ? (g.vy * g.vy) / (2 * 980) : 0) + 40;
+            const cands = g.platforms.filter((p) => p.kind !== 'floor' && !p.crumbling && p.y > apex && (g.vy < 0 ? p.y < g.py : p.y > g.py - 10));
+            cands.sort((a, b) => a.y - b.y);
+            const tgt = g.vy < 0 ? cands[0] : cands.sort((a, b) => (Math.abs(a.x - g.px) + (a.y - g.py) * 0.5) - (Math.abs(b.x - g.px) + (b.y - g.py) * 0.5))[0];
+            if (tgt) {
+              let dx = tgt.x - g.px;
+              if (dx > W / 2) dx -= W + 60; else if (dx < -W / 2) dx += W + 60;
+              if (Math.abs(dx) > tgt.w * 0.25) mg.down({ x: dx > 0 ? W - 10 : 10, y: 500 }); else mg.up({});
+            } else mg.up({});
+          }
+          if (mid === 'rush') {
+            let bestY = g.y, bestScore = -1e9;
+            for (let y = 170; y <= 800; y += 30) {
+              let sc = -Math.abs(y - g.y) * 0.05;
+              for (const o of g.obstacles) if (o.x > g.fx - 60 && o.x < g.fx + 420) { const oy = o.kind === 'net' ? o.y + o.h / 2 : o.y; const r = o.kind === 'net' ? o.h / 2 + 40 : (o.r || 60) + 40; if (o.kind === 'net' ? y < oy + 40 : Math.abs(y - oy) < r) sc -= 100; }
+              for (const it of g.items) if (it.x > g.fx && it.x < g.fx + 300 && Math.abs(it.y - y) < 30) sc += 5;
+              if (sc > bestScore) { bestScore = sc; bestY = y; }
+            }
+            mg.move({ x: 300, y: bestY });
+          }
+          if (mid === 'dive') {
+            const needAir = g.y / (g.vmax * (1 - g.carry.length * 0.07)) + 2.5;
+            let p = { x: g.x, y: -100 - g.camY };
+            if (g.air > needAir && g.carry.length < 5) {
+              const it = g.items.filter((i) => i.y > g.y - 300).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0];
+              if (it) p = { x: it.x, y: it.y - g.camY };
+            }
+            if (!g.touch) mg.down(p); else mg.move(p);
+          }
+          if (mid === 'says' && g.phase === 'input' && Math.round(s * 30) % 12 === 0) { const pad = g.pads[g.seq[g.idx]]; mg.down({ x: pad.x, y: pad.y }); }
+          if (mid === 'frenzy' && g.reqs.length && Math.round(s * 30) % 20 === 0) {
+            const r = [...g.reqs].sort((a, b) => a.life - b.life)[0];
+            if (g.sel !== r.food) { const i = ['flakes', 'shrimp', 'krill', 'golden'].indexOf(r.food); mg.down(g.trayPos(i)); }
+            else mg.down({ x: r.fish.m.x, y: r.fish.m.y });
+          }
           if (mid === 'glass') { const row = Math.floor(s / 1.2); const p = { x: ((s % 1.2) / 1.2) * W, y: 60 + row * 110 }; (s % 1.2) < 1 / 29 ? mg.down(p) : mg.move(p); }
         }
       });

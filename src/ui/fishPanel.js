@@ -3,6 +3,7 @@
  */
 import { LESSON, TREAT, lessonPrice, treatPrice, lessonBlocked, treatBlocked, giveLesson, giveTreat } from '../data/care.js';
 import { priceHtml } from './shopTabs.js';
+import { fishStats, statBarsHtml } from '../data/stats.js';
 import { ICONS, moodFace } from './icons.js';
 import { DECOR_BY_TYPE } from '../data/decor.js';
 import { FOODS } from '../sim/food.js';
@@ -70,6 +71,7 @@ export class FishPanel {
         </div>
         <div class="fp-row fp-friend-row"><span>Friendship</span><b class="fp-friend"></b></div>
         <div class="fp-row"><span>Tricks</span><b class="fp-tricks"></b></div>
+        <div class="fp-stats"></div>
         <div class="fp-train">
           <button class="btn btn-ghost btn-small fp-hoops">${ICONS.play} Train</button>
           <button class="btn btn-ghost btn-small fp-show">${ICONS.sparkle} Show off</button>
@@ -142,6 +144,7 @@ export class FishPanel {
   open(fish) {
     this.fish = fish;
     this.lastStage = null;
+    this.statKey = null;
     this.el.classList.add('open');
     this.game.syncPanels();
     this.refresh();
@@ -241,6 +244,10 @@ export class FishPanel {
     const hearts = Array.from({ length: 5 }, (_, i) => `<i class="fh ${i < lvl ? 'on' : ''}">${ICONS.heart}</i>`).join('');
     this.$('.fp-friend').innerHTML = `<span class="fh-row" title="${FRIEND_NAMES[lvl - 1]}">${hearts}</span>` +
       (lvl < 5 ? `<span class="fh-next"><i style="width:${Math.round(friendProgress(f.friendship) * 100)}%"></i></span>` : '');
+    if (this.game.buddy?.id() === f.id) this.$('.fp-friend').insertAdjacentHTML('beforeend', '<span class="chip fp-buddy">Best buddy</span>');
+    const stats = fishStats(f);
+    const sk = JSON.stringify(stats);
+    if (this.statKey !== sk) { this.statKey = sk; this.$('.fp-stats').innerHTML = statBarsHtml(stats, { compact: true }); }
     const ill = f.illness ? ILLNESSES[f.illness.id] : null;
     const illEl = this.$('.fp-ill');
     illEl.hidden = !ill;

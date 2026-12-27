@@ -4,6 +4,7 @@
  * portrait, facts, records, colour variants, and (for rare fish) recipe
  * hints that reveal step by step.
  */
+import { speciesStats, statBarsHtml } from '../data/stats.js';
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
 import { RARITY, SPECIES_BY_ID } from '../data/species.js';
@@ -200,6 +201,7 @@ export class FishdexPanel extends SidePanel {
       </div>
       <section class="de-sec de-how"><h4>How to get it</h4><div class="de-how-body"></div></section>
       <section class="de-sec de-facts"><h4>Facts</h4><dl class="de-dl"></dl></section>
+      <section class="de-sec de-stats"><h4>Game stats</h4></section>
       <section class="de-sec de-records"><h4>Your records</h4><dl class="de-dl"></dl></section>
       <section class="de-sec de-vars"><h4>Colours found</h4><div class="de-var-grid"></div><div class="de-badge-row"></div></section>`;
     wrap.querySelector('.de-name').textContent = known || !sp.breedingOnly ? sp.name : '???';
@@ -226,13 +228,18 @@ export class FishdexPanel extends SidePanel {
       ['Grows up in', `${formatDuration(sp.growthMin * 60)} of play`],
       ['Eggs', sp.eggs[0] === sp.eggs[1] ? `${sp.eggs[0]}` : `${sp.eggs[0]}–${sp.eggs[1]}`],
       ['Often', temper || 'Easy-going'],
-      ['Leaves', `${tr.name.toLowerCase()}s, about every ${sp.treasure.everyMin} min`],
+      ['Leaves', `${(sp.treasure.count || 1) > 1 ? `${sp.treasure.count} ` : ''}${tr.name.toLowerCase()}s, about every ${sp.treasure.everyMin} min`],
     ] : [];
     if (rows.length && sp.school) rows.push(['Likes company', 'Happiest with 3 or more of its kind']);
     if (rows.length && sp.nocturnal) rows.push(['Night fish', 'Glows and stays awake at night']);
     if (!rows.length) facts.outerHTML = '<p class="note">Hatch this fish to learn more about it.</p>';
     else facts.innerHTML = rows.map(() => '<div><dt></dt><dd></dd></div>').join('');
     facts.querySelectorAll('div').forEach((d, i) => { d.querySelector('dt').textContent = rows[i][0]; d.querySelector('dd').textContent = rows[i][1]; });
+
+    // stats for action minigames
+    const statSec = wrap.querySelector('.de-stats');
+    if (known || !sp.breedingOnly) statSec.insertAdjacentHTML('beforeend', `${statBarsHtml(speciesStats(sp))}<p class="note">Speed, agility and stamina change how this fish does in action games and the speed race.</p>`);
+    else statSec.remove();
 
     // records
     const rec = wrap.querySelector('.de-records .de-dl');

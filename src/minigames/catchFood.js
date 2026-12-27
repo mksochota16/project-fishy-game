@@ -17,6 +17,8 @@ export class CatchFood extends Minigame {
   static howTo = 'Drag left and right to steer the fish. Catch treats (golden ones are worth 3) and dodge grey pebbles, which make the fish dizzy.';
   static duration = 40;
   static unlockLevel = 4;
+  static solo = true;
+  static statHint = 'Faster fish keep up better.';
 
   begin() {
     this.fish = this.mgr.trainee || HoopTraining.pickTrainee(this.game);

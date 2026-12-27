@@ -224,13 +224,16 @@ export class Renderer {
       this.drawFish(ctx, f, t);
     }
     for (const fn of scene.game?.drawAboveFish || []) fn(ctx, t);
-    scene.game?.daynight?.drawLighting(ctx, this.worldW, scene, t);
+    const sceneGame = scene.game?.minigames?.active?.constructor.scene;
+    if (!sceneGame) scene.game?.daynight?.drawLighting(ctx, this.worldW, scene, t);
     if (selected) this.drawSelection(ctx, selected, t);
     for (const f of scene.fish) this.drawIndicator(ctx, f, t);
 
     scene.particles.drawBubbles(ctx);
-    for (const fn of scene.game?.drawOnGlass || []) fn(ctx, t);
+    if (!sceneGame) for (const fn of scene.game?.drawOnGlass || []) fn(ctx, t);
     scene.treasures?.drawOverlay(ctx, t);
+    // full-screen minigames draw last, over everything in the tank
+    if (sceneGame) scene.game.minigames.active.draw(ctx, t);
   }
 }
 

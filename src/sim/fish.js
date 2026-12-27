@@ -64,6 +64,8 @@ export function createFish(speciesId, opts = {}) {
     friendship: 0,                        // points; see data/traits.js friendLevel
     illness: null,                        // { id, since } while ill
     tricks: [],
+    bests: {},
+    plays: 0,
     starred: false,
   };
 }
