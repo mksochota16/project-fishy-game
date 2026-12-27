@@ -1,0 +1,35 @@
+/**
+ * Connect game events to sound effects, and settings to the mixer.
+ */
+export function hookUpSound(game, sound) {
+  const ev = game.events;
+  const play = (name) => () => sound.play(name);
+  const sync = () => {
+    const s = game.state?.settings;
+    if (s) sound.setEnabled({ sfx: s.sound, music: s.music });
+  };
+  ev.on('state:loaded', sync);
+  ev.on('settings:changed', sync);
+  sync();
+
+  ev.on('food:dropped', play('plop'));
+  ev.on('fish:ate', play('eat'));
+  ev.on('treasure:collected', (t) => sound.play(t.kind === 'coin' ? 'coin' : t.kind === 'pearl' ? 'pearl' : 'item'));
+  ev.on('fish:bought', () => { sound.play('buy'); setTimeout(() => sound.play('splash'), 250); });
+  for (const e of ['decor:bought', 'upgrade:bought', 'theme:bought', 'food:bought']) ev.on(e, play('buy'));
+  ev.on('fish:sold', play('coin'));
+  ev.on('item:sold', play('coin'));
+  ev.on('level:up', play('levelup'));
+  ev.on('egg:hatched', play('hatch'));
+  ev.on('fish:bred', play('love'));
+  ev.on('achievement:claimed', play('goal'));
+  ev.on('decor:moved', play('tick'));
+  ev.on('fish:died', play('sad'));
+  ev.on('fish:starving', play('warn'));
+  ev.on('fish:selected', play('tick'));
+
+  // a soft click for every on-screen button
+  document.addEventListener('click', (e) => {
+    if (e.target.closest?.('button')) sound.play('click');
+  }, true);
+}

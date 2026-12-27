@@ -15,6 +15,10 @@ import { SaveManager, elapsedSince } from './save/saveManager.js';
 import { newGameState, normalize } from './save/schema.js';
 import { migrate } from './save/migrate.js';
 import { SettingsPanel } from './ui/settings.js';
+import { Sound } from './audio/sound.js';
+import { hookUpSound } from './audio/hookup.js';
+import { WelcomeBack } from './ui/welcomeBack.js';
+import { Tutorial } from './ui/tutorial.js';
 
 const params = new URLSearchParams(location.search);
 // ?hold=N (with tools/devserver.py) delays the load event for headless screenshots
@@ -37,6 +41,10 @@ const particles = new Particles();
 const game = new Game({ renderer, particles, timeScale: Math.max(1, Number(params.get('speed')) || 1) });
 const store = new SaveStore();
 const saves = new SaveManager(game, store);
+const sound = new Sound();
+game.sound = sound;
+game.welcomeBack = new WelcomeBack(game);
+game.tutorial = new Tutorial(game);
 
 if (params.has('debug')) {
   const show = (text) => {
@@ -90,11 +98,15 @@ async function boot() {
   game.events.on('state:loaded', setupParticles);
   saves.start();
   game.settingsPanel = game.registerPanel(new SettingsPanel(game, saves));
+  hookUpSound(game, sound);
   saves.saveNow();
   // ask for protected storage on the first tap (Firefox shows a prompt for it)
   window.addEventListener('pointerdown', () => store.requestPersistence(), { once: true });
 
-  if (isNew) {
+  // the guided tutorial greets new players (sandbox sessions only with ?tutorial)
+  if ((isNew && !saves.readOnly) || params.has('tutorial')) {
+    setTimeout(() => game.tutorial.start(), params.has('tutorial') ? 0 : 900);
+  } else if (isNew) {
     const f = game.state.fish[0];
     game.toasts.show(`Welcome to your lagoon! Meet ${f.name}, your first fish. Tap them to say hello.`, { icon: 'star', ms: 6000 });
   }
@@ -193,6 +205,24 @@ function devHooks() {
       window.dispatchEvent(new PointerEvent('pointermove', opt(x0 + 200, y0 + 10)));
       window.dispatchEvent(new PointerEvent('pointerup', opt(x0 + 200, y0 + 10)));
       game.toasts.show(`dragTest: x ${before.toFixed(3)} → ${item.x.toFixed(3)}, selected=${game.decorate.selected === item}`, { ms: 20000 });
+    }
+    if (params.has('tutTest')) {
+      // walk through every tutorial step with real actions and report where it got to
+      const tut = game.tutorial;
+      const log = [];
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      (async () => {
+        tut.start(); await wait(100); log.push(tut.i);
+        game.select(st.fish[0]); await wait(600); log.push(tut.i);
+        tut.next(); await wait(100); log.push(tut.i);
+        game.events.emit('fish:ate', st.fish[0], {}); await wait(600); log.push(tut.i);
+        game.shop.open(); await wait(600); log.push(tut.i);
+        game.buyFish('sunny_dotfish', 'f'); await wait(600); log.push(tut.i);
+        const gift = tut.gift; gift.landed = true; game.collectTreasure(gift); await wait(600); log.push(tut.i);
+        game.decorate.enter(); game.events.emit('decor:moved'); await wait(600); log.push(tut.i);
+        tut.next(); await wait(100); log.push(tut.i);
+        game.toasts.show(`tutTest steps: ${log.join(' → ')} done=${!!st.flags.tutorialDone}`, { ms: 30000 });
+      })();
     }
     if (params.has('decorSel')) game.decorate.select(st.decor[Number(params.get('decorSel'))]);
     if (params.has('bag')) game.inventory.open();

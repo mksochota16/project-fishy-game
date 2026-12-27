@@ -36,6 +36,7 @@ export class SidePanel {
     if (this.liveMs) this.timer = setInterval(() => this.isOpen && this.refresh(), this.liveMs);
     this.game.syncPanels();
     this.onOpen?.();
+    this.game.events.emit('panel:opened', this);
   }
 
   close() {
@@ -44,6 +45,7 @@ export class SidePanel {
     clearInterval(this.timer);
     this.game.syncPanels();
     this.onClose?.();
+    this.game.events.emit('panel:closed', this);
   }
 
   toggle() { this.isOpen ? this.close() : this.open(); }

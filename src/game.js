@@ -283,7 +283,7 @@ export class Game {
     });
     ev.on('time:away', (s) => {
       if (s.treasures > 0 && s.ms > 60000) {
-        setTimeout(() => this.toasts.show(
+        setTimeout(() => !s.summarized && this.toasts.show(
           `While you were away your fish left ${s.treasures} treasure${s.treasures === 1 ? '' : 's'} on the sand.`,
           { icon: 'chest', tone: 'good', ms: 6000 }), 600);
       }
@@ -357,7 +357,7 @@ export class Game {
       this.setFoodType('flakes');
       type = 'flakes';
     }
-    this.food.drop(x, y, type, count);
+    if (this.food.drop(x, y, type, count)) this.events.emit('food:dropped', type);
     if (type !== 'flakes') this.events.emit('food:type', type); // refresh portion counts
   }
 

@@ -106,7 +106,7 @@ export class BreedingSystem {
       const rested = game.state.fish.filter((f) => f.breedReadyAt && f.breedReadyAt <= now && f.breedReadyAt > now - s.ms).length;
       s.rested = rested;
       if (rested > 0 && s.ms > 60000) {
-        setTimeout(() => game.toasts.show(`${rested} fish ${rested === 1 ? 'is' : 'are'} rested and ready to breed again.`, { icon: 'heart', tone: 'good', ms: 5000 }), 1200);
+        setTimeout(() => !s.summarized && game.toasts.show(`${rested} fish ${rested === 1 ? 'is' : 'are'} rested and ready to breed again.`, { icon: 'heart', tone: 'good', ms: 5000 }), 1200);
       }
     });
     game.panel.extraRows.push((f, el) => this.panelRow(f, el));

@@ -35,6 +35,14 @@ function makeTreasure(f, sp, xf, y, landed) {
   };
 }
 
+/** A gift treasure that falls from (x, y) — used by the tutorial and rewards. */
+export function giftTreasure(state, kind, value, xf, y = 40) {
+  const ry = restY();
+  const t = { id: newId(), kind, value, fishId: null, xf, y, restY: ry, landed: false, vy: 0 };
+  state.treasures.push(t);
+  return t;
+}
+
 const countFor = (state, fishId) => state.treasures.reduce((n, t) => n + (t.fishId === fishId ? 1 : 0), 0);
 
 /**

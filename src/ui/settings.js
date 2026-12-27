@@ -1,6 +1,5 @@
 /**
- * Settings panel. Milestone 3: everything about keeping the save safe.
- * (Sound and music switches arrive with audio in milestone 8.)
+ * Settings panel: sound, keeping the save safe, help, starting over.
  */
 import { ICONS } from './icons.js';
 import { confirmDialog, alertDialog, detailsList } from './dialogs.js';
@@ -44,6 +43,11 @@ export class SettingsPanel {
       <button class="icon-btn panel-close" aria-label="Close">${ICONS.close}</button>
       <h2 class="panel-title">Settings</h2>
       <section class="set-section">
+        <h3>Sound</h3>
+        <label class="switch set-switch"><span class="switch-text">Sound effects</span><input type="checkbox" class="st-sound"><span class="switch-ui"></span></label>
+        <label class="switch set-switch"><span class="switch-text">Music</span><input type="checkbox" class="st-music"><span class="switch-ui"></span></label>
+      </section>
+      <section class="set-section">
         <h3>Your save</h3>
         <div class="fp-row"><span>Last saved</span><b class="st-saved"></b></div>
         <div class="fp-row"><span>Last exported</span><b class="st-exported"></b></div>
@@ -59,6 +63,10 @@ export class SettingsPanel {
         <ul class="backup-list"></ul>
       </section>
       <section class="set-section">
+        <h3>Help</h3>
+        <button class="btn btn-ghost st-tutorial">Replay the tutorial</button>
+      </section>
+      <section class="set-section">
         <h3>Start over</h3>
         <button class="btn btn-danger st-new">Start a new aquarium</button>
       </section>`;
@@ -69,6 +77,15 @@ export class SettingsPanel {
     this.$('.st-export').addEventListener('click', () => this.doExport());
     this.$('.st-import').addEventListener('click', () => this.doImport());
     this.$('.st-new').addEventListener('click', () => this.doNewGame());
+    for (const key of ['sound', 'music']) {
+      const cb = this.$(`.st-${key}`);
+      cb.addEventListener('change', () => {
+        this.game.state.settings[key] = cb.checked;
+        this.game.events.emit('settings:changed');
+        this.game.events.emit('save:request');
+      });
+    }
+    this.$('.st-tutorial').addEventListener('click', () => { this.close(); this.game.tutorial?.start(); });
     this.timer = null;
   }
 
@@ -99,6 +116,9 @@ export class SettingsPanel {
 
   async refresh() {
     this.refreshStatus();
+    const set = this.game.state.settings;
+    this.$('.st-sound').checked = set.sound !== false;
+    this.$('.st-music').checked = set.music !== false;
     const list = await this.store.listBackups();
     const ul = this.$('.backup-list');
     ul.innerHTML = '';
