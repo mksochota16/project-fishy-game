@@ -6,6 +6,7 @@ import { confirmDialog, alertDialog, detailsList } from './dialogs.js';
 import { exportSave, pickSaveFile, parseImport } from '../save/exportImport.js';
 import { newGameState, normalize, summarize } from '../save/schema.js';
 import { migrate } from '../save/migrate.js';
+import { isStandalone } from './install.js';
 
 function when(ms) {
   if (!ms) return 'Never';
@@ -56,6 +57,7 @@ export class SettingsPanel {
           <button class="btn btn-primary st-export">Export save file</button>
           <button class="btn btn-ghost st-import">Import save file</button>
         </div>
+        <button class="btn btn-ghost st-install">Add to Home Screen</button>
       </section>
       <section class="set-section">
         <h3>Automatic backups</h3>
@@ -85,6 +87,7 @@ export class SettingsPanel {
         this.game.events.emit('save:request');
       });
     }
+    this.$('.st-install').addEventListener('click', () => { this.close(); this.game.keeper.askInstall(); });
     this.$('.st-tutorial').addEventListener('click', () => { this.close(); this.game.tutorial?.start(); });
     this.timer = null;
   }
@@ -109,9 +112,16 @@ export class SettingsPanel {
   refreshStatus() {
     this.$('.st-saved').textContent = ago(this.store.lastSavedAt);
     this.$('.st-exported').textContent = when(this.game.state.meta.lastExportAt);
-    this.$('.st-protect').textContent = this.store.persisted
-      ? 'Your save is stored in protected storage on this device.'
-      : 'Tip: add the game to your Home Screen so your browser never clears your save. Exporting a file now and then keeps an extra copy.';
+    const installed = isStandalone();
+    this.$('.st-protect').textContent = installed && this.store.persisted
+      ? 'Installed as an app with protected storage: your browser will not clear your save.'
+      : installed
+        ? 'Installed as an app: your browser will not clear your save. A backup file now and then keeps an extra copy.'
+        : this.store.persisted
+          ? 'Your save is in protected storage on this device. Exporting a file now and then keeps an extra copy.'
+          : 'Tip: add the game to your Home Screen so your browser never clears your save. Exporting a file now and then keeps an extra copy.';
+    const inst = this.$('.st-install');
+    inst.hidden = installed || !this.game.keeper?.canInstall;
   }
 
   async refresh() {

@@ -83,7 +83,7 @@ tests/               tests.html: a browser test runner for the sim and save logi
 
 **Themes:** Lagoon (the default, matching the reference image), Coral Reef, Sunset Shallows, Twilight Deep.
 
-**Decorations:** about 24 items across plants, corals, rocks, shells, structures and caves (e.g. a sunken treasure chest, an arch rock, a little castle, a bubbling clam).
+**Decorations:** 29 items across plants, corals, rocks & shells, and structures (e.g. an opening treasure chest, a rock arch, a bubbling clam, a sand castle, a shipwreck, a bubble volcano), unlocked from level 1 to 28.
 
 ## 6. Build milestones (each one leaves the game playable)
 1. **Living tank:** background, light bands, sand, swaying plants, bubbles, particles, and 3–4 species with natural wander steering.
@@ -95,6 +95,13 @@ tests/               tests.html: a browser test runner for the sim and save logi
 7. **Progression:** XP and levels, the unlock table, collection catalogue, achievements.
 8. **Feel:** welcome-back summary, toasts, guided tutorial, sound effects and music, settings.
 9. **App shell and polish:** manifest, service worker for offline play, add-to-home-screen prompt, backup reminders, performance pass, Safari testing.
+
+**Status (2026-12-27):** all nine milestones are built and committed. Additions made while building:
+- The shop has tabs (Fish, Decor, Food, Tank). Premium foods: shrimp pellets (+50% growth for 20 min), love krill (rarer eggs and halved rest for 30 min), golden flakes (double treasure for 30 min, counts as "premium food" for the Golden Dotfish).
+- Themes: Sunny Lagoon (free), Coral Reef (L6), Sunset Shallows (L12), Twilight Deep (L16).
+- 33 goals in tiers, claimed from the Collection for coins and pearls.
+- The welcome-back summary appears after 10+ minutes away; shorter breaks get a toast.
+- The service worker is skipped on localhost (opt in with `?sw`) and precaches every file the page loaded, so one visit is enough for offline play.
 
 ## 7. Verification
 - `tests/tests.html` runs unit tests in the browser for the time model, offline step, breeding rules, sale prices, and save validation and migration.

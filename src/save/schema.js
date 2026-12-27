@@ -46,7 +46,7 @@ export function newGameState(now = Date.now()) {
     shinies: [],
     flags: {},
     settings: { sound: true, music: true, autoFeed: true },
-    meta: { lastExportAt: null },
+    meta: { lastExportAt: null, backupNagAt: 0, installNagAt: 0 },
   };
 }
 

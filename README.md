@@ -1,6 +1,6 @@
 # Fishy Lagoon
 
-A cartoon aquarium game for phones (landscape), built as a plain-JavaScript web app with no build step.
+A cartoon aquarium game for phones (landscape), built as a plain-JavaScript web app with no build step and no dependencies. All art and audio are generated in code.
 
 - Design: [`game-design.md`](game-design.md) (source of truth), original brief in [`project-idea.md`](project-idea.md)
 - Plan: [`docs/implementation-plan.md`](docs/implementation-plan.md)
@@ -11,20 +11,59 @@ A cartoon aquarium game for phones (landscape), built as a plain-JavaScript web 
 python3 tools/devserver.py 8000
 ```
 
-(`python3 -m http.server 8000 --bind 0.0.0.0` also works; the dev server only adds a helper for headless screenshots.)
+(`python3 -m http.server 8000 --bind 0.0.0.0` also works; the dev server only adds no-cache headers and a helper for headless screenshots.)
 
 - On this computer: http://localhost:8000
 - On a phone on the same Wi-Fi: `http://<computer-ip>:8000` (find the IP with `hostname -I`)
 
+Over plain `http://` on your Wi-Fi the game is fully playable, but the browser will not let it install as an app or work offline. Those need HTTPS (see below).
+
+## Put it online (install as an app, offline play)
+
+Any static HTTPS host works; nothing needs to be built. For example:
+
+- **GitHub Pages:** push the repo, then Settings → Pages → deploy from the `main` branch root.
+- **Netlify / Cloudflare Pages:** drag the project folder into the dashboard, or connect the repo with no build command.
+
+Then open the site on the phone:
+
+- **iPhone / iPad (Safari):** Share → Add to Home Screen. The installed app is exempt from Safari's 7-day website-data cleanup, which is what keeps the save safe long term. The game also suggests this itself after a few minutes of play.
+- **Android (Chrome):** the game offers an Install button, or use the browser menu → Install app.
+
+When you change files, bump `VERSION` in `sw.js` so installed copies pick up the new version cleanly.
+
+## Saves
+
+- Autosaved every 10 s, after important actions, and when the app is hidden or closed.
+- Two copies (IndexedDB and a localStorage mirror) plus 3 rolling hourly backups, restorable in Settings.
+- Export/Import a `.json` save file from Settings (iOS uses the share sheet → Save to Files).
+- A friendly reminder to export a backup appears every few days.
+
+## Android APK later
+
+The game is a self-contained web app, so it can be wrapped with [Capacitor](https://capacitorjs.com/) (needs Node.js): `npm init @capacitor/app`, set `webDir` to this folder, `npx cap add android`, `npx cap open android`, then build the APK in Android Studio.
+
 ## Development URL options
 
+General:
+
 - `?debug`: FPS counter and on-screen error messages
-- `?speed=60`: hunger, health and growth run 60× faster
+- `?speed=60`: hunger, health, growth and eggs run 60× faster
 - `?sim=N`: simulate N seconds before showing the tank
-- `?fresh`: start a new game in memory without touching your real save
-- `?feedAt=x,y`, `?select=i`, `?tool=feed`, `?settings`: set up a scene for screenshots
-- `?hold=N` (dev server only): delay the page's load event by N ms so headless screenshots capture the booted game
+- `?fresh`: start a new game in memory without touching your real save (read-only session)
+- `?feedAt=x,y`, `?select=i`, `?tool=feed`, `?settings`: set up a scene
+- `?tutorial`: show the tutorial (it runs by itself for brand-new players)
+- `?sw` / `?nosw`: the service worker is skipped on localhost unless `?sw` is given; `?nosw` unregisters it
+- `?hold=N` (dev server only): delay the load event by N ms so headless screenshots capture the booted game
+- `?notrans`: turn off CSS transitions (headless screenshots)
+
+Sandbox helpers (only together with `?fresh`):
+
+- `level=N`, `coins=N`, `spawn=species[:growth[:m|f[:shiny]]],...`, `treasures`, `items`, `foods`
+- `shop[=fish|decor|food|tank]`, `bag`, `collection[=goals]`, `decorate`, `decorAll[=type,...]`, `theme=twilight`
+- `court` (last two fish start courting), `pairing`, `selectLast`, `statsDemo`, `askInstall`, `askBackup`
+- `dragTest`, `tutTest`: scripted checks for decorate dragging and the tutorial flow
 
 ## Tests
 
-Open http://localhost:8000/tests/tests.html in a browser. Tests use their own storage and never touch your save.
+Open http://localhost:8000/tests/tests.html in a browser. Tests use their own storage and never touch your save. `tests/gallery.html` shows every fish species (add `?variant=shiny`).

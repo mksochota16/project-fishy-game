@@ -1,0 +1,17 @@
+{
+  "name": "Fishy Lagoon",
+  "short_name": "Fishy Lagoon",
+  "description": "Raise, feed and breed cheerful cartoon fish in your own lagoon.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#5fd6ec",
+  "theme_color": "#5fd6ec",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

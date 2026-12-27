@@ -19,6 +19,7 @@ import { Sound } from './audio/sound.js';
 import { hookUpSound } from './audio/hookup.js';
 import { WelcomeBack } from './ui/welcomeBack.js';
 import { Tutorial } from './ui/tutorial.js';
+import { Keeper, registerServiceWorker } from './ui/install.js';
 
 const params = new URLSearchParams(location.search);
 // ?hold=N (with tools/devserver.py) delays the load event for headless screenshots
@@ -45,6 +46,7 @@ const sound = new Sound();
 game.sound = sound;
 game.welcomeBack = new WelcomeBack(game);
 game.tutorial = new Tutorial(game);
+game.keeper = new Keeper(game);
 
 if (params.has('debug')) {
   const show = (text) => {
@@ -104,7 +106,9 @@ async function boot() {
   window.addEventListener('pointerdown', () => store.requestPersistence(), { once: true });
 
   // the guided tutorial greets new players (sandbox sessions only with ?tutorial)
-  if ((isNew && !saves.readOnly) || params.has('tutorial')) {
+  // and resumes if it was closed early (not finished or skipped) during the first minutes
+  const tutPending = !game.state.flags.tutorialDone && game.state.playSeconds < 600 && !saves.readOnly;
+  if (tutPending || params.has('tutorial')) {
     setTimeout(() => game.tutorial.start(), params.has('tutorial') ? 0 : 900);
   } else if (isNew) {
     const f = game.state.fish[0];
@@ -112,6 +116,19 @@ async function boot() {
   }
 
   devHooks();
+  registerServiceWorker(params); // after the save is loaded, so it never slows the first paint
+  if (params.has('swStatus')) {
+    setTimeout(async () => {
+      let state = 'no sw';
+      try {
+        const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 4000))]);
+        state = reg ? (reg.active ? 'active' : reg.installing ? 'installing' : 'waiting') : 'not ready';
+      } catch (e) { state = String(e); }
+      const keys = await caches.keys();
+      const n = keys.length ? (await (await caches.open(keys[0])).keys()).length : 0;
+      game.toasts.show(`SW ${state}: ${navigator.serviceWorker?.controller ? 'controlling' : 'not controlling'}, caches=${keys.join(',')}, files=${n}, online=${navigator.onLine}`, { ms: 30000 });
+    }, 300);
+  }
   renderer.render(game.sceneView(), clock.play); // show the loaded tank immediately
 }
 
@@ -224,6 +241,8 @@ function devHooks() {
         game.toasts.show(`tutTest steps: ${log.join(' → ')} done=${!!st.flags.tutorialDone}`, { ms: 30000 });
       })();
     }
+    if (params.has('askInstall')) game.keeper.askInstall();
+    if (params.has('askBackup')) game.keeper.askBackup();
     if (params.has('decorSel')) game.decorate.select(st.decor[Number(params.get('decorSel'))]);
     if (params.has('bag')) game.inventory.open();
     if (params.has('selectLast')) game.select(st.fish[st.fish.length - 1]);
