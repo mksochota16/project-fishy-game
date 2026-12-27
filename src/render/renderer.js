@@ -223,10 +223,11 @@ export class Renderer {
       if (f.id === scene.selectedId) selected = f;
       this.drawFish(ctx, f, t);
     }
+    for (const fn of scene.game?.drawAboveFish || []) fn(ctx, t);
+    scene.game?.daynight?.drawLighting(ctx, this.worldW, scene, t);
     if (selected) this.drawSelection(ctx, selected, t);
     for (const f of scene.fish) this.drawIndicator(ctx, f, t);
 
-    for (const fn of scene.game?.drawAboveFish || []) fn(ctx, t);
     scene.particles.drawBubbles(ctx);
     for (const fn of scene.game?.drawOnGlass || []) fn(ctx, t);
     scene.treasures?.drawOverlay(ctx, t);

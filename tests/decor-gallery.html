@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Decor gallery</title>
+<style>body{margin:0;background:#4ac8e4;font:12px sans-serif;display:flex;flex-wrap:wrap;gap:6px;padding:6px}
+figure{margin:0;background:rgba(255,255,255,.25);border-radius:8px;text-align:center}canvas{width:150px;height:112px;display:block}</style></head>
+<body><script type="module">
+import { DECOR_ART } from '../src/render/decorArt.js';
+import { drawDecorIcon } from '../src/ui/portrait.js';
+const only = new URLSearchParams(location.search).get('only');
+for (const type of Object.keys(DECOR_ART)) {
+  if (only && !only.split(',').includes(type)) continue;
+  const f = document.createElement('figure');
+  const c = document.createElement('canvas'); c.width = 200; c.height = 150;
+  f.append(c, type); document.body.append(f);
+  drawDecorIcon(c, type);
+}
+</script></body></html>

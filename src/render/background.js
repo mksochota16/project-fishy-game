@@ -42,7 +42,90 @@ export const THEMES = {
     sand: '#b9a487', sandLight: '#cbb898', sandDark: '#9c8a70', crack: '#8c7a62',
     bands: 'rgba(160,190,255,0.12)',
   },
+  arctic: {
+    water: [[0, '#dcf5fc'], [0.14, '#b4e4f5'], [0.45, '#84c8e8'], [0.74, '#5eaedb'], [0.88, '#4c9fd2']],
+    deep: 'rgba(40,90,150,1)', deepAlpha: 0.08,
+    light: 'rgba(255,255,255,1)', lightAlpha: 0.14,
+    horizon: 'rgba(235,248,255,1)', horizonAlpha: 0.42,
+    sand: '#eaf4f9', sandLight: '#ffffff', sandDark: '#cadfea', crack: '#b4cedc',
+    bands: 'rgba(255,255,255,0.22)', scenery: 'ice',
+    sprigs: ['#9fc7dd', '#bcd9e8'], pebbles: ['#a9c3d3', '#93b0c2'],
+  },
+  volcanic: {
+    water: [[0, '#b39391'], [0.14, '#977b84'], [0.45, '#725f71'], [0.74, '#54465b'], [0.88, '#463c4f']],
+    deep: 'rgba(255,100,40,1)', deepAlpha: 0.07,
+    light: 'rgba(255,200,160,1)', lightAlpha: 0.07,
+    horizon: 'rgba(30,20,35,1)', horizonAlpha: 0.32,
+    sand: '#4d4553', sandLight: '#5e5565', sandDark: '#3b3442', crack: '#ff8a3c',
+    bands: 'rgba(255,200,170,0.12)', scenery: 'vents',
+    sprigs: ['#ff7a3c', '#ffb14a'], pebbles: ['#2f2934', '#615868'],
+  },
+  sunken: {
+    water: [[0, '#a6e8d2'], [0.14, '#86d9c1'], [0.45, '#5ec0aa'], [0.74, '#45a394'], [0.88, '#399386']],
+    deep: 'rgba(20,90,80,1)', deepAlpha: 0.1,
+    light: 'rgba(255,255,255,1)', lightAlpha: 0.08,
+    horizon: 'rgba(25,85,80,1)', horizonAlpha: 0.24,
+    sand: '#e4d6b4', sandLight: '#efe5c9', sandDark: '#cbbb94', crack: '#bba984',
+    bands: 'rgba(220,255,240,0.16)', scenery: 'city',
+  },
+  candy: {
+    water: [[0, '#ffe6f3'], [0.14, '#fbd2eb'], [0.45, '#e4c6f2'], [0.74, '#c8bcf3'], [0.88, '#b7b2f1']],
+    deep: 'rgba(255,120,190,1)', deepAlpha: 0.08,
+    light: 'rgba(255,255,255,1)', lightAlpha: 0.14,
+    horizon: 'rgba(205,120,205,1)', horizonAlpha: 0.18,
+    sand: '#ffcade', sandLight: '#ffe2ec', sandDark: '#f3abc7', crack: '#ea9bbb',
+    bands: 'rgba(255,255,255,0.22)', scenery: 'candy',
+    sprigs: ['#7bdff2', '#ffd166'], pebbles: ['#ff8fb8', '#b388ff'],
+  },
 };
+
+/** Distant theme scenery, drawn in the same soft silhouette layer as the horizon. */
+function drawScenery(ctx, kind, worldW, rng) {
+  if (kind === 'ice') {
+    for (let x = -40; x < worldW + 80; x += rng.range(110, 190)) {
+      const h = rng.range(90, 210), w = rng.range(70, 140);
+      ctx.beginPath(); ctx.moveTo(x - w / 2, 720);
+      ctx.lineTo(x - w * 0.2, 720 - h * 0.7); ctx.lineTo(x, 720 - h); ctx.lineTo(x + w * 0.15, 720 - h * 0.75);
+      ctx.lineTo(x + w * 0.3, 720 - h * 0.82); ctx.lineTo(x + w / 2, 720);
+      ctx.closePath(); ctx.fill();
+    }
+    // a frozen shelf hanging from the surface
+    ctx.beginPath(); ctx.moveTo(-20, 0);
+    for (let x = -20; x <= worldW + 40; x += 40) ctx.lineTo(x, 26 + Math.abs(Math.sin(x * 0.03)) * 30 + (x % 120 === 0 ? 30 : 0));
+    ctx.lineTo(worldW + 40, 0); ctx.closePath(); ctx.fill();
+  } else if (kind === 'vents') {
+    for (let x = 30; x < worldW; x += rng.range(160, 260)) {
+      const h = rng.range(120, 240), w = rng.range(26, 44);
+      ctx.beginPath(); ctx.moveTo(x - w, 720); ctx.lineTo(x - w * 0.4, 720 - h); ctx.lineTo(x + w * 0.4, 720 - h); ctx.lineTo(x + w, 720); ctx.closePath(); ctx.fill();
+      for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(x + rng.range(-10, 10), 720 - h - 30 - k * 40, 18 + k * 10, 12 + k * 6, 0, 0, TAU); ctx.fill(); }
+    }
+  } else if (kind === 'city') {
+    for (let x = 20; x < worldW; x += rng.range(140, 230)) {
+      const r = rng.next();
+      if (r < 0.4) { // columns
+        const n = 2 + Math.floor(rng.range(0, 3)), h = rng.range(120, 200);
+        for (let k = 0; k < n; k++) ctx.fillRect(x + k * 34, 720 - h * rng.range(0.6, 1), 18, h);
+        ctx.fillRect(x - 8, 720 - h - 10, n * 34 + 4, 14);
+      } else if (r < 0.7) { // domed building
+        const w = rng.range(90, 140), h = rng.range(80, 130);
+        ctx.fillRect(x, 720 - h, w, h);
+        ctx.beginPath(); ctx.arc(x + w / 2, 720 - h, w * 0.38, Math.PI, TAU); ctx.fill();
+      } else { // arch
+        const w = rng.range(80, 120), h = rng.range(100, 150);
+        ctx.beginPath(); ctx.moveTo(x, 720); ctx.lineTo(x, 720 - h); ctx.lineTo(x + w, 720 - h); ctx.lineTo(x + w, 720);
+        ctx.lineTo(x + w * 0.75, 720); ctx.lineTo(x + w * 0.75, 720 - h * 0.5); ctx.arc(x + w / 2, 720 - h * 0.5, w * 0.25, 0, Math.PI, true);
+        ctx.lineTo(x + w * 0.25, 720); ctx.closePath(); ctx.fill();
+      }
+    }
+  } else if (kind === 'candy') {
+    for (let x = 30; x < worldW; x += rng.range(90, 170)) {
+      const h = rng.range(90, 200), r = rng.range(18, 34);
+      ctx.fillRect(x - 3, 720 - h, 6, h);
+      ctx.beginPath(); ctx.arc(x, 720 - h - r * 0.8, r, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x + 50, 720, rng.range(30, 50), rng.range(30, 60), 0, Math.PI, TAU); ctx.fill();
+    }
+  }
+}
 
 /** Union-of-shapes helper: draw opaque into a temp canvas, then composite with alpha. */
 function softLayer(w, h, scale, color, alpha, paint) {
@@ -109,6 +192,7 @@ export function renderBackdrop(pxW, pxH, worldW, theme = THEMES.lagoon, seed = 7
     ctx.lineTo(0, SAND_Y + 20);
     ctx.closePath();
     ctx.fill();
+    if (theme.scenery) { drawScenery(ctx, theme.scenery, worldW, rng); return; }
     // faint distant weeds
     const n = Math.floor(worldW / 55);
     for (let i = 0; i < n; i++) {
@@ -172,7 +256,7 @@ export function renderBackdrop(pxW, pxH, worldW, theme = THEMES.lagoon, seed = 7
   // tiny green sea-star sprigs on the sand
   for (let i = 0; i < worldW / 170; i++) {
     const x = rng.range(20, worldW - 20), y = rng.range(SAND_Y + 25, WORLD_H - 12), r = rng.range(8, 13);
-    g.fillStyle = rng.chance(0.5) ? '#4e9a48' : '#6ab45a';
+    g.fillStyle = theme.sprigs ? theme.sprigs[rng.chance(0.5) ? 0 : 1] : rng.chance(0.5) ? '#4e9a48' : '#6ab45a';
     g.beginPath();
     for (let k = 0; k < 10; k++) {
       const a = -Math.PI / 2 + (k / 10) * TAU, rr = k % 2 ? r * 0.38 : r;
@@ -184,7 +268,7 @@ export function renderBackdrop(pxW, pxH, worldW, theme = THEMES.lagoon, seed = 7
   }
   // small pebbles
   for (let i = 0; i < worldW / 60; i++) {
-    g.fillStyle = rng.chance(0.5) ? '#d9bb86' : '#c9a774';
+    g.fillStyle = theme.pebbles ? theme.pebbles[rng.chance(0.5) ? 0 : 1] : rng.chance(0.5) ? '#d9bb86' : '#c9a774';
     g.beginPath();
     g.ellipse(rng.range(0, worldW), rng.range(SAND_Y + 15, WORLD_H - 4), rng.range(2, 4), rng.range(1.5, 2.5), 0, 0, TAU);
     g.fill();

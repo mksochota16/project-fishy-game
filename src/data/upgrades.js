@@ -38,6 +38,10 @@ export const THEMES_INFO = [
   { id: 'reef', name: 'Coral Reef', price: { coins: 500 }, level: 6, desc: 'Warm, clear water with a rosy reef glow.' },
   { id: 'sunset', name: 'Sunset Shallows', price: { coins: 900, pearls: 8 }, level: 12, desc: 'Peach and pink light from an evening sky.' },
   { id: 'twilight', name: 'Twilight Deep', price: { coins: 1600, pearls: 15 }, level: 16, desc: 'Deep blue water at dusk. Some fish feel at home here…' },
+  { id: 'arctic', name: 'Arctic Shelf', price: { coins: 2200, pearls: 18 }, level: 22, desc: 'Icy blue water beneath a frozen shelf.' },
+  { id: 'volcanic', name: 'Volcanic Vents', price: { coins: 2600, pearls: 20 }, level: 25, desc: 'Warm, smoky water over black sand and glowing cracks.' },
+  { id: 'sunken', name: 'Sunken City', price: { coins: 3200, pearls: 24 }, level: 34, desc: 'Jade water over the ruins of an ancient city.' },
+  { id: 'candy', name: 'Candy Reef', price: { coins: 3800, pearls: 28 }, level: 39, desc: 'Pastel water over sugar-pink sand. Sweet!' },
 ];
 export const THEME_BY_ID = Object.fromEntries(THEMES_INFO.map((t) => [t.id, t]));
 

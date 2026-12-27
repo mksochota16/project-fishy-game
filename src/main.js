@@ -229,6 +229,7 @@ function devHooks() {
     if (params.has('collection')) game.collection.open(params.get('collection') || null);
     if (params.has('fishdex')) game.fishdex.open(params.get('fishdex') || null);
     if (params.has('play')) game.play.open(params.get('play') || null);
+    if (params.has('hour')) game.daynight.forcedHour = Number(params.get('hour'));
     if (params.has('ff')) {
       // fast-forward N seconds of play (sandbox testing)
       setTimeout(() => { for (let s = 0; s < Number(params.get('ff')); s += 1 / 30) game.update(1 / 30, s); }, 300);

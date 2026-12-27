@@ -7,6 +7,7 @@ export const DECOR_CATEGORIES = [
   { id: 'corals', label: 'Corals' },
   { id: 'rocks', label: 'Rocks & shells' },
   { id: 'structures', label: 'Structures' },
+  { id: 'themed', label: 'Themed sets' },
 ];
 
 export const DECOR_ITEMS = [
@@ -43,6 +44,30 @@ export const DECOR_ITEMS = [
   { type: 'volcano',      name: 'Bubble volcano',   category: 'structures', price: { coins: 1100, pearls: 10 }, level: 26, desc: 'A tiny glowing volcano that puffs out bubbles.' },
   { type: 'fishStatue',   name: 'Golden fish statue', category: 'structures', price: { coins: 2000, pearls: 25 }, level: 28, desc: 'A shining trophy for a master aquarist.' },
   { type: 'castle',       name: 'Sand castle',      category: 'structures', price: { coins: 600, pearls: 10 }, level: 12, desc: 'A little castle with towers and flags. Bubbles rise from the top.' },
+  // 2.0 extras
+  { type: 'seaGlass',     name: 'Sea glass',        category: 'rocks', price: { coins: 140 }, level: 15, desc: 'Smooth, frosted pebbles of coloured glass.' },
+  { type: 'mossBall',     name: 'Moss balls',       category: 'plants', price: { coins: 160 }, level: 20, desc: 'Three soft, round balls of fuzzy green moss.' },
+  { type: 'lighthouse',   name: 'Tiny lighthouse',  category: 'structures', price: { coins: 1800, pearls: 18 }, level: 48, desc: 'Its little lamp turns and glows. Lovely at night.' },
+  // themed sets
+  { type: 'snowRock',     name: 'Snowy rock',       category: 'themed', theme: 'arctic', price: { coins: 220 }, level: 18, desc: 'A grey boulder wearing a fluffy cap of snow.' },
+  { type: 'iceCrystals',  name: 'Ice crystals',     category: 'themed', theme: 'arctic', price: { coins: 480, pearls: 4 }, level: 22, desc: 'Frozen shards that shimmer, and glow at night.' },
+  { type: 'iceArch',      name: 'Ice arch',         category: 'themed', theme: 'arctic', price: { coins: 700, pearls: 6 }, level: 24, desc: 'A frozen arch dripping with icicles.' },
+  { type: 'lavaRocks',    name: 'Lava rocks',       category: 'themed', theme: 'volcanic', price: { coins: 420 }, level: 25, desc: 'Dark rocks with warm, glowing cracks.' },
+  { type: 'vent',         name: 'Bubbling vent',    category: 'themed', theme: 'volcanic', price: { coins: 820, pearls: 6 }, level: 27, desc: 'A tall chimney that puffs warm water and bubbles.' },
+  { type: 'basaltColumns',name: 'Basalt columns',   category: 'themed', theme: 'volcanic', price: { coins: 650 }, level: 30, desc: 'Six-sided stone pillars made by cooling lava.' },
+  { type: 'amphora',      name: 'Old amphora',      category: 'themed', theme: 'sunken', price: { coins: 520 }, level: 31, desc: 'A clay jar from a long-lost city.' },
+  { type: 'column',       name: 'Broken column',    category: 'themed', theme: 'sunken', price: { coins: 760, pearls: 5 }, level: 33, desc: 'A marble pillar that has seen better days.' },
+  { type: 'ruinArch',     name: 'Ruined gateway',   category: 'themed', theme: 'sunken', price: { coins: 1100, pearls: 9 }, level: 35, desc: 'What is left of a grand city gate.' },
+  { type: 'statueHead',   name: 'Stone head',       category: 'themed', theme: 'sunken', price: { coins: 1300, pearls: 12 }, level: 37, desc: 'A huge, calm stone face, half buried in the sand.' },
+  { type: 'gumdrops',     name: 'Gumdrop rocks',    category: 'themed', theme: 'candy', price: { coins: 600 }, level: 38, desc: 'Sugar-dusted gumdrops in every flavour.' },
+  { type: 'candyCoral',   name: 'Candy coral',      category: 'themed', theme: 'candy', price: { coins: 900, pearls: 6 }, level: 40, desc: 'Striped sugar branches topped with sweets.' },
+  { type: 'lollipopKelp', name: 'Lollipop kelp',    category: 'themed', theme: 'candy', price: { coins: 1200, pearls: 10 }, level: 41, desc: 'Swirly lollipops on bendy stalks.' },
+  { type: 'candyCane',    name: 'Candy cane',       category: 'themed', theme: 'candy', price: { coins: 1000, pearls: 8 }, level: 43, desc: 'A giant peppermint cane stuck in the sand.' },
+  // contest trophies (won, not bought)
+  { type: 'trophyBronze', name: 'Bronze trophy',    category: 'trophies', trophy: true, price: { coins: 200 }, level: 0, desc: 'Won at a fish contest.' },
+  { type: 'trophySilver', name: 'Silver trophy',    category: 'trophies', trophy: true, price: { coins: 400 }, level: 0, desc: 'Won at a fish contest.' },
+  { type: 'trophyGold',   name: 'Gold trophy',      category: 'trophies', trophy: true, price: { coins: 800 }, level: 0, desc: 'Won at a fish contest.' },
+  { type: 'trophyChampion', name: 'Champion cup',   category: 'trophies', trophy: true, price: { coins: 1600 }, level: 0, desc: 'Only the very best fish win this one.' },
 ];
 
 export const DECOR_BY_TYPE = Object.fromEntries(DECOR_ITEMS.map((d) => [d.type, d]));

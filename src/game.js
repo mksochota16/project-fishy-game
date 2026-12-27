@@ -39,6 +39,7 @@ import { ShellMemory } from './minigames/shellMemory.js';
 import { CatchFood } from './minigames/catchFood.js';
 import { TrickSystem } from './sim/tricks.js';
 import { HelperSystem } from './sim/helpers.js';
+import { DayNight } from './sim/daynight.js';
 import { recordFish, recordBred, rebuildDex } from './sim/dex.js';
 import { FishdexPanel } from './ui/fishdex.js';
 import { Hospital } from './sim/illness.js';
@@ -86,6 +87,7 @@ export class Game {
     this.minigames = new MinigameManager(this);
     for (const G of [LightChase, BubblePop, GlassClean, HoopTraining, ShellMemory, CatchFood]) this.minigames.register(G);
     this.tricks = new TrickSystem(this);
+    new DayNight(this); // sets this.daynight
     this.play = this.registerPanel(new PlayPanel(this));
     this.fishdex = this.registerPanel(new FishdexPanel(this));
     this.events.on('egg:hatched', (f) => recordBred(this.state, f.speciesId));

@@ -49,6 +49,11 @@ export class SettingsPanel {
         <label class="switch set-switch"><span class="switch-text">Music</span><input type="checkbox" class="st-music"><span class="switch-ui"></span></label>
       </section>
       <section class="set-section">
+        <h3>Tank</h3>
+        <label class="switch set-switch"><span class="switch-text">Day and night follow your clock</span><input type="checkbox" class="st-daynight"><span class="switch-ui"></span></label>
+        <p class="note">When it's on, the tank gets dark at night and most fish doze off. Night fish glow.</p>
+      </section>
+      <section class="set-section">
         <h3>Your save</h3>
         <div class="fp-row"><span>Last saved</span><b class="st-saved"></b></div>
         <div class="fp-row"><span>Last exported</span><b class="st-exported"></b></div>
@@ -87,6 +92,11 @@ export class SettingsPanel {
         this.game.events.emit('save:request');
       });
     }
+    this.$('.st-daynight').addEventListener('change', (e) => {
+      this.game.state.settings.alwaysDay = !e.target.checked;
+      this.game.daynight.checkT = 0;
+      this.game.events.emit('save:request');
+    });
     this.$('.st-install').addEventListener('click', () => { this.close(); this.game.keeper.askInstall(); });
     this.$('.st-tutorial').addEventListener('click', () => { this.close(); this.game.tutorial?.start(); });
     this.timer = null;
@@ -131,6 +141,7 @@ export class SettingsPanel {
     const set = this.game.state.settings;
     this.$('.st-sound').checked = set.sound !== false;
     this.$('.st-music').checked = set.music !== false;
+    this.$('.st-daynight').checked = !set.alwaysDay;
     const list = await this.store.listBackups();
     const ul = this.$('.backup-list');
     ul.innerHTML = '';

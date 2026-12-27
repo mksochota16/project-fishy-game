@@ -9,6 +9,7 @@
  */
 import { TAU, smoothClosed, smoothOpen } from '../core/util.js';
 import { makeRng } from '../core/rng.js';
+import { DECOR_ART2 } from './decorArt2.js';
 
 // ---------- helpers ----------
 
@@ -822,3 +823,4 @@ export const DECOR_ART = {
   volcano:      { draw: volcano, sway: true, w: 150, h: 90, bubbles: true },
   fishStatue:   { draw: fishStatue, sway: true, w: 120, h: 140 },
 };
+Object.assign(DECOR_ART, DECOR_ART2);
