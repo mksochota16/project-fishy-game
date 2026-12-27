@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fishy Lagoon: species gallery</title>
+<style>
+  body { margin: 0; background: linear-gradient(#8ae8f5, #33b3d8); font: 700 13px system-ui, sans-serif; color: #17415a; }
+  #grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; }
+  figure { margin: 0; background: rgba(255,255,255,.25); border-radius: 14px; text-align: center; padding: 4px 0 6px; }
+  canvas { width: 100%; height: auto; display: block; }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<script type="module">
+import { SPECIES } from '../src/data/species.js';
+import { FISH_ART, paletteFor, hasArt } from '../src/render/fishArt.js';
+
+const grid = document.getElementById('grid');
+const variants = new URLSearchParams(location.search).get('variant') || 'base';
+for (const sp of SPECIES) {
+  const fig = document.createElement('figure');
+  const c = document.createElement('canvas');
+  c.width = 400; c.height = 240;
+  const g = c.getContext('2d');
+  if (hasArt(sp)) {
+    g.setTransform(2, 0, 0, 2, 200, 120);
+    FISH_ART[sp.art](g, paletteFor(sp, variants), { tail: 0.2, fin: 0.8, phase: 2, blink: 0, t: 1.5, sad: 0 });
+  } else {
+    g.fillStyle = 'rgba(0,0,0,.25)';
+    g.font = '700 22px system-ui';
+    g.textAlign = 'center';
+    g.fillText('art in a later milestone', 200, 125);
+  }
+  const cap = document.createElement('figcaption');
+  cap.textContent = `${sp.name} (${variants})`;
+  fig.append(c, cap);
+  grid.appendChild(fig);
+}
+</script>
+</body>
+</html>

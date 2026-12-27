@@ -17,6 +17,12 @@ import { SettingsPanel } from './ui/settings.js';
 
 const params = new URLSearchParams(location.search);
 // ?hold=N (with tools/devserver.py) delays the load event for headless screenshots
+// ?notrans disables CSS transitions (headless screenshots don't run them)
+if (params.has('notrans')) {
+  const st = document.createElement('style');
+  st.textContent = '*{transition:none!important;animation:none!important}';
+  document.head.appendChild(st);
+}
 if (params.has('hold')) {
   const img = new Image();
   img.src = `/__delay?ms=${Number(params.get('hold')) || 1500}`;
@@ -75,7 +81,7 @@ async function boot() {
   const { isNew } = await loadOrCreate();
   setupParticles();
   saves.start();
-  game.settingsPanel = new SettingsPanel(game, saves);
+  game.settingsPanel = game.registerPanel(new SettingsPanel(game, saves));
   saves.saveNow();
   // ask for protected storage on the first tap (Firefox shows a prompt for it)
   window.addEventListener('pointerdown', () => store.requestPersistence(), { once: true });
@@ -127,6 +133,26 @@ function devHooks() {
   }
   if (params.has('tool')) game.setTool(params.get('tool'));
   if (params.has('settings')) game.settingsPanel.open();
+  // sandbox helpers: only together with ?fresh, so they can never touch a real save
+  if (saves.readOnly) {
+    const st = game.state;
+    if (params.has('level')) st.player.level = Number(params.get('level'));
+    if (params.has('coins')) st.player.coins = Number(params.get('coins'));
+    if (params.has('spawn')) {
+      for (const id of params.get('spawn').split(',')) {
+        const [sid, g] = id.split(':');
+        game.spawn(sid, { growth: g ? Number(g) : 1, hunger: 30 });
+      }
+    }
+    if (params.has('treasures')) {
+      for (const f of st.fish) f.nextTreasureAt = Date.now() - 3 * 3600e3;
+      game.applyTimeAway(3 * 3600e3);
+    }
+    if (params.has('items')) st.inventory = { shell: 3, gem: 2, glowstone: 1 };
+    if (params.has('shop')) game.shop.open();
+    if (params.has('bag')) game.inventory.open();
+    if (params.has('selectLast')) game.select(st.fish[st.fish.length - 1]);
+  }
 }
 
 function frame(now) {

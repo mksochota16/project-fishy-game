@@ -12,81 +12,8 @@
  *   anim.t     – time in seconds (for shimmer etc.)
  */
 import { TAU, mixHex } from '../core/util.js';
-
-// ---------- shared helpers ----------
-
-function ell(ctx, x, y, rx, ry, rot = 0) {
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
-}
-function fillEll(ctx, color, x, y, rx, ry, rot = 0) {
-  ctx.fillStyle = color;
-  ell(ctx, x, y, rx, ry, rot);
-  ctx.fill();
-}
-function circle(ctx, color, x, y, r) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, TAU);
-  ctx.fill();
-}
-
-/**
- * Big cartoon eye: white sclera, dark pupil looking forward, glint.
- * `sad` (0..1) lowers a droopy eyelid in `lid` colour for unwell fish.
- */
-function eye(ctx, x, y, r, blink = 0, sad = 0, lid = '#888') {
-  const open = 1 - blink * 0.92;
-  fillEll(ctx, '#ffffff', x, y, r, r * open);
-  if (open > 0.35) {
-    ctx.save();
-    ell(ctx, x, y, r, r * open);
-    ctx.clip();
-    const look = sad > 0.3 ? 0.4 : 0.05; // sad fish look down
-    circle(ctx, '#1f2a3a', x + r * 0.28, y + r * look, r * 0.58);
-    circle(ctx, '#ffffff', x + r * 0.12, y + r * (look - 0.27), r * 0.2);
-    if (sad > 0.05) {
-      // droopy lid: lower at the back of the eye, higher at the front
-      ctx.fillStyle = lid;
-      const drop = sad * r * 0.9;
-      ctx.beginPath();
-      ctx.moveTo(x - r * 1.2, y - r * 1.2);
-      ctx.lineTo(x + r * 1.2, y - r * 1.2);
-      ctx.lineTo(x + r * 1.2, y - r + drop * 0.55);
-      ctx.lineTo(x - r * 1.2, y - r + drop * 1.25);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-  } else {
-    ctx.strokeStyle = '#1f2a3a';
-    ctx.lineWidth = r * 0.22;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x - r * 0.8, y);
-    ctx.quadraticCurveTo(x, y + r * 0.35, x + r * 0.8, y);
-    ctx.stroke();
-  }
-}
-
-function smile(ctx, x, y, w, color) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2.2;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x - w * 0.5, y - w * 0.15);
-  ctx.quadraticCurveTo(x, y + w * 0.35, x + w * 0.3, y - w * 0.25);
-  ctx.stroke();
-}
-
-/** Run `fn` clipped to the current body path builder. */
-function clipped(ctx, bodyPath, fn) {
-  ctx.save();
-  bodyPath();
-  ctx.clip();
-  fn();
-  ctx.restore();
-}
+import { ell, fillEll, circle, eye, smile, clipped } from './fishKit.js';
+import { FISH_ART2, FISH_BOUNDS2, PALETTES2 } from './fishArt2.js';
 
 // ---------- palettes ----------
 // Each species can have several palettes: 'base', a rare 'shiny' variant, and
@@ -337,7 +264,7 @@ function cherryGuppy(ctx, p, a) {
   eye(ctx, 22, -4, 8, a.blink, a.sad, p.body);
 }
 
-export const FISH_ART = { sunnyDotfish, bubblePuff, stripeDart, cherryGuppy };
+export const FISH_ART = { sunnyDotfish, bubblePuff, stripeDart, cherryGuppy, ...FISH_ART2 };
 
 /** Hit/selection radius of the art at scale 1 (rough body ellipse). */
 export const FISH_BOUNDS = {
@@ -345,6 +272,7 @@ export const FISH_BOUNDS = {
   bubblePuff:   { rx: 46, ry: 42 },
   stripeDart:   { rx: 58, ry: 22 },
   cherryGuppy:  { rx: 50, ry: 28 },
+  ...FISH_BOUNDS2,
 };
 
 export function hasArt(species) {
@@ -370,7 +298,7 @@ export function palePalette(pal, key, amount) {
 }
 
 export function paletteFor(species, variant = 'base') {
-  const set = PALETTES[species.art];
+  const set = PALETTES[species.art] || PALETTES2[species.art];
   if (!set) return null;
   if (species.palette && set[species.palette]) return set[species.palette];
   return set[variant] || set.base;

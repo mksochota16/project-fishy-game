@@ -17,6 +17,25 @@ export const ICONS = {
   warn: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z" fill="#ffb02e"/><path d="M12 9v5" stroke="#1d3a4f" stroke-width="2.5" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1.4" fill="#1d3a4f"/></svg>`,
   sad: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9fb3c8"/><circle cx="8.5" cy="10" r="1.5" fill="#1d3a4f"/><circle cx="15.5" cy="10" r="1.5" fill="#1d3a4f"/><path d="M8 17c2-2 6-2 8 0" stroke="#1d3a4f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`,
   gear: `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13.5 3h5l.8 3.6 2.6 1.1 3.1-2 3.5 3.5-2 3.1 1.1 2.6 3.6.8v5l-3.6.8-1.1 2.6 2 3.1-3.5 3.5-3.1-2-2.6 1.1-.8 3.6h-5l-.8-3.6-2.6-1.1-3.1 2-3.5-3.5 2-3.1-1.1-2.6L3 18.5v-5l3.6-.8 1.1-2.6-2-3.1 3.5-3.5 3.1 2 2.6-1.1z" fill="#1597b8"/><circle cx="16" cy="16" r="5" fill="#f7feff"/></svg>`,
+  coin: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10" fill="#e8a412"/><circle cx="12" cy="11.5" r="10" fill="#ffd23f"/><circle cx="12" cy="11.5" r="6.8" fill="#ffe48a"/><path d="M12 7l1.3 2.9 3.1.3-2.4 2 .8 3.1L12 13.6l-2.8 1.7.8-3.1-2.4-2 3.1-.3z" fill="#f0b51e"/></svg>`,
+  pearl: `<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="17" rx="10" ry="4.5" fill="#c9a5d8"/><circle cx="12" cy="11" r="8" fill="#f3ecff"/><circle cx="12" cy="11" r="8" fill="none" stroke="#d8c8ef" stroke-width="1.5"/><circle cx="9.3" cy="8.3" r="2.4" fill="#fff"/></svg>`,
+  shop: `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M10 24h44l-3 30a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4z" fill="#3fb6d9"/>
+    <path d="M8 16h48l-2 10H10z" fill="#ff9a3c"/>
+    <path d="M8 16h8l-1 10H10zM24 16h8v10h-9zM40 16h8l2 10h-9z" fill="#ffd166"/>
+    <path d="M22 41c5-7 13-7 18 0-5 7-13 7-18 0z" fill="#ffb42e"/><path d="M22 41l-7-5v10z" fill="#ff6a3d"/>
+    <circle cx="34" cy="39.5" r="2.2" fill="#1f2a3a"/><circle cx="26" cy="41" r="1.6" fill="#ef5a2a"/><circle cx="29" cy="44" r="1.3" fill="#ef5a2a"/>
+    <path d="M24 16V10a8 8 0 0 1 16 0v6" stroke="#1f7fa3" stroke-width="3" fill="none"/>
+  </svg>`,
+  bag: `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <rect x="8" y="24" width="48" height="30" rx="6" fill="#b86b2e"/>
+    <path d="M8 30a24 14 0 0 1 48 0z" fill="#d98a3d"/>
+    <rect x="8" y="30" width="48" height="5" fill="#8f4f1e"/>
+    <rect x="27" y="28" width="10" height="12" rx="2" fill="#ffd23f"/><circle cx="32" cy="34" r="2" fill="#8f4f1e"/>
+    <circle cx="18" cy="20" r="4" fill="#ffd23f"/><circle cx="44" cy="19" r="3.4" fill="#f3ecff"/><path d="M30 14l3 4-3 4-3-4z" fill="#7fd4ff"/>
+  </svg>`,
+  chest: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="11" rx="2" fill="#b86b2e"/><path d="M3 12a9 6 0 0 1 18 0z" fill="#d98a3d"/><rect x="10" y="11" width="4" height="5" rx="1" fill="#ffd23f"/><circle cx="7" cy="6" r="2" fill="#ffd23f"/><circle cx="17" cy="5" r="1.6" fill="#fff"/></svg>`,
+  lock: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3" fill="#7aa3b8"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="#7aa3b8" stroke-width="2.6" fill="none"/><circle cx="12" cy="15" r="1.8" fill="#f7feff"/></svg>`,
   star: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z" fill="#ffd23f"/></svg>`,
   male: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="14" r="6" stroke="#3a8fe0" stroke-width="3" fill="none"/><path d="M14.5 9.5L20 4M15 4h5v5" stroke="#3a8fe0" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   female: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6" stroke="#ef5d9c" stroke-width="3" fill="none"/><path d="M12 15v7M8.5 19h7" stroke="#ef5d9c" stroke-width="3" stroke-linecap="round"/></svg>`,

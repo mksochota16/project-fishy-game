@@ -75,9 +75,9 @@ export class SettingsPanel {
   get isOpen() { return this.el.classList.contains('open'); }
 
   open() {
-    this.game.panel.close();
+    this.game.closePanels(this);
     this.el.classList.add('open');
-    document.body.classList.add('panel-open');
+    this.game.syncPanels();
     this.refresh();
     clearInterval(this.timer);
     this.timer = setInterval(() => this.refreshStatus(), 2000);
@@ -85,7 +85,7 @@ export class SettingsPanel {
 
   close() {
     this.el.classList.remove('open');
-    document.body.classList.remove('panel-open');
+    this.game.syncPanels();
     clearInterval(this.timer);
   }
 
@@ -193,7 +193,7 @@ export class SettingsPanel {
   /** Back up the current state, swap in `state`, and save immediately. */
   async replaceState(state, reason) {
     await this.store.maybeBackup(this.saves.snapshot(), reason);
-    this.game.loadState(state);
+    this.game.loadState(state, { fresh: true });
     await this.saves.saveNow();
     this.refresh();
   }

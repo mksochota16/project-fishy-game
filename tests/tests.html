@@ -27,6 +27,10 @@ import { migrate } from '../src/save/migrate.js';
 import { parseImport } from '../src/save/exportImport.js';
 import { elapsedSince } from '../src/save/saveManager.js';
 import { SaveStore } from '../src/save/storage.js';
+import { fishSaleValue, xpToNext, coinValue, TREASURE_CAP_PER_FISH, TREASURE_CAP_TOTAL } from '../src/data/economy.js';
+import { addXp } from '../src/sim/progression.js';
+import { catchUpTreasures } from '../src/sim/treasures.js';
+import { SPECIES_BY_ID } from '../src/data/species.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
@@ -208,6 +212,74 @@ test('storage: backups are forced with a reason and capped at 3', async () => {
   const list = await store.listBackups();
   assert(list.length === 3, `expected 3 backups, got ${list.length}`);
   assert(list[0].at === 10004 && list[0].reason === 'Before import', 'newest first with reason');
+});
+
+// ---------- economy ----------
+test('sale value grows with age and drops when unwell; shiny pays pearls', () => {
+  const baby = createFish('sunny_dotfish', { growth: 0 });
+  const adult = createFish('sunny_dotfish', { growth: 1 });
+  const sick = createFish('sunny_dotfish', { growth: 1, health: 20 });
+  const shiny = createFish('sunny_dotfish', { growth: 1, variant: 'shiny' });
+  assert(fishSaleValue(baby).coins < fishSaleValue(adult).coins, 'adult worth more');
+  assert(fishSaleValue(sick).coins < fishSaleValue(adult).coins, 'sick worth less');
+  assert(fishSaleValue(adult).coins === SPECIES_BY_ID.sunny_dotfish.sellBase, 'healthy adult = sellBase');
+  assert(fishSaleValue(shiny).pearls === 2 && fishSaleValue(shiny).coins === 3 * fishSaleValue(adult).coins, 'shiny bonus');
+});
+
+test('raising a fish is profitable: adult sale beats purchase price', () => {
+  for (const sp of Object.values(SPECIES_BY_ID)) {
+    if (sp.breedingOnly) continue;
+    assert(sp.sellBase > sp.price.coins, `${sp.name} sells for less than it costs`);
+  }
+});
+
+test('XP: levels up, carries over XP and awards pearls', () => {
+  const st = newGameState();
+  const events = { emit: (n, lvl) => { if (n === 'level:up') ups.push(lvl); } };
+  const ups = [];
+  const pearls0 = st.player.pearls;
+  addXp(st, xpToNext(1) + xpToNext(2) + 5, events);
+  assert(st.player.level === 3 && st.player.xp === 5, `level ${st.player.level} xp ${st.player.xp}`);
+  assert(ups.join() === '2,3', 'level-up events');
+  assert(st.player.pearls === pearls0 + 4, 'pearls for two level-ups');
+});
+
+test('XP curve totals roughly 3–4 weeks of casual play (10k–16k XP)', () => {
+  let total = 0;
+  for (let l = 1; l < 30; l++) total += xpToNext(l);
+  assert(total > 10000 && total < 16000, `total ${total}`);
+});
+
+test('offline treasures: follow elapsed time and respect caps', () => {
+  const st = newGameState();
+  st.fish = [createFish('sunny_dotfish', { growth: 1, hunger: 10 })];
+  const now = Date.now();
+  const iv = SPECIES_BY_ID.sunny_dotfish.treasure.everyMin * 60000;
+  st.fish[0].nextTreasureAt = now - iv * 2.5; // ~3 drops overdue
+  const n = catchUpTreasures(st, now);
+  assert(n >= 2 && n <= 4, `expected ~3 drops, got ${n}`);
+  assert(st.treasures[0].value === coinValue(SPECIES_BY_ID.sunny_dotfish), 'coin value');
+  st.fish[0].nextTreasureAt = now - iv * 100;
+  catchUpTreasures(st, now);
+  assert(st.treasures.length === TREASURE_CAP_PER_FISH, `per-fish cap, got ${st.treasures.length}`);
+  assert(st.fish[0].nextTreasureAt > now, 'timer moved to the future');
+});
+
+test('offline treasures: total cap, hungry fish produce nothing, clock-back safe', () => {
+  const st = newGameState();
+  st.fish = Array.from({ length: 10 }, () => createFish('stripe_dart', { growth: 1, hunger: 10 }));
+  const now = Date.now();
+  for (const f of st.fish) f.nextTreasureAt = now - 1e9;
+  catchUpTreasures(st, now);
+  assert(st.treasures.length === TREASURE_CAP_TOTAL, `total cap, got ${st.treasures.length}`);
+  const st2 = newGameState();
+  st2.fish = [createFish('stripe_dart', { growth: 1, hunger: 100 })];
+  st2.fish[0].nextTreasureAt = now - 1e9;
+  assert(catchUpTreasures(st2, now) === 0, 'starving fish should not produce');
+  const st3 = newGameState();
+  st3.fish = [createFish('stripe_dart', { growth: 1, hunger: 10 })];
+  st3.fish[0].nextTreasureAt = now + 1e10; // clock went backwards
+  assert(catchUpTreasures(st3, now) === 0 && st3.fish[0].nextTreasureAt < now + 1e8, 'timer reset');
 });
 
 for (const [name, fn] of queue) {

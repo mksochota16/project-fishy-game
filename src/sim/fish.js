@@ -52,6 +52,9 @@ export function createFish(speciesId, opts = {}) {
     wobble: 1, wobbleTarget: 1, wobbleTimer: rand(120, 300),
     warnedHungry: false,
     warnedStarving: false,
+    nextTreasureAt: 0,
+    breedReadyAt: 0,
+    parents: opts.parents || null,
   };
 }
 

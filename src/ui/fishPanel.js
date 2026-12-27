@@ -3,6 +3,9 @@
  */
 import { ICONS } from './icons.js';
 import { RARITY } from '../data/species.js';
+import { fishSaleValue, TREASURES } from '../data/economy.js';
+import { canProduce } from '../sim/treasures.js';
+import { confirmDialog, detailsList } from './dialogs.js';
 import { FISH_ART, paletteFor } from '../render/fishArt.js';
 import {
   speciesOf, stageOf, STAGE_LABEL, secondsToNextStage, formatDuration, sizeCm,
@@ -45,12 +48,19 @@ export class FishPanel {
           <div class="bar"><i class="fp-health bar-fill health"></i></div>
         </div>
         <div class="fp-row"><span>Mood</span><b class="fp-mood"></b></div>
+        <div class="fp-row fp-treasure-row"><span>Treasure</span><b class="fp-treasure"></b></div>
+        <div class="fp-extra"></div>
+      </div>
+      <div class="fp-actions">
+        <button class="btn btn-ghost fp-sell"></button>
       </div>`;
     document.body.appendChild(this.el);
     this.$ = (sel) => this.el.querySelector(sel);
 
     this.$('.panel-close').addEventListener('click', () => this.close());
     this.$('.fp-rename').addEventListener('click', () => this.rename());
+    this.$('.fp-sell').addEventListener('click', () => this.sell());
+    this.extraRows = []; // other modules (breeding) add rows: (fish, container) => void
     // taps on the panel must not reach the aquarium
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.timer = null;
@@ -60,21 +70,44 @@ export class FishPanel {
     this.fish = fish;
     this.lastStage = null;
     this.el.classList.add('open');
-    document.body.classList.add('panel-open');
+    this.game.syncPanels();
     this.refresh();
     clearInterval(this.timer);
     this.timer = setInterval(() => this.refresh(), 500);
   }
 
   close() {
-    if (this.el.classList.contains('open')) document.body.classList.remove('panel-open');
+    const wasOpen = this.el.classList.contains('open');
     this.el.classList.remove('open');
+    if (wasOpen) this.game.syncPanels();
     clearInterval(this.timer);
     this.fish = null;
     this.game.onPanelClosed?.();
   }
 
   get isOpen() { return !!this.fish; }
+
+  async sell() {
+    const f = this.fish;
+    if (!f) return;
+    const v = fishSaleValue(f);
+    const sp = speciesOf(f);
+    const notes = [];
+    if (this.game.state.fish.length === 1) notes.push({ text: 'This is your last fish. Your lagoon will be empty until you buy another.', tone: 'warn' });
+    if (f.variant === 'shiny') notes.push({ text: 'This is a rare shiny fish!', tone: 'warn' });
+    if (f.growth < 1) notes.push({ text: 'Fish are worth more once they are fully grown.' });
+    const ok = await confirmDialog({
+      title: `Sell ${f.name}?`,
+      body: detailsList([
+        ['Species', sp.name],
+        ['Stage', STAGE_LABEL[stageOf(f)]],
+        ['You get', `${v.coins} coins${v.pearls ? ` + ${v.pearls} pearls` : ''}`],
+      ], notes),
+      confirm: `Sell ${f.name}`,
+      tone: 'danger',
+    });
+    if (ok && this.game.fishById(f.id)) this.game.sellFish(f);
+  }
 
   rename() {
     const f = this.fish;
@@ -151,5 +184,23 @@ export class FishPanel {
     this.$('.fp-health').dataset.level = f.health < 30 ? 'bad' : f.health < 70 ? 'warn' : 'ok';
     this.$('.fp-health-note').textContent = `${Math.round(f.health)}%`;
     this.$('.fp-mood').textContent = moodOf(f);
+
+    // treasure production
+    const tr = TREASURES[sp.treasure.kind];
+    let tText;
+    if (f.growth < 1) tText = `${tr.name}s when grown`;
+    else if (!canProduce(f)) tText = 'Paused until healthy';
+    else {
+      const ms = Math.max(0, (f.nextTreasureAt || 0) - Date.now());
+      tText = ms < 1000 ? 'Any moment now' : `${tr.name} in ${formatDuration(ms / 1000)}`;
+    }
+    this.$('.fp-treasure').textContent = tText;
+
+    const extra = this.$('.fp-extra');
+    for (const fn of this.extraRows) fn(f, extra);
+
+    const v = fishSaleValue(f);
+    this.$('.fp-sell').innerHTML = `Sell for <span class="price">${ICONS.coin}<b>${v.coins}</b></span>` +
+      (v.pearls ? ` <span class="price">${ICONS.pearl}<b>${v.pearls}</b></span>` : '');
   }
 }

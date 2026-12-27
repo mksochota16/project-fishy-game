@@ -51,7 +51,9 @@ tests/               tests.html: a browser test runner for the sim and save logi
   - Cooldown is 4–12 hours of wall time. A rare colour variant has a 5% base chance.
 - **Treasures:** each adult drops one every 10–45 minutes of wall time, depending on species.
 - **Start:** 150 coins, 5 pearls, one baby Sunny Dotfish, two plants. Tank capacity starts at 6 fish and 6 decorations.
-- **Levels:** 30 levels with XP needed growing gently: `xp(n) = 50 · n^1.6`. Unlocks follow the tables in `data/levels.js`.
+- **Levels:** 30 levels. XP to go from level n to n+1 is `12 · n^1.3 + 20` (about 13k XP in total). XP comes from flakes eaten, treasures collected, buying, discovering species, fish growing up and selling. Each level-up gives 2 pearls, plus 5 extra every 5 levels.
+- **Treasure values:** a coin drop is worth about sellBase ÷ 7. Items sell for: shell 14, glowstone 30, gem 55, gold nugget 140. Pearls go straight to the wallet.
+- **Fish sale price:** sellBase × (0.3 + 0.7 × growth) × (0.5 + 0.5 × health). A shiny fish is worth ×3 plus 2 pearls; a legendary gives +5 pearls.
 
 ## 5. Species roster (16, all original designs)
 | # | Name | Look | Rarity | Unlock | Notes |

@@ -6,15 +6,22 @@ import { Events } from './core/events.js';
 import { rand } from './core/rng.js';
 import { SAND_Y } from './render/background.js';
 import { FISH_BOUNDS } from './render/fishArt.js';
+import { SPECIES_BY_ID } from './data/species.js';
+import { XP, TREASURES, fishCapacity, fishSaleValue } from './data/economy.js';
 import { createMotion, updateMotion, separate } from './sim/behaviour.js';
 import {
   createFish, speciesOf, fishSize, updateNeeds, feed, wantsFood, distress, HUNGRY_AT,
   STAGE_LABEL,
 } from './sim/fish.js';
 import { FoodSystem } from './sim/food.js';
+import { TreasureSystem, catchUpTreasures, resetTreasureTimers } from './sim/treasures.js';
+import { addXp } from './sim/progression.js';
 import { Toasts } from './ui/toasts.js';
 import { FishPanel } from './ui/fishPanel.js';
 import { Hud } from './ui/hud.js';
+import { TopBar } from './ui/topbar.js';
+import { ShopPanel } from './ui/shop.js';
+import { InventoryPanel } from './ui/inventory.js';
 
 const FOOD_SENSE_RADIUS = 520;   // world units a fish can notice food from
 const TAP_SLOP = 12;             // css px of movement still counted as a tap
@@ -26,6 +33,7 @@ export class Game {
     this.timeScale = timeScale;
     this.events = new Events();
     this.food = new FoodSystem();
+    this.treasures = new TreasureSystem(this);
     this.state = null;
     this.dying = [];
     this.tool = null;
@@ -33,9 +41,16 @@ export class Game {
     this.pendingHungry = [];
     this.paused = false;
     this._decorSorted = null;
+    this.panels = [];
+    this.systems = [];       // extra per-frame systems (breeding, eggs, …) registered by later modules
+    this.drawBehindFish = []; // extra draw hooks (eggs, …)
+    this.drawAboveFish = [];  // extra draw hooks (hearts, …)
 
     this.toasts = new Toasts();
-    this.panel = new FishPanel(this);
+    this.topbar = new TopBar(this);
+    this.panel = this.registerPanel(new FishPanel(this));
+    this.shop = this.registerPanel(new ShopPanel(this));
+    this.inventory = this.registerPanel(new InventoryPanel(this));
     this.hud = new Hud(this);
     this.onPanelClosed = () => { this.selectedId = null; };
 
@@ -43,30 +58,52 @@ export class Game {
     this.bindInput();
   }
 
+  // ---------- panels ----------
+
+  registerPanel(p) { this.panels.push(p); return p; }
+
+  /** Close every side panel except `keep`. */
+  closePanels(keep = null) {
+    for (const p of this.panels) if (p !== keep && p.isOpen) p.close();
+  }
+
+  /** Keep body classes in sync so toasts stay centred over the visible water. */
+  syncPanels() {
+    const open = this.panels.filter((p) => p.isOpen);
+    document.body.classList.toggle('panel-open', open.length > 0);
+    document.body.classList.toggle('panel-wide-open', open.some((p) => p.wide));
+  }
+
   // ---------- state helpers ----------
 
   fishById(id) { return this.state.fish.find((f) => f.id === id); }
 
   /** Replace the whole game state (new game, load, import, restore). */
-  loadState(state) {
-    this.panel.close();
+  loadState(state, { fresh = false } = {}) {
+    this.closePanels();
     this.state = state;
     this.food.items.length = 0;
     this.dying.length = 0;
     this.selectedId = null;
     for (const f of state.fish) f.m = createMotion(this.renderer.worldW, fishSize(f));
+    if (fresh) resetTreasureTimers(state);
     this.invalidateDecor();
+    this.events.emit('state:loaded', state);
   }
 
   get flags() { return this.state.flags; }
 
   /**
    * Real time that passed while the game was closed. Only wall-clock systems
-   * advance offline (treasures in milestone 4, breeding cooldowns in milestone 5);
-   * hunger, health, growth and eggs stay paused by design.
+   * advance offline (treasures, breeding cooldowns); hunger, health, growth and
+   * eggs stay paused by design. Returns a summary for the welcome-back message.
    */
   applyTimeAway(ms) {
     this.awayMs = ms;
+    const treasures = catchUpTreasures(this.state);
+    const summary = { ms, treasures };
+    this.events.emit('time:away', summary);
+    return summary;
   }
 
   invalidateDecor() { this._decorSorted = null; }
@@ -79,7 +116,10 @@ export class Game {
   addFish(fish) {
     fish.m = createMotion(this.renderer.worldW, fishSize(fish));
     this.state.fish.push(fish);
-    if (!this.state.discovered.includes(fish.speciesId)) this.state.discovered.push(fish.speciesId);
+    if (!this.state.discovered.includes(fish.speciesId)) {
+      this.state.discovered.push(fish.speciesId);
+      this.events.emit('species:discovered', fish.speciesId);
+    }
     this.events.emit('save:request');
     return fish;
   }
@@ -96,6 +136,88 @@ export class Game {
       this.flags.feedHint = true;
       this.toasts.show('Tap the water to sprinkle food. Hold and drag to sprinkle more!', { icon: 'food' });
     }
+    this.events.emit('tool:changed', tool);
+  }
+
+  xp(amount) { addXp(this.state, amount, this.events); }
+
+  // ---------- economy actions ----------
+
+  fishCapacity() { return fishCapacity(this.state); }
+
+  /** Check whether a species can be bought right now. Returns null or a reason. */
+  cannotBuy(sp) {
+    const p = this.state.player;
+    if (sp.breedingOnly) return 'Only from breeding';
+    if (p.level < sp.unlockLevel) return `Unlocks at level ${sp.unlockLevel}`;
+    if (this.state.fish.length >= this.fishCapacity()) return 'Your tank is full';
+    if (p.coins < (sp.price.coins || 0)) return 'Not enough coins';
+    if (p.pearls < (sp.price.pearls || 0)) return 'Not enough pearls';
+    return null;
+  }
+
+  buyFish(speciesId, sex = null) {
+    const sp = SPECIES_BY_ID[speciesId];
+    const reason = this.cannotBuy(sp);
+    if (reason) { this.toasts.show(reason, { icon: 'warn', tone: 'warn' }); return null; }
+    const p = this.state.player;
+    p.coins -= sp.price.coins || 0;
+    p.pearls -= sp.price.pearls || 0;
+    const f = this.spawn(speciesId, { growth: 0, hunger: 20, sex: sex || undefined });
+    // splash in from the surface
+    const m = f.m;
+    m.x = rand(0.25, 0.75) * this.renderer.worldW;
+    m.y = -30;
+    m.vy = 160;
+    m.ty = rand(250, 500);
+    m.tx = m.x + rand(-120, 120);
+    for (let i = 0; i < 10; i++) this.particles.spawnBubble(m.x + rand(-30, 30), 40 + rand(0, 50), rand(3, 9), i * 0.05);
+    this.state.stats.bought++;
+    this.xp(XP.buy(sp));
+    this.events.emit('fish:bought', f);
+    this.events.emit('save:request');
+    return f;
+  }
+
+  sellFish(f) {
+    const i = this.state.fish.indexOf(f);
+    if (i < 0) return;
+    const v = fishSaleValue(f);
+    this.state.fish.splice(i, 1);
+    this.state.player.coins += v.coins;
+    this.state.player.pearls += v.pearls;
+    this.state.stats.sold++;
+    this.state.stats.earned += v.coins;
+    if (this.selectedId === f.id) this.panel.close();
+    for (let k = 0; k < 8; k++) this.particles.spawnBubble(f.m.x + rand(-20, 20), f.m.y + rand(-10, 10), rand(3, 7), k * 0.04);
+    this.xp(XP.sellFish);
+    const extra = v.pearls ? ` and ${v.pearls} pearls` : '';
+    this.toasts.show(`Sold ${f.name} for ${v.coins} coins${extra}`, { icon: 'coin', tone: 'good' });
+    this.events.emit('fish:sold', f, v);
+    this.events.emit('save:request');
+  }
+
+  sellItem(kind, count) {
+    const have = this.state.inventory[kind] || 0;
+    const n = Math.min(have, count);
+    if (n <= 0) return 0;
+    const coins = n * TREASURES[kind].sell;
+    this.state.inventory[kind] = have - n;
+    if (!this.state.inventory[kind]) delete this.state.inventory[kind];
+    this.state.player.coins += coins;
+    this.state.stats.earned += coins;
+    this.events.emit('item:sold', kind, n, coins);
+    this.events.emit('save:request');
+    return coins;
+  }
+
+  collectTreasure(t) {
+    this.treasures.collect(t, this.topbar.targetFor(t.kind));
+  }
+
+  collectAll() {
+    const list = this.state.treasures.filter((t) => t.landed);
+    list.forEach((t, i) => setTimeout(() => this.collectTreasure(t), i * 60));
   }
 
   // ---------- events → feedback ----------
@@ -120,10 +242,36 @@ export class Game {
     ev.on('fish:grew', (f, stage) => {
       const msg = stage === 'adult' ? `${f.name} is all grown up!` : `${f.name} grew into a ${STAGE_LABEL[stage].toLowerCase()}!`;
       this.toasts.show(msg, { icon: 'sprout', tone: 'good' });
+      if (stage === 'adult') this.xp(XP.adult);
+      ev.emit('save:request');
     });
     ev.on('fish:died', (f) => this.killFish(f));
     ev.on('fish:renamed', () => ev.emit('save:request'));
-    ev.on('fish:grew', () => ev.emit('save:request'));
+    ev.on('fish:ate', () => this.xp(XP.eat));
+    ev.on('species:discovered', (id) => {
+      this.xp(XP.discover);
+      if (this.state.discovered.length > 1) this.toasts.show(`New species discovered: ${SPECIES_BY_ID[id].name}!`, { icon: 'star', tone: 'good' });
+    });
+    ev.on('treasure:collected', (t) => {
+      this.xp(t.kind === 'coin' ? XP.collectCoin : t.kind === 'pearl' ? XP.collectPearl : XP.collectItem);
+      ev.emit('save:request');
+    });
+    ev.on('level:up', (level, info) => {
+      this.toasts.show(`Level ${level}! You earned ${info.pearls} pearls.`, { icon: 'star', tone: 'good', ms: 5000 });
+      if (info.species.length) {
+        this.toasts.show(`New in the fish shop: ${info.species.map((s) => s.name).join(', ')}`, { icon: 'shop', tone: 'good', ms: 6000 });
+        this.flags.shopNew = true;
+        this.hud.syncBadges();
+      }
+      ev.emit('save:request');
+    });
+    ev.on('time:away', (s) => {
+      if (s.treasures > 0 && s.ms > 60000) {
+        setTimeout(() => this.toasts.show(
+          `While you were away your fish left ${s.treasures} treasure${s.treasures === 1 ? '' : 's'} on the sand.`,
+          { icon: 'chest', tone: 'good', ms: 6000 }), 600);
+      }
+    });
   }
 
   killFish(f) {
@@ -142,13 +290,18 @@ export class Game {
     const canvas = this.renderer.canvas;
     let down = null;
     canvas.addEventListener('pointerdown', (e) => {
+      if (!this.state) return;
       canvas.setPointerCapture?.(e.pointerId);
       const w = this.renderer.toWorld(e.clientX, e.clientY);
-      down = { x: e.clientX, y: e.clientY, moved: false, lastDrop: w, lastTime: performance.now() };
+      down = { x: e.clientX, y: e.clientY, moved: false, lastDrop: w, lastTime: performance.now(), handled: false };
+      // treasures always win: tapping one collects it, even with the food tool active
+      const t = this.treasures.hit(w.x, w.y);
+      if (t) { this.collectTreasure(t); down.handled = true; return; }
+      if (this.events.handle('tap:down', w, e)) { down.handled = true; return; }
       if (this.tool === 'feed') this.dropFood(w.x, w.y);
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (!down) return;
+      if (!down || down.handled) return;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) down.moved = true;
       if (this.tool === 'feed') {
         const w = this.renderer.toWorld(e.clientX, e.clientY);
@@ -162,13 +315,14 @@ export class Game {
     });
     const up = (e) => {
       if (!down) return;
-      const wasTap = !down.moved;
+      const wasTap = !down.moved && !down.handled;
       down = null;
       if (this.tool === 'feed' || !wasTap) return;
       const w = this.renderer.toWorld(e.clientX, e.clientY);
       const hit = this.hitFish(w.x, w.y);
+      if (hit && this.events.handle('fish:tapped', hit)) return; // e.g. choosing a breeding partner
       if (hit) this.select(hit);
-      else if (this.panel.isOpen) this.panel.close();
+      else this.closePanels();
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', () => { down = null; });
@@ -194,7 +348,7 @@ export class Game {
   }
 
   select(f) {
-    this.settingsPanel?.close();
+    this.closePanels(this.panel);
     this.selectedId = f.id;
     this.panel.open(f);
     this.events.emit('fish:selected', f);
@@ -236,7 +390,7 @@ export class Game {
       }
       m.foodId = target ? target.id : 0;
 
-      let override = null;
+      let override = m.goal || null; // other systems (e.g. courtship) can set a goal
       if (target) {
         const lead = target.landed ? 0 : target.vy * 0.25;
         const urgency = 1.5 + Math.min(1, f.hunger / 100) * 0.7;
@@ -254,7 +408,7 @@ export class Game {
           m.pause = rand(0.3, 0.55);
           m.pulse = 1;
           this.particles.spawnBubble(mouthX, m.y - 4, rand(2, 3.5));
-          this.events.emit('fish:ate', f);
+          this.events.emit('fish:ate', f, target);
           override = null;
         }
       }
@@ -264,6 +418,8 @@ export class Game {
     separate(this.state.fish, dt);
 
     this.food.update(dt, t);
+    this.treasures.update(dt);
+    for (const s of this.systems) s.update(dt, simDt, t);
     this.particles.update(dt, t);
 
     for (let i = this.dying.length - 1; i >= 0; i--) {
@@ -277,13 +433,14 @@ export class Game {
   /** Scene description consumed by the renderer. */
   sceneView() {
     return {
+      game: this,
       particles: this.particles,
       decorSorted: this.state ? this.decorSorted() : [],
       fish: this.state ? this.state.fish : [],
       dying: this.dying,
       food: this.food,
+      treasures: this.state ? this.treasures : null,
       selectedId: this.selectedId,
     };
   }
 }
-

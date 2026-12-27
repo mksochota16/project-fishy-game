@@ -98,13 +98,15 @@ export class Renderer {
     // unwell fish sink a little lower and bob less
     const bob = Math.sin(t * 1.7 + m.bobPhase) * 2.2 * (1 - dis * 0.7);
     ctx.translate(m.x, m.y + bob + dis * 6);
-    ctx.rotate(m.tilt * m.facing + (opts.roll || 0));
+    const upright = sp.swim === 'upright';
+    ctx.rotate(m.tilt * m.facing * (upright ? 0.25 : 1) + (opts.roll || 0));
     // cartoon turn: squash horizontally through zero, never fully invisible
     const fx = Math.sign(m.face || 1) * Math.max(0.12, Math.abs(m.face));
     ctx.scale(fx * s, s * (opts.flipY || 1));
     art(ctx, pal, {
       tail: Math.sin(m.tailPhase) * 0.32 * (1 - dis * 0.5) * (opts.dead ? 0 : 1),
       fin: m.finPhase,
+      phase: m.tailPhase,
       blink: opts.dead ? 1 : m.blink,
       t,
       sad: opts.dead ? 0 : dis,
@@ -176,6 +178,8 @@ export class Renderer {
     scene.particles.drawMotes(ctx);
 
     for (const item of scene.decorSorted) this.drawDecor(ctx, item, t);
+    for (const fn of scene.game?.drawBehindFish || []) fn(ctx, t);
+    scene.treasures?.draw(ctx, t);
     scene.food?.draw(ctx);
 
     for (const d of scene.dying || []) {
@@ -191,6 +195,8 @@ export class Renderer {
     if (selected) this.drawSelection(ctx, selected, t);
     for (const f of scene.fish) this.drawIndicator(ctx, f, t);
 
+    for (const fn of scene.game?.drawAboveFish || []) fn(ctx, t);
     scene.particles.drawBubbles(ctx);
+    scene.treasures?.drawOverlay(ctx, t);
   }
 }

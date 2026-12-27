@@ -8,12 +8,15 @@ import { SPECIES_BY_ID } from '../data/species.js';
 import { DECOR_ART } from '../render/decorArt.js';
 import { createFish, newId } from '../sim/fish.js';
 import { clamp } from '../core/util.js';
+import { TREASURES } from '../data/economy.js';
+import { SAND_Y } from '../render/background.js';
 
 export const SAVE_FORMAT = 'fishy-lagoon-save';
 export const SAVE_VERSION = 1;
 
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'variant', 'growth', 'ageSec', 'hunger', 'health',
-  'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving'];
+  'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
+  'nextTreasureAt', 'breedReadyAt', 'parents'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
 export function newGameState(now = Date.now()) {
@@ -32,7 +35,8 @@ export function newGameState(now = Date.now()) {
     treasures: [],
     inventory: {},
     discovered: ['sunny_dotfish'],
-    stats: { fed: 0, bought: 0, bred: 0, collected: 0 },
+    upgrades: { fishCap: 0, decorCap: 0 },
+    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0 },
     flags: {},
     settings: { sound: true, music: true },
     meta: { lastExportAt: null },
@@ -102,6 +106,9 @@ export function normalize(data) {
       wobbleTimer: num(f.wobbleTimer, d.wobbleTimer, 0),
       warnedHungry: !!f.warnedHungry,
       warnedStarving: !!f.warnedStarving,
+      nextTreasureAt: num(f.nextTreasureAt, 0, 0),
+      breedReadyAt: num(f.breedReadyAt, 0, 0),
+      parents: Array.isArray(f.parents) ? f.parents.slice(0, 2) : null,
     });
   }
   // a dead (health 0) fish should not be restored
@@ -132,8 +139,23 @@ export function normalize(data) {
     fish: alive,
     decor,
     eggs: Array.isArray(data.eggs) ? data.eggs : [],
-    treasures: Array.isArray(data.treasures) ? data.treasures : [],
-    inventory: data.inventory && typeof data.inventory === 'object' ? data.inventory : {},
+    treasures: (Array.isArray(data.treasures) ? data.treasures : [])
+      .filter((t) => t && TREASURES[t.kind])
+      .slice(0, 60)
+      .map((t) => ({
+        id: typeof t.id === 'string' ? t.id : newId(),
+        kind: t.kind,
+        value: Math.max(1, Math.floor(num(t.value, 1, 1, 100000))),
+        fishId: typeof t.fishId === 'string' ? t.fishId : null,
+        xf: num(t.xf, 0.5, 0, 1),
+        y: num(t.y, SAND_Y + 20, -50, 900),
+        restY: num(t.restY, SAND_Y + 20, SAND_Y, 900),
+        landed: !!t.landed,
+      })),
+    upgrades: { ...base.upgrades, ...(data.upgrades || {}) },
+    inventory: Object.fromEntries(Object.entries(data.inventory && typeof data.inventory === 'object' ? data.inventory : {})
+      .filter(([k, v]) => TREASURES[k]?.item && Number.isFinite(v) && v > 0)
+      .map(([k, v]) => [k, Math.floor(v)])),
     discovered: Array.isArray(data.discovered) ? data.discovered.filter((id) => SPECIES_BY_ID[id]) : [],
     stats: { ...base.stats, ...(data.stats || {}) },
     flags: data.flags && typeof data.flags === 'object' ? data.flags : {},
