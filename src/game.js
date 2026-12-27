@@ -13,6 +13,7 @@ import {
   createFish, speciesOf, fishSize, updateNeeds, feed, wantsFood, distress, HUNGRY_AT,
   STAGE_LABEL,
 } from './sim/fish.js';
+import { ROT_DIRT } from './sim/food.js';
 import { FoodSystem } from './sim/food.js';
 import { TreasureSystem, catchUpTreasures, resetTreasureTimers } from './sim/treasures.js';
 import { addXp } from './sim/progression.js';
@@ -80,6 +81,13 @@ export class Game {
     this.breeding = new BreedingSystem(this);
     this.tank = new Tank(this);
     this.wellbeing = new WellbeingSystem(this);
+    // uneaten food rots on the sand and feeds the algae (the filter helps)
+    this.food.onRot = () => {
+      if (!this.state) return;
+      this.state.cleanliness = Math.max(0, this.state.cleanliness - ROT_DIRT * this.wellbeing.filter);
+      this.state.flags.rotted = (this.state.flags.rotted || 0) + 1;
+      this.events.emit('food:rotted');
+    };
     new HelperSystem(this); // sets this.helpers
     new Hospital(this);     // sets this.hospital
     this.decorate = new DecorateMode(this);

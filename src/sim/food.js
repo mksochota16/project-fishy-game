@@ -17,6 +17,8 @@ for (const pf of PREMIUM_FOODS) {
 
 const MAX_FOOD = 90;
 const LIFE_ON_SAND = 25;
+/** Cleanliness lost when one piece of food rots on the sand uneaten (before the filter). */
+export const ROT_DIRT = 0.6;
 
 let nextFoodId = 1;
 
@@ -72,7 +74,7 @@ export class FoodSystem {
         if (f.y >= f.restY) { f.y = f.restY; f.landed = true; }
       } else {
         f.life -= dt;
-        if (f.life <= 0) this.items.splice(i, 1);
+        if (f.life <= 0) { this.items.splice(i, 1); this.onRot?.(f); }
       }
     }
   }

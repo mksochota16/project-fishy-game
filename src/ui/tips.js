@@ -14,6 +14,7 @@ const TIPS = {
   unhappy: 'A fish is feeling down. Feed it, play a game, and check that the tank is clean and not too crowded.',
   visitor: 'Visitors drop by now and then. Tap them; they leave on their own if you are busy.',
   stats: 'Every fish has speed, agility and stamina. They change how it does in action games, so try different fish! Tap a fish to see its stats.',
+  rot: 'Food that nobody eats rots on the sand and makes algae grow. Feed a little at a time.',
   record: 'New record! Beating a game\'s record wins a pearl, once a day for each game.',
 };
 
@@ -33,6 +34,7 @@ export class Tips {
     ev.on('visitor:arrived', () => this.show('visitor', 5000));
     ev.on('minigame:finished', (id) => { if (game.minigames.games.get(id)?.solo) this.show('stats', 2500); });
     ev.on('minigame:record', () => this.show('record', 2500));
+    ev.on('food:rotted', () => { if ((game.state.flags.rotted || 0) >= 5) this.show('rot', 300); });
     this.checkT = 5;
     game.systems.push(this);
   }

@@ -118,9 +118,12 @@ export class Renderer {
     ctx.translate(m.x, m.y + bob + dis * 6 + (m.trickY || 0));
     const upright = sp.swim === 'upright';
     ctx.rotate(m.tilt * m.facing * (upright ? 0.25 : 1) + (opts.roll || 0) + (m.roll || 0));
-    // cartoon turn: squash horizontally through zero, never fully invisible
-    const fx = Math.sign(m.face || 1) * Math.max(0.12, Math.abs(m.face));
-    ctx.scale(fx * s * (m.trickSX || 1), s * (opts.flipY || 1));
+    // turning: the body narrows to about half width (never a paper-thin sliver)
+    // and squashes a touch, so it reads as a round body rotating towards you
+    const turn = Math.min(1, Math.abs(m.face));
+    const fx = Math.sign(m.face || 1) * (0.55 + 0.45 * turn);
+    const fy = 1 - 0.06 * (1 - turn);
+    ctx.scale(fx * s * (m.trickSX || 1), fy * s * (opts.flipY || 1));
     art(ctx, pal, {
       tail: Math.sin(m.tailPhase) * 0.32 * (1 - dis * 0.5) * (opts.dead ? 0 : 1),
       fin: m.finPhase,

@@ -43,6 +43,7 @@ const game = new Game({ renderer, particles, timeScale: Math.max(1, Number(param
 if (params.has('debug')) window.__game = game;
 const store = new SaveStore();
 const saves = new SaveManager(game, store);
+if (params.has('debug')) window.__saves = saves;
 const sound = new Sound();
 game.sound = sound;
 game.welcomeBack = new WelcomeBack(game);

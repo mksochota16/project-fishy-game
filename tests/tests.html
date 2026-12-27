@@ -53,6 +53,7 @@ import { morphName, paletteFor as palFor } from '../src/render/fishArt.js';
 import { HelperSystem } from '../src/sim/helpers.js';
 import { speciesStats, fishStats } from '../src/data/stats.js';
 import { bestBuddy, BUDDY_MIN } from '../src/sim/buddy.js';
+import { FoodSystem, ROT_DIRT } from '../src/sim/food.js';
 import { recordPearl } from '../src/minigames/manager.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae } from '../src/render/algae.js';
@@ -886,6 +887,17 @@ test('glass cleaning opens whenever algae is visible', () => {
   }
   const st = newGameState(); st.cleanliness = 90;
   assert(!Glass.cannotStart({ state: st }), 'playable at 90%');
+});
+
+test('food: uneaten food rotting on the sand calls onRot once per piece', () => {
+  const food = new FoodSystem();
+  let rotted = 0;
+  food.onRot = () => rotted++;
+  food.drop(400, 200, 'flakes', 2);
+  for (let i = 0; i < 2000; i++) food.update(0.05, i * 0.05);
+  assert(food.items.length === 0, 'food gone');
+  assert(rotted === 2, `rotted ${rotted}`);
+  assert(ROT_DIRT > 0 && ROT_DIRT < 2, 'small dirt per piece');
 });
 
 for (const [name, fn] of queue) {

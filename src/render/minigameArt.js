@@ -20,7 +20,8 @@ export function drawFishAt(ctx, fishOrId, x, y, scale, face, t, opts = {}) {
   if (opts.alpha !== undefined) ctx.globalAlpha *= opts.alpha;
   ctx.translate(x, y);
   ctx.rotate((opts.roll || 0) * Math.sign(face || 1));
-  ctx.scale(Math.sign(face || 1) * Math.max(0.12, Math.abs(face || 1)) * scale, scale);
+  const turn = Math.min(1, Math.abs(face || 1));
+  ctx.scale(Math.sign(face || 1) * (0.55 + 0.45 * turn) * scale, (1 - 0.06 * (1 - turn)) * scale);
   art(ctx, pal, { tail: Math.sin(t * (opts.tailSpeed || 9)) * 0.32, fin: t * 5, phase: t * 9, blink: (t % 3.7) > 3.6 ? 1 : 0, t, sad: 0, puff: opts.puff || 0 });
   ctx.restore();
 }
