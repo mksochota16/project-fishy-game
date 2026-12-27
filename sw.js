@@ -6,7 +6,7 @@
  *   update arrives on the next launch and the game never waits for the network.
  * Bump VERSION to drop old caches.
  */
-const VERSION = 'fishy-lagoon-v2';
+const VERSION = 'fishy-lagoon-v3';
 const SHELL = ['./', './index.html', './styles.css', './src/main.js', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
