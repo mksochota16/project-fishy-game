@@ -293,3 +293,42 @@ Tuned with the economy simulator (`tests/economy-sim.html`), which plays the rea
   - New achievements: Shark escape, Swim tower, Treasure dive and Fish says scores, 10 and 25 games with one fish, and 3 stars in every game.
   - New daily tasks: "Climb 30 m in Swim tower" and "Beat a personal best".
 - **Economy check.** In the simulator the bot rotates through all 12 games. Level 50 still takes 49–57 h of play, and record pearls add about 50 over the whole game.
+
+## Playtest update (December 2026)
+Decided after a phone playtest. **This section overrides older numbers above where they differ.** Existing saves must keep working, so the save format is now version 3 and every older save is upgraded on load.
+
+### Faster pace, game about 30 h of play
+- Every in-game wait is roughly 10× shorter:
+  - **Growth:** 3–20 min of play (never over 20).
+  - **Eggs:** hatch in 1–4 min.
+  - **Breeding rest:** 20–60 min.
+  - **Other timers:** contests every 20 min, Spa every 15 min, minigame half-reward window 3 min, visitors every 4–8 min of play, premium food effects 5–10 min.
+- **Treasures drop about 3× as often, each worth about a third.** Income per hour stays on the same price curve. Shells, glowstones, gems and nuggets sell for 5 / 10 / 18 / 47; old saves get their bag items tripled, so nothing loses value.
+- **Hunger stays as before:** hungry after about 30 min of play, death from starving after about 1.5 h. Offline rules are unchanged.
+- **Level 50 takes about 30 h of play.** It is tuned with `tests/economy-sim.html`.
+
+### Bigger fish, multiple tanks
+- **Fish are drawn twice as big** in the tank (`FISH_SCALE`). Sizes shown in cm are unchanged.
+- **Turning:** a turning fish narrows only to about half width, instead of a sliver.
+- **Up to 4 tanks.** Each has its own fish, decorations, theme, algae, eggs, treasures and capacity: 5 → 7 → 9 → 12 → 15 fish and 6 → 20 decorations.
+  - Extra tanks cost 2,500 coins + 8 pearls (level 8), 7,000 + 20 (level 20) and 15,000 + 40 (level 35). A new tank comes with two plants.
+  - Switch tanks with the arrows on the tank pill in the top bar. Tap its name to jump to a tank or rename it.
+  - Move a fish from its card ("Move to another tank"). Fish keep everything when moved.
+- **A tank you are not looking at rests as if the game were closed:** hunger, growth and eggs pause; treasures (up to the away cap) and breeding rest keep going. Arriving at a tank collects what piled up.
+- **Old saves:** the old tank becomes tank 1.
+  - If it held more fish (or bought room) than one tank fits, extra tanks are given for free. Each species stays together, room never shrinks, and spare decorations go to the next tank or storage.
+  - A one-time notice explains the change.
+
+### Breeding guide
+- **When it appears:** the first time a grown-up, healthy, fed, happy, rested male and female of one species are in the tank. It is offered to existing players too.
+- **What it does:** Pip walks the player through the four steps: tap a fish, "Find a partner", tap the partner, then eggs.
+- It can be skipped, and Settings has "Show the breeding guide".
+
+### Light chase, redesigned
+- The tank goes dark and the player carries a lantern that floats about 115 units **above the finger**, so a thumb never hides it.
+- **Plankton:** glowing plankton drifts in and fades after 6–7.5 s. Fish only notice plankton inside the lantern's light. Small clusters are worth 1, big ones 3. Different fish eating in a row build a combo.
+- **Bonus goal:** each round has one bonus goal worth 5: feed 3 different fish, catch a big cluster, make a ×3 combo, or catch 10.
+
+### Overfeeding
+- **Rotting food:** food that rots on the sand uneaten lowers cleanliness by 0.6 per piece (less with the water filter). A one-time tip explains it after 5 pieces rot.
+- **Helpers don't count:** food dropped by the auto-feeder never counts as overfeeding.

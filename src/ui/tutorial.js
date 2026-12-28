@@ -6,7 +6,8 @@
  * decorate mode.
  */
 import { giftTreasure } from '../sim/treasures.js';
-import { SPECIES } from '../data/species.js';
+import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
+import { breedStatus, readyPartners } from '../sim/breeding.js';
 
 const PIP = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <path d="M10 32 2 22v20z" fill="#ff9a3c"/>
@@ -43,10 +44,14 @@ export class Tutorial {
     this.el.querySelector('.tut-next').addEventListener('click', () => this.next());
     document.body.appendChild(this.el);
     game.drawAboveFish.push((ctx, t) => this.drawRing(ctx, t));
+    // the breeding guide starts by itself the first time a pair is ready
+    this.breedCheck = 4;
+    game.systems.push({ update: (dt) => this.watchForPair(dt) });
 
     const g = game;
     const firstFish = () => g.state.fish[0];
-    this.steps = [
+    this.flag = 'tutorialDone';
+    this.mainSteps = this.steps = [
       {
         text: () => `Hi, I'm Pip! Welcome to your lagoon. This is ${firstFish()?.name || 'your fish'}. Tap them to say hello.`,
         ring: firstFish,
@@ -113,8 +118,81 @@ export class Tutorial {
 
   get active() { return this.i >= 0; }
 
+  watchForPair(dt) {
+    const g = this.game, st = g.state;
+    if (!st || this.active || st.flags.breedGuideDone || !st.flags.tutorialDone) return;
+    this.breedCheck -= dt;
+    if (this.breedCheck > 0) return;
+    this.breedCheck = 3;
+    if (g.minigames?.active || g.decorate?.active || g.breeding?.pairing || g.breeding?.courtships?.length) return;
+    if (g.panels.some((p) => p.isOpen) || document.querySelector('.overlay')) return;
+    const pair = Tutorial.readyPair(st);
+    if (pair) this.startBreeding(pair);
+  }
+
+  /** Settings: replay the breeding guide (needs a ready pair). */
+  replayBreeding() {
+    const pair = Tutorial.readyPair(this.game.state);
+    if (pair) this.startBreeding(pair);
+    else this.game.toasts.show('The breeding guide starts when a grown-up male and female of the same species are healthy, fed, happy and rested.', { icon: 'heart', ms: 6000 });
+  }
+
+  /** A ready male and female of one species on screen, or null. */
+  static readyPair(state) {
+    for (const a of state.fish) {
+      if (a.sex !== 'm' || !breedStatus(a).ready) continue;
+      const b = readyPartners(state, a).find((o) => o.speciesId === a.speciesId);
+      if (b) return [a, b];
+    }
+    return null;
+  }
+
+  /** Short guided walk-through of breeding, for a ready pair [a, b]. */
+  startBreeding(pair) {
+    if (!this.game.state || this.active) return;
+    const g = this.game;
+    const [a, b] = pair;
+    const sp = SPECIES_BY_ID[a.speciesId];
+    const alive = (f) => (f && g.fishById(f.id) ? f : null);
+    let first = a; // whichever of the two the player taps first
+    const other = () => (first === a ? b : a);
+    this.flag = 'breedGuideDone';
+    this.steps = [
+      {
+        text: () => `Look! ${a.name} and ${b.name} are a grown-up ${sp.name} pair, healthy, fed and happy. They could have babies! Tap ${a.name}.`,
+        ring: () => alive(a),
+        enter: () => { g.closePanels(); g.setTool(null); },
+        until: 'fish:selected',
+        check: (f) => { if (f === a || f === b) { first = f; return true; } return false; },
+      },
+      {
+        text: () => 'Their card has a Breeding row. Press “Find a partner”.',
+        glow: () => document.querySelector('.fp-pair'),
+        enter: () => setTimeout(() => document.querySelector('.fp-pair')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250),
+        until: 'breed:choosing',
+      },
+      {
+        text: () => `Now tap ${other().name}. Fish that are ready to pair show a pink heart.`,
+        ring: () => alive(other()),
+        until: 'breed:courting',
+      },
+      {
+        text: () => 'They are falling in love! Soon they lay eggs on the sand, which hatch while you play. Parents rest for a while afterwards. Some rare fish only hatch from special pairs: check the Fishdex for hints.',
+        button: 'Lovely!',
+        last: true,
+      },
+    ];
+    this.begin();
+  }
+
   start() {
     if (!this.game.state) return;
+    this.flag = 'tutorialDone';
+    this.steps = this.mainSteps;
+    this.begin();
+  }
+
+  begin() {
     this.game.closePanels();
     this.i = -1;
     document.body.classList.add('tutorial-on');
@@ -134,6 +212,7 @@ export class Tutorial {
     nextBtn.hidden = !s.button;
     nextBtn.textContent = s.button || '';
     this.el.querySelector('.tut-skip').hidden = !!s.last;
+    this.el.querySelector('.tut-skip').textContent = this.flag === 'tutorialDone' ? 'Skip tutorial' : 'Skip';
     this.glowEl = s.glow?.() || null;
     this.glowEl?.classList.add('tut-glow');
     if (s.until) {
@@ -161,11 +240,11 @@ export class Tutorial {
     document.body.classList.remove('tutorial-on');
     const st = this.game.state;
     if (st) {
-      st.flags.tutorialDone = true;
+      st.flags[this.flag] = true;
       this.game.events.emit('save:request');
     }
-    if (skipped) this.game.toasts.show('Tutorial skipped. You can replay it any time from Settings.', { icon: 'star' });
-    this.game.events.emit('tutorial:done', skipped);
+    if (skipped) this.game.toasts.show(this.flag === 'tutorialDone' ? 'Tutorial skipped. You can replay it any time from Settings.' : 'You can replay the breeding guide from Settings.', { icon: 'star' });
+    this.game.events.emit(this.flag === 'tutorialDone' ? 'tutorial:done' : 'breedguide:done', skipped);
   }
 
   drawRing(ctx, t) {
@@ -175,7 +254,7 @@ export class Tutorial {
     if (s.ring) {
       const f = s.ring();
       if (!f) return;
-      x = f.m.x; y = f.m.y; r = 40 + 40 * f.m.size;
+      x = f.m.x; y = f.m.y; r = 30 + 26 * f.m.size;
     } else if (s.ringTreasure && this.gift && this.game.state.treasures.includes(this.gift)) {
       x = this.gift.xf * this.game.renderer.worldW; y = this.gift.y - 10; r = 46;
     } else return;

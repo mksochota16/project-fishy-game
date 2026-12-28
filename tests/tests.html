@@ -54,6 +54,7 @@ import { HelperSystem } from '../src/sim/helpers.js';
 import { speciesStats, fishStats } from '../src/data/stats.js';
 import { bestBuddy, BUDDY_MIN } from '../src/sim/buddy.js';
 import { FoodSystem, ROT_DIRT } from '../src/sim/food.js';
+import { Tutorial } from '../src/ui/tutorial.js';
 import { allFish, swapTank, addTank, moveFishTo, tankCount, tankFishCap, splitIntoTanks, MAX_TANKS } from '../src/sim/tanks.js';
 import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from '../src/data/economy.js';
 import { recordPearl } from '../src/minigames/manager.js';
@@ -93,7 +94,8 @@ test('tiny baby gets hungry later (~40 min) than a big adult (~24 min)', () => {
   const big = averageFish('pearlback_grouper', 1);
   const tb = simUntil(baby, (x) => x.hunger >= HUNGRY_AT) / 60;
   const tg = simUntil(big, (x) => x.hunger >= HUNGRY_AT) / 60;
-  near(tb, 40, 3, 'baby minutes');
+  // babies grow up within minutes now, so the baby catches up in size on the way
+  assert(tb > tg + 8, `baby ${tb.toFixed(1)} min vs grouper ${tg.toFixed(1)} min`);
   near(tg, 24, 2, 'grouper minutes');
 });
 
@@ -123,7 +125,7 @@ test('appetite randomness: fish differ by up to ±20%', () => {
 test('growth stages: baby → juvenile at 30%, adult at 100%', () => {
   const f = averageFish('sunny_dotfish', 0);
   assert(stageOf(f) === 'baby', 'starts baby');
-  near(secondsToNextStage(f) / 60, 18, 0.1, 'minutes to juvenile (60 min × 30%)');
+  near(secondsToNextStage(f) / 60, SPECIES_BY_ID.sunny_dotfish.growthMin * 0.3, 0.05, 'minutes to juvenile (30% of growth)');
   f.growth = 0.3; assert(stageOf(f) === 'juvenile', 'juvenile at 0.3');
   f.growth = 1; assert(stageOf(f) === 'adult', 'adult at 1');
   assert(secondsToNextStage(f) === null, 'adult has no next stage');
@@ -279,7 +281,7 @@ test('XP curve: steady climb to level 50 (tuned with tests/economy-sim.html)', (
     assert(xpToNext(l + 1) >= xpToNext(l), `level ${l + 1} needs less XP than ${l}`);
     total += xpToNext(l);
   }
-  assert(total > 60000 && total < 95000, `total ${total}`);
+  assert(total > 40000 && total < 60000, `total ${total} (about 30 h of play)`);
 });
 
 test('offline treasures: follow elapsed time and respect caps', () => {
@@ -460,7 +462,7 @@ test('premium food: packs, portions and effects', () => {
   assert(!g.tank.usePortion('shrimp') && !st.foods.shrimp, 'ran out');
   const f = st.fish[0];
   g.tank.applyFoodEffect(f, 'shrimp');
-  assert(f.growUntil > Date.now() + 19 * 60000, 'growth boost set');
+  assert(f.growUntil > Date.now() + 4.5 * 60000, 'growth boost set');
   const g0 = f.growth;
   const f2 = createFish('sunny_dotfish', { growth: g0, hunger: 0 });
   updateNeeds(f, 60); updateNeeds(f2, 60);
@@ -778,8 +780,21 @@ test('economy: pricier shop fish earn more and pay back in 0.8-4 h', () => {
   assert(incomePerHour(top) > 20 * incomePerHour(bottom), 'the priciest fish earns far more than the cheapest');
 });
 
-test('economy: growth is at most 6 h of play for every species', () => {
-  for (const sp of SPECIES) assert(sp.growthMin > 0 && sp.growthMin <= 360, `${sp.id} grows in ${sp.growthMin} min`);
+test('pace: adults in at most 20 min of play, eggs in 1-4 min, rest 20-60 min', () => {
+  for (const sp of SPECIES) {
+    assert(sp.growthMin >= 3 && sp.growthMin <= 20, `${sp.id} grows in ${sp.growthMin} min`);
+    assert(sp.hatchMin >= 1 && sp.hatchMin <= 4, `${sp.id} hatches in ${sp.hatchMin} min`);
+    assert(sp.cooldownH * 60 >= 19.9 && sp.cooldownH * 60 <= 60.1, `${sp.id} rests ${sp.cooldownH * 60} min`);
+  }
+});
+
+test('save v2 → v3: bag items are tripled (they sell for a third now)', () => {
+  const st = newGameState();
+  const raw = JSON.parse(JSON.stringify(serialize(st)));
+  raw.version = 2; delete raw.tanks; delete raw.activeTank;
+  raw.inventory = { shell: 4, gem: 2 };
+  const back = normalize(migrate(raw)).state;
+  assert(back.inventory.shell === 12 && back.inventory.gem === 6, JSON.stringify(back.inventory));
 });
 
 test('economy: away-cap grows with the tank; piles respect caps', () => {
@@ -962,20 +977,17 @@ test('tanks: a multi-tank save survives a round trip, on any tank', () => {
   assert(allFish(back).length === 3, 'three fish in total');
 });
 
-test('tanks: a tank you are not looking at is paused', () => {
+test('tanks: another tank rests like a closed game (needs paused, real-time timers run)', () => {
   const st = newGameState();
   const now = 1_000_000_000;
   addTank(st, now - 60_000);
-  const f = createFish('moon_disc', { growth: 1 });
-  f.breedReadyAt = now - 50_000;       // 10 s of rest left when the tank was left
-  f.nextTreasureAt = now - 30_000;     // 30 s until treasure when left
+  const f = createFish('moon_disc', { growth: 0.5, hunger: 40 });
+  f.breedReadyAt = now - 50_000;
   st.tanks[1].fish.push(f);
-  st.tanks[1].leftAt = now - 60_000;
   swapTank(st, 1, now);
-  assert(st.fish[0] === f, 'tank 2 on screen');
-  assert(f.breedReadyAt === now + 10_000, `rest left unchanged: ${f.breedReadyAt - now}`);
-  assert(f.nextTreasureAt === now + 30_000, `treasure timer unchanged: ${f.nextTreasureAt - now}`);
-  assert(st.tanks[0].fish.length === 1 && st.tanks[0].leftAt === now, 'tank 1 stored and paused');
+  assert(st.fish[0] === f && f.growth === 0.5 && f.hunger === 40, 'needs and growth untouched');
+  assert(f.breedReadyAt === now - 50_000, 'rest kept counting in real time');
+  assert(st.tanks[0].fish.length === 1 && st.tanks[0].leftAt === now, 'tank 1 stored');
 });
 
 test('tanks: moving fish respects room; extra tanks stop at 4', () => {
@@ -999,6 +1011,19 @@ test('tanks: splitting old saves never shrinks room', () => {
     assert(room >= oldFish, `room ${room} >= ${oldFish}`);
     assert(tanks.reduce((a, t) => a + t.fish.length, 0) === n, 'all fish placed');
   }
+});
+
+test('breeding guide: finds a ready male + female of one species', () => {
+  const st = newGameState();
+  st.fish = [createFish('moon_disc', { growth: 1, sex: 'm', hunger: 10 }), createFish('stripe_dart', { growth: 1, sex: 'f', hunger: 10 })];
+  assert(Tutorial.readyPair(st) === null, 'different species: no pair');
+  st.fish.push(createFish('moon_disc', { growth: 0.5, sex: 'f', hunger: 10 }));
+  assert(Tutorial.readyPair(st) === null, 'baby is not ready');
+  st.fish[2].growth = 1;
+  const p = Tutorial.readyPair(st);
+  assert(p && p[0] === st.fish[0] && p[1] === st.fish[2], 'the moon disc pair');
+  st.fish[2].hunger = 80;
+  assert(Tutorial.readyPair(st) === null, 'hungry partner is not ready');
 });
 
 for (const [name, fn] of queue) {

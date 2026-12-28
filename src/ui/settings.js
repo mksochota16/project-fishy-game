@@ -72,6 +72,7 @@ export class SettingsPanel {
       <section class="set-section">
         <h3>Help</h3>
         <button class="btn btn-ghost st-tutorial">Replay the tutorial</button>
+        <button class="btn btn-ghost st-breedguide">Show the breeding guide</button>
       </section>
       <section class="set-section">
         <h3>Start over</h3>
@@ -99,6 +100,7 @@ export class SettingsPanel {
     });
     this.$('.st-install').addEventListener('click', () => { this.close(); this.game.keeper.askInstall(); });
     this.$('.st-tutorial').addEventListener('click', () => { this.close(); this.game.tutorial?.start(); });
+    this.$('.st-breedguide').addEventListener('click', () => { this.close(); this.game.tutorial?.replayBreeding(); });
     this.timer = null;
   }
 

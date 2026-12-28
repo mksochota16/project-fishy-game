@@ -152,10 +152,10 @@ export class HelperSystem {
     }
     const w = game.renderer.worldW;
     if (this.tier('timer')) {
-      for (const f of hungry.slice(0, 5)) game.food.drop(clamp(f.m.x, 40, w - 40), 40, type, type === 'flakes' ? 2 : 1);
+      for (const f of hungry.slice(0, 5)) game.food.drop(clamp(f.m.x, 40, w - 40), 40, type, type === 'flakes' ? 2 : 1, true);
     } else {
       const n = Math.min(4, Math.ceil(hungry.length / 2) + 1);
-      for (let i = 0; i < n; i++) game.food.drop(w * (0.15 + Math.random() * 0.7), 40, type, type === 'flakes' ? 3 : 1);
+      for (let i = 0; i < n; i++) game.food.drop(w * (0.15 + Math.random() * 0.7), 40, type, type === 'flakes' ? 3 : 1, true);
     }
     game.events.emit('autofeeder:fed', hungry.length);
   }

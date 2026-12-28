@@ -218,6 +218,8 @@ function devHooks() {
     }
     if (params.has('foods')) st.foods = { shrimp: 5, krill: 3, golden: 2 };
     if (params.has('clean')) st.cleanliness = Number(params.get('clean'));
+    if (params.has('breedGuide')) setTimeout(() => game.tutorial.replayBreeding(), 300);
+    if (params.has('breedStep')) setTimeout(() => { const p = game.tutorial.constructor.readyPair(game.state); game.tutorial.startBreeding(p); for (let k = 0; k < Number(params.get('breedStep')); k++) game.tutorial.next(); if (params.get('breedStep') === '1') game.select(p[0]); }, 300);
     if (params.has('tank')) { st.flags.tanksGiven = 0; game.switchTank(Number(params.get('tank'))); }
     if (params.has('happy')) {
       // happy=N for all fish, or happy=a,b,c per fish
@@ -280,7 +282,7 @@ function devHooks() {
           game.update(1 / 30, s);
           if (!demo || mg.phase !== 'play') continue;
           const g = mg.active;
-          if (mid === 'chase') { const p = { x: W / 2 + Math.cos(s * 1.4) * W * 0.3, y: 400 + Math.sin(s * 2.1) * 150 }; s < 1 / 29 ? mg.down(p) : mg.move(p); }
+          if (mid === 'chase') { const q = [...g.plankton].sort((u, v) => (v.big - u.big) || (Math.hypot(u.x - g.orb.x, u.y - g.orb.y) - Math.hypot(v.x - g.orb.x, v.y - g.orb.y)))[0]; const p = q ? { x: q.x, y: q.y + 115 } : { x: W / 2, y: 500 }; s < 1 / 29 ? mg.down(p) : mg.move(p); }
           if (mid === 'bubbles' && g.bubbles.length && Math.round(s * 30) % 9 === 0) mg.down({ x: g.bubbles[0].x, y: g.bubbles[0].y });
           if (mid === 'hoops') { const r = g.rings[g.next]; if (r) { (s < 1 / 29 ? mg.down : mg.move).call(mg, { x: r.x, y: r.y }); } }
           if (mid === 'catch') { const it = g.items.filter((i) => i.kind !== 'pebble').sort((a, b) => b.y - a.y)[0]; if (it) mg.move({ x: it.x, y: 600 }); }

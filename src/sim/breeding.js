@@ -146,6 +146,7 @@ export class BreedingSystem {
     this.game.setTool(null);
     this.banner.querySelector('.pb-text').textContent = `Choose a partner for ${f.name}: tap a fish with a pink heart`;
     this.banner.classList.add('show');
+    this.game.events.emit('breed:choosing', f);
   }
 
   cancelPairing() {
@@ -184,6 +185,7 @@ export class BreedingSystem {
       y: Math.min(SAND_Y - 120, Math.max(220, (a.m.y + b.m.y) / 2)),
     };
     this.courtships.push({ a, b, t: 0, meet });
+    this.game.events.emit('breed:courting', a, b);
     this.game.toasts.show(`${a.name} and ${b.name} are falling in love…`, { icon: 'heart', tone: 'good' });
   }
 

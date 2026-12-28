@@ -26,7 +26,8 @@ export class FoodSystem {
   constructor() { this.items = []; }
 
   /** Drop a small pinch of food at world position (x, y). Returns number dropped. */
-  drop(x, y, type = 'flakes', count = 3) {
+  /** `auto`: dropped by a helper, so it never counts as overfeeding when it rots. */
+  drop(x, y, type = 'flakes', count = 3, auto = false) {
     const def = FOODS[type];
     let n = 0;
     for (let i = 0; i < count && this.items.length < MAX_FOOD; i++) {
@@ -48,6 +49,7 @@ export class FoodSystem {
         sink: def.sink * rand(0.85, 1.15),
         restY: SAND_Y - 2 + rand(0, 16),
         landed: false,
+        auto,
         life: LIFE_ON_SAND,
         age: 0,
       });
