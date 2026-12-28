@@ -10,7 +10,7 @@ import { SPECIES_BY_ID } from './data/species.js';
 import { XP, TREASURES, fishCapacity, fishSaleValue } from './data/economy.js';
 import { createMotion, updateMotion, separate } from './sim/behaviour.js';
 import {
-  createFish, speciesOf, fishSize, drawSize, updateNeeds, feed, wantsFood, distress, HUNGRY_AT,
+  createFish, speciesOf, fishSize, drawSize, youthOf, updateNeeds, feed, wantsFood, distress, HUNGRY_AT,
   STAGE_LABEL,
 } from './sim/fish.js';
 import { ROT_DIRT } from './sim/food.js';
@@ -346,6 +346,7 @@ export class Game {
       const msg = stage === 'adult' ? `${f.name} is all grown up!` : `${f.name} grew into a ${STAGE_LABEL[stage].toLowerCase()}!`;
       this.toasts.show(msg, { icon: 'sprout', tone: 'good' });
       if (stage === 'adult') { this.xp(XP.adult); this.state.stats.grown++; }
+      if (f.m) f.m.pulse = 1;
       ev.emit('save:request');
     });
     ev.on('fish:died', (f) => this.killFish(f));
@@ -535,7 +536,7 @@ export class Game {
         }
       }
 
-      updateMotion(m, sp, dt, { worldW, t, energy, override });
+      updateMotion(m, sp, dt, { worldW, t, energy, override, youth: youthOf(f) });
     }
     separate(this.state.fish, dt);
 

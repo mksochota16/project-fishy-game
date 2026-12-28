@@ -1,5 +1,5 @@
 /**
- * Visitors and events: every 8–15 minutes of play something drops by.
+ * Visitors and events: every 6–12 minutes of play something drops by.
  *  - a drifting treasure chest     - a wild school passing through
  *  - a golden bubble storm         - a lost baby asking to stay
  *  - a travelling merchant with special goods
@@ -35,7 +35,7 @@ export class VisitorSystem {
     game.visitors = this;
     game.systems.push(this);
     game.drawAboveFish.push((ctx, t) => this.draw(ctx, t));
-    this.timer = rand(4, 8) * 60;
+    this.timer = rand(6, 12) * 60;
     this.active = null;
     game.events.on('tap:down', (w) => this.tap(w));
   }
@@ -61,7 +61,7 @@ export class VisitorSystem {
 
   finish() {
     this.active = null;
-    this.timer = rand(4, 8) * 60;
+    this.timer = rand(6, 12) * 60;
   }
 
   start(id) {

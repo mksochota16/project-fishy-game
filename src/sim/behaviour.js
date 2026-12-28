@@ -166,7 +166,7 @@ export function updateMotion(m, species, dt, env) {
   const speedRatio = clamp(sp / (species.speed || 50), 0, 2);
   m.tilt = jelly ? 0 : damp(m.tilt, clamp(Math.atan2(m.vy, Math.abs(m.vx) + 20) * 0.6, -0.45, 0.45), 4, dt);
   if (m.puffT > 0) { m.puffT -= dt; m.puff = Math.min(1, (m.puff || 0) + dt * 5); } else if (m.puff) m.puff = Math.max(0, m.puff - dt * 1.2);
-  m.tailPhase += dt * (2.2 + speedRatio * 9) * (0.6 + 0.4 * energy);
+  m.tailPhase += dt * (2.2 + speedRatio * 9) * (0.6 + 0.4 * energy) * (1 + 0.6 * (env.youth || 0));
   m.finPhase += dt * (3 + speedRatio * 3);
 
   // blinking

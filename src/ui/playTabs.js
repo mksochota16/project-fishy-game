@@ -52,7 +52,7 @@ export function renderContests(el, game) {
   const st = game.state;
   const intro = document.createElement('p');
   intro.className = 'play-intro';
-  intro.textContent = 'Enter a grown-up fish. Win first place to earn a trophy and move up a tier. One entry per contest every 20 minutes.';
+  intro.textContent = 'Enter a grown-up fish. Win first place to earn a trophy and move up a tier. One entry per contest every 30 minutes.';
   el.appendChild(intro);
   for (const c of CONTESTS) {
     const card = document.createElement('section');
@@ -160,7 +160,7 @@ export function showContest(game, res) {
     box.querySelector('.cs-place').textContent = `${res.fish.name}: ${placeWord}`;
     box.querySelector('.cs-board').innerHTML = res.all.map((x) => `<li class="${x.you ? 'you' : ''}"><span></span><b>${Math.round(x.score)}</b></li>`).join('');
     box.querySelectorAll('.cs-board span').forEach((s, i) => { const x = res.all[i]; s.textContent = `${x.name} (${SPECIES_BY_ID[x.speciesId].name})`; });
-    box.querySelector('.cs-prize').innerHTML = bits.length ? bits.join(' ') : `No prize this time, but ${res.fish.name} had a great day out. Try again in 20 minutes!`;
+    box.querySelector('.cs-prize').innerHTML = bits.length ? bits.join(' ') : `No prize this time, but ${res.fish.name} had a great day out. Try again in 30 minutes!`;
     box.hidden = false;
     const done = overlay.querySelector('.cs-done');
     done.hidden = false;

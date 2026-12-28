@@ -201,7 +201,7 @@ export function renderFoodTab(panel) {
     const spa = document.createElement('li');
     spa.className = 'item-row';
     spa.innerHTML = `<span class="item-icon icon-box med-icon">${ICONS.sparkle}</span>
-      <div class="item-info"><b>Spa day</b><small class="desc">Every fish gets pampered: fun fills right up. Once every 15 minutes.</small></div>
+      <div class="item-info"><b>Spa day</b><small class="desc">Every fish gets pampered: fun fills right up. Once every 22 minutes.</small></div>
       <div class="item-actions item-actions-col"></div>`;
     liveButton(panel, spa.querySelector('.item-actions'), () => ({ price: { coins: spaPrice(st) }, reason: spaBlocked(st) }), () => {
       if (spaDay(g)) g.toasts.show('Spa day! Your fish are having a wonderful time.', { icon: 'sparkle', tone: 'good' });

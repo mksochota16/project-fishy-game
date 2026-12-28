@@ -4,8 +4,9 @@
  */
 import { WORLD_H, SAND_Y, THEMES, renderBackdrop, drawLightBands } from './background.js';
 import { DECOR_ART } from './decorArt.js';
-import { FISH_ART, paletteFor, palePalette, FISH_BOUNDS } from './fishArt.js';
-import { distress, HUNGRY_AT } from '../sim/fish.js';
+import { FISH_ART, paletteFor, palePalette, youngPalette, FISH_BOUNDS } from './fishArt.js';
+import { distress, HUNGRY_AT, youthOf } from '../sim/fish.js';
+import { setEyeScale } from './fishKit.js';
 import { TAU } from '../core/util.js';
 import { drawSymptoms } from '../sim/illness.js';
 
@@ -109,21 +110,28 @@ export class Renderer {
     if (!art) return;
     const dis = distress(fish);
     const key = `${sp.art}|${sp.palette || ''}|${fish.morph || 0}|${fish.shiny ? 1 : 0}`;
-    const pal = palePalette(paletteFor(sp, fish.morph || 0, fish.shiny), key, opts.dead ? 1 : dis);
+    const youth = youthOf(fish);
+    let pal = paletteFor(sp, fish.morph || 0, fish.shiny);
+    // young fish: pastel colours that deepen as they grow; full colour only as adults
+    if (youth > 0) pal = youngPalette(pal, key, 0.15 + 0.3 * youth);
+    pal = palePalette(pal, key + '|y' + Math.round(youth * 10), opts.dead ? 1 : dis);
     const s = m.size * 0.9 * (1 + m.pulse * 0.08);
     ctx.save();
     if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
     // unwell fish sink a little lower and bob less
-    const bob = Math.sin(t * 1.7 + m.bobPhase) * 2.2 * (1 - dis * 0.7);
+    // young fish bob more and wobble as they swim
+    const bob = Math.sin(t * 1.7 + m.bobPhase) * (2.2 + 3 * youth) * (1 - dis * 0.7);
+    const wobble = Math.sin(t * 6 + m.bobPhase) * 0.09 * youth;
     ctx.translate(m.x, m.y + bob + dis * 6 + (m.trickY || 0));
     const upright = sp.swim === 'upright';
-    ctx.rotate(m.tilt * m.facing * (upright ? 0.25 : 1) + (opts.roll || 0) + (m.roll || 0));
+    ctx.rotate(m.tilt * m.facing * (upright ? 0.25 : 1) + (opts.roll || 0) + (m.roll || 0) + wobble);
     // turning: the body narrows to about half width (never a paper-thin sliver)
     // and squashes a touch, so it reads as a round body rotating towards you
     const turn = Math.min(1, Math.abs(m.face));
     const fx = Math.sign(m.face || 1) * (0.55 + 0.45 * turn);
     const fy = 1 - 0.06 * (1 - turn);
     ctx.scale(fx * s * (m.trickSX || 1), fy * s * (opts.flipY || 1));
+    setEyeScale(1 + 0.45 * youth);
     art(ctx, pal, {
       tail: Math.sin(m.tailPhase) * 0.32 * (1 - dis * 0.5) * (opts.dead ? 0 : 1),
       fin: m.finPhase,
@@ -133,6 +141,7 @@ export class Renderer {
       sad: opts.dead ? 0 : dis,
       puff: m.puff || 0,
     });
+    setEyeScale(1);
     if (fish.illness) drawSymptoms(ctx, fish, FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 }, t);
     if (sp.crown) drawCrown(ctx, FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 }, t);
     ctx.restore();

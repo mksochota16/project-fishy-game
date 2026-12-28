@@ -24,7 +24,12 @@ export function circle(ctx, color, x, y, r) {
  * Big cartoon eye: white sclera, dark pupil looking forward, glint.
  * `sad` (0..1) lowers a droopy eyelid in `lid` colour for unwell fish.
  */
+let eyeScale = 1;
+/** Young fish get bigger eyes: set before drawing a fish, reset to 1 after. */
+export function setEyeScale(k) { eyeScale = k; }
+
 export function eye(ctx, x, y, r, blink = 0, sad = 0, lid = '#888') {
+  r *= eyeScale;
   const open = 1 - blink * 0.92;
   fillEll(ctx, '#ffffff', x, y, r, r * open);
   if (open > 0.35) {

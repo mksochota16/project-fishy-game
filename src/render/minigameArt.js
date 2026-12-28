@@ -5,8 +5,9 @@
  * Everything faces right; pass a negative face to mirror.
  */
 import { TAU } from '../core/util.js';
-import { fillEll, circle, eye } from './fishKit.js';
-import { FISH_ART, paletteFor } from './fishArt.js';
+import { fillEll, circle, eye, setEyeScale } from './fishKit.js';
+import { FISH_ART, paletteFor, youngPalette } from './fishArt.js';
+import { youthOf } from '../sim/fish.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 
 /** Draw a fish (state object or species id) centred at x, y. */
@@ -15,14 +16,18 @@ export function drawFishAt(ctx, fishOrId, x, y, scale, face, t, opts = {}) {
   const sp = SPECIES_BY_ID[f ? f.speciesId : fishOrId];
   const art = sp && FISH_ART[sp.art];
   if (!art) return;
-  const pal = paletteFor(sp, f?.morph || opts.morph || 0, f?.shiny || false);
+  const youth = youthOf(f);
+  let pal = paletteFor(sp, f?.morph || opts.morph || 0, f?.shiny || false);
+  if (youth > 0) pal = youngPalette(pal, `${sp.art}|${sp.palette || ''}|${f.morph || 0}|${f.shiny ? 1 : 0}`, 0.15 + 0.3 * youth);
   ctx.save();
   if (opts.alpha !== undefined) ctx.globalAlpha *= opts.alpha;
   ctx.translate(x, y);
   ctx.rotate((opts.roll || 0) * Math.sign(face || 1));
   const turn = Math.min(1, Math.abs(face || 1));
   ctx.scale(Math.sign(face || 1) * (0.55 + 0.45 * turn) * scale, (1 - 0.06 * (1 - turn)) * scale);
+  setEyeScale(1 + 0.45 * youth);
   art(ctx, pal, { tail: Math.sin(t * (opts.tailSpeed || 9)) * 0.32, fin: t * 5, phase: t * 9, blink: (t % 3.7) > 3.6 ? 1 : 0, t, sad: 0, puff: opts.puff || 0 });
+  setEyeScale(1);
   ctx.restore();
 }
 

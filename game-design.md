@@ -261,7 +261,7 @@ Small decisions made while building, on top of the confirmed design above:
 - **Day and night.** Dark from about 21:30 to 04:30 with a ramp at dusk and dawn; warm tint around 19:30 and 06:00. Sleepy fish rest near the sand unless hungry or chasing food. Settings → "Day and night follow your clock" turns it off.
 - **Themes.** Arctic Shelf (level 22), Volcanic Vents (25), Sunken City (34), Candy Reef (39), each with distant scenery and a themed decoration set (4 per set, 3 for arctic and volcanic), plus sea glass, moss balls and a tiny lighthouse.
 - **Daily tasks** give coins scaled by level, XP, and pearls on one task a day; finishing all three adds 2 pearls.
-- **Visitors** every 8–15 minutes of play. The merchant sells a decoration from up to 8 levels ahead (25% more), a mystery egg, a colour potion (3 pearls: the next eggs laid get a colour neither parent has) and medicine at 80%.
+- **Visitors** every 6–12 minutes of play. The merchant sells a decoration from up to 8 levels ahead (25% more), a mystery egg, a colour potion (3 pearls: the next eggs laid get a colour neither parent has) and medicine at 80%.
 - **Contests.** Beauty (level 6), Speed (10), Trick show (14, needs a fish with tricks). Fees 40/120/300/600+2 pearls; first prize 150 / 400+3 / 900+6 / 1800+12 and a trophy decoration the first time per tier. Second place gets 40% of the prize, third gets the fee back. Every entry is a fun day out (+fun, +friendship).
 - **Tips.** One-time contextual toasts the first time Play, the Fishdex, Helpers, contests, night, algae, illness, eggs, unhappiness and visitors come up.
 
@@ -299,9 +299,10 @@ Decided after a phone playtest. **This section overrides older numbers above whe
 
 ### Faster pace, game about 30 h of play
 - Every in-game wait is roughly 10× shorter:
-  - **Growth:** 3–20 min of play (never over 20).
-  - **Eggs:** hatch in 1–4 min.
-  - **Breeding rest:** 20–60 min.
+  - **Growth:** 5–20 min of play (never over 20). Young fish start at 35% size, with big eyes, pastel colours and a wobbly swim; full colours arrive at adulthood.
+  - **Eggs:** hatch in 3–6 min.
+  - **Breeding rest:** 20–90 min.
+  - **Other timers:** contests every 30 min, spa every 22 min, minigame repeat window 5 min, visitors every 6–12 min.
   - **Other timers:** contests every 20 min, Spa every 15 min, minigame half-reward window 3 min, visitors every 4–8 min of play, premium food effects 5–10 min.
 - **Treasures drop about 3× as often, each worth about a third.** Income per hour stays on the same price curve. Shells, glowstones, gems and nuggets sell for 5 / 10 / 18 / 47; old saves get their bag items tripled, so nothing loses value.
 - **Hunger stays as before:** hungry after about 30 min of play, death from starving after about 1.5 h. Offline rules are unchanged.

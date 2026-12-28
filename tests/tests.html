@@ -782,9 +782,9 @@ test('economy: pricier shop fish earn more and pay back in 0.8-4 h', () => {
 
 test('pace: adults in at most 20 min of play, eggs in 1-4 min, rest 20-60 min', () => {
   for (const sp of SPECIES) {
-    assert(sp.growthMin >= 3 && sp.growthMin <= 20, `${sp.id} grows in ${sp.growthMin} min`);
-    assert(sp.hatchMin >= 1 && sp.hatchMin <= 4, `${sp.id} hatches in ${sp.hatchMin} min`);
-    assert(sp.cooldownH * 60 >= 19.9 && sp.cooldownH * 60 <= 60.1, `${sp.id} rests ${sp.cooldownH * 60} min`);
+    assert(sp.growthMin >= 5 && sp.growthMin <= 20, `${sp.id} grows in ${sp.growthMin} min`);
+    assert(sp.hatchMin >= 3 && sp.hatchMin <= 6, `${sp.id} hatches in ${sp.hatchMin} min`);
+    assert(sp.cooldownH * 60 >= 19.9 && sp.cooldownH * 60 <= 90.1, `${sp.id} rests ${sp.cooldownH * 60} min`);
   }
 });
 

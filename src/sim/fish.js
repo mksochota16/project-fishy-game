@@ -74,12 +74,15 @@ export const speciesOf = (f) => SPECIES_BY_ID[f.speciesId];
 
 /** Current body size multiplier (1 ≈ 100-unit long fish). */
 export function fishSize(f) {
-  return speciesOf(f).adultSize * (0.45 + 0.55 * f.growth);
+  return speciesOf(f).adultSize * (0.35 + 0.65 * f.growth);
 }
 
 /** Fish are drawn (and swim, and are tapped) at twice their art size, so they read well on a phone. */
 export const FISH_SCALE = 2;
 /** Size used for drawing and motion in the tank. */
+/** 1 for a newborn, 0 for an adult: drives the young look (big eyes, pastel colours, wobble). */
+export const youthOf = (f) => (f && f.growth < 1 ? 1 - (f.growth || 0) : 0);
+
 export const drawSize = (f) => fishSize(f) * FISH_SCALE;
 
 /** Bigger fish get hungry and starve faster: ×0.75 (smallest) … ×1.25 (largest). */

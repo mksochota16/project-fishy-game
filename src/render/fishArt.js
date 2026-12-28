@@ -282,6 +282,24 @@ export function hasArt(species) {
   return !!FISH_ART[species.art];
 }
 
+const youngCache = new Map();
+
+/** Young fish are pastel: colours mixed toward soft white by `amount` (0..1), cached in 10 steps. */
+export function youngPalette(pal, key, amount) {
+  const step = Math.round(amount * 10);
+  if (step === 0) return pal;
+  const k = key + '|' + step;
+  let out = youngCache.get(k);
+  if (!out) {
+    out = {};
+    for (const [name, v] of Object.entries(pal)) {
+      out[name] = typeof v === 'string' && v[0] === '#' ? mixHex(v, '#f4f7fb', step / 10) : v;
+    }
+    youngCache.set(k, out);
+  }
+  return out;
+}
+
 const paleCache = new Map();
 
 /** Palette washed out toward grey-blue by `amount` (0..1), cached in 10 steps. */
