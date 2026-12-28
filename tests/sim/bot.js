@@ -49,7 +49,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   const start = new Date(2027, 0, 4, 18, 0, 0).getTime(); // a Monday evening
   SIM.now = start;
 
-  const buy = (what, ok) => { if (ok) R.buys.push({ h: +(play / 3600).toFixed(2), day: dayN, what }); return ok; };
+  const buy = (what, ok) => { if (ok) { R.buys.push({ h: +(play / 3600).toFixed(2), day: dayN, what }); log(`buy ${what} day ${dayN}`); } return ok; };
   const afford = (p) => st.player.coins >= (p.coins || 0) && st.player.pearls >= (p.pearls || 0);
   let dayN = 0;
 
@@ -78,6 +78,11 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     }
     const capNext = game.tank.nextCap('fishCap');
     if (capNext && st.fish.length >= cap - 1 && lvl >= capNext.level) out.push({ label: `fishCap ${cap}`, price: capNext, act: () => game.tank.buyCap('fishCap') });
+    // tank maxed out: buy the next tank and move in (the old one pauses)
+    const tankNext = game.tank.nextTank();
+    if (!capNext && tankNext && st.fish.length >= cap - 1 && lvl >= tankNext.level) {
+      out.push({ label: `tank ${tankNext.index + 1}`, price: tankNext, act: () => game.tank.buyTank() });
+    }
     for (const id of HELPER_ORDER) {
       const h = game.helpers.nextTier?.(id);
       if (h && lvl >= h.level) { out.push({ label: `helper ${id}`, price: h.price, act: () => game.helpers.buy(id) }); break; }
@@ -164,7 +169,8 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     // a 2-star game (the manager's reward rules); solo games cheer one fish, the rest every fish
     const stars = 2, coins = 24, xp = 14;
     const open = ALL_GAMES.filter((G) => st.player.level >= G.unlockLevel && !G.cannotStart(game));
-    const G = st.cleanliness < 55 ? ALL_GAMES.find((x) => x.id === 'glass') : open[R.games % open.length];
+    if (!open.length) return; // e.g. visiting a new, empty tank
+    const G = st.cleanliness < 55 && open.some((x) => x.id === 'glass') ? ALL_GAMES.find((x) => x.id === 'glass') : open[R.games % open.length];
     const players = G.solo ? [st.fish[R.games % st.fish.length]] : st.fish;
     for (const f of players) { addFun(f, 12 + 12 * stars, game.events); addFriendship(f, 4 + 6 * stars, game.events); f.plays = (f.plays || 0) + 1; }
     st.player.coins += coins; st.stats.earned += coins; st.stats.games++;
@@ -185,7 +191,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   for (dayN = 0; dayN < days; dayN++) {
     const dayStart = start + dayN * 86400e3;
     if (dayN > 0) { SIM.now = dayStart; game.applyTimeAway(86400e3 - min * 60e3); }
-    let s = 0, careT = 0, shopT = 0;
+    let s = 0, careT = 0, shopT = 0, tankT = 0;
     while (s < min * 60) {
       s += dt; play += dt; t += dt;
       SIM.now = dayStart + s * 1000;
@@ -194,6 +200,16 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
       if (careT >= 3) { careT = 0; careTick(); }
       if (shopT >= 60) { shopT = 0; shopTick(1); socialTick(); }
       if (play >= nextGameAt) { nextGameAt += 15 * 60; playGame(); }
+      // visit each tank in turn, ~8 minutes at a time (the others rest)
+      tankT += dt;
+      const nT = st.tanks?.length || 1;
+      if (nT > 1 && tankT >= 8 * 60 && !game.breeding.courtships?.length) {
+        tankT = 0;
+        log(`switch to ${(st.activeTank + 1) % nT} day ${dayN} lvl ${st.player.level}`);
+        game.switchTank((st.activeTank + 1) % nT);
+        log('switched');
+        R.visits = (R.visits || 0) + 1;
+      }
       if (st.player.level > lastLevel) {
         lastLevel = st.player.level;
         R.levels.push({ level: lastLevel, h: +(play / 3600).toFixed(2), day: dayN + 1, coins: st.player.coins, pearls: st.player.pearls, fish: st.fish.length });

@@ -83,7 +83,7 @@ export class TopBar {
     choices.push({ label: 'Rename this tank', value: 'rename' });
     const v = await choiceDialog({
       title: activeName(st),
-      body: `${tankUsed(st, a)}/${tankFishCap(st, a)} fish. Tanks you are not looking at are paused: nobody gets hungry there.`,
+      body: `${tankUsed(st, a)}/${tankFishCap(st, a)} fish. Tanks you are not looking at rest as if the game were closed: nobody gets hungry, but treasures still pile up.`,
       choices, dismiss: null,
     });
     if (v === 'rename') {

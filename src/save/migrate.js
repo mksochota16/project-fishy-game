@@ -37,6 +37,10 @@ const STEPS = {
       tanks: [{ id: t0.id, name: t0.name }, ...tanks.slice(1)],
       activeTank: 0,
       decorStore,
+      // shells, glowstones, gems and nuggets now sell for a third: triple
+      // the ones in the bag so their worth stays the same
+      inventory: Object.fromEntries(Object.entries(data.inventory && typeof data.inventory === 'object' ? data.inventory : {})
+        .map(([k, v]) => [k, Number.isFinite(v) ? Math.floor(v) * 3 : v])),
       flags: { ...(data.flags || {}), tanksGiven: tanks.length > 1 ? tanks.length : 0 },
     };
   },

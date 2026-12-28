@@ -35,7 +35,7 @@ export class VisitorSystem {
     game.visitors = this;
     game.systems.push(this);
     game.drawAboveFish.push((ctx, t) => this.draw(ctx, t));
-    this.timer = rand(8, 15) * 60;
+    this.timer = rand(4, 8) * 60;
     this.active = null;
     game.events.on('tap:down', (w) => this.tap(w));
   }
@@ -61,7 +61,7 @@ export class VisitorSystem {
 
   finish() {
     this.active = null;
-    this.timer = rand(8, 15) * 60;
+    this.timer = rand(4, 8) * 60;
   }
 
   start(id) {

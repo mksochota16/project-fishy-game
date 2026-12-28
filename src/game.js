@@ -83,8 +83,8 @@ export class Game {
     this.tank = new Tank(this);
     this.wellbeing = new WellbeingSystem(this);
     // uneaten food rots on the sand and feeds the algae (the filter helps)
-    this.food.onRot = () => {
-      if (!this.state) return;
+    this.food.onRot = (item) => {
+      if (!this.state || item.auto) return;
       this.state.cleanliness = Math.max(0, this.state.cleanliness - ROT_DIRT * this.wellbeing.filter);
       this.state.flags.rotted = (this.state.flags.rotted || 0) + 1;
       this.events.emit('food:rotted');
@@ -170,14 +170,13 @@ export class Game {
     this.food.items.length = 0;
     this.dying.length = 0;
     this.selectedId = null;
-    for (const f of st.fish) {
-      if (!f.m) f.m = createMotion(this.renderer.worldW, drawSize(f));
-      if (!f.nextTreasureAt) f.nextTreasureAt = now + 60e3 * rand(1, 3);
-    }
+    for (const f of st.fish) if (!f.m) f.m = createMotion(this.renderer.worldW, drawSize(f));
+    // treasures kept dropping while you were looking at another tank
+    const found = catchUpTreasures(st, now);
     this.invalidateDecor();
     this.events.emit('state:loaded', st);
     this.events.emit('tank:switched', i);
-    this.toasts.show(activeName(st), { icon: 'tank' });
+    this.toasts.show(found ? `${activeName(st)}: ${found} new treasure${found === 1 ? '' : 's'} on the sand` : activeName(st), { icon: 'tank' });
     this.events.emit('save:request');
     return true;
   }

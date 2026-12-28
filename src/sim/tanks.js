@@ -2,9 +2,10 @@
  * Multiple aquariums. The tank on screen keeps its data where it always
  * lived (state.fish, state.decor, state.eggs, state.treasures, state.theme,
  * state.cleanliness, state.upgrades.fishCap/decorCap), so every system keeps
- * working on "the tank". The other tanks wait in state.tanks[i] and are
- * paused: when one comes back on screen its real-time timers are moved on
- * by the time it was away, so nothing happened there meanwhile.
+ * working on "the tank". The other tanks wait in state.tanks[i] exactly as if
+ * the game were closed: hunger, health, growth and eggs pause, while the
+ * real-time things (treasures, up to the away cap, and breeding rest) keep
+ * going. Coming back to a tank catches up its treasures.
  *
  * state.tanks has one record per tank, in order. The active tank's record
  * only holds { id, name } because its contents are live on the state.
@@ -14,15 +15,13 @@ import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from '../data/economy.js';
 export const MAX_TANKS = 4;
 /** Contents that belong to one tank. */
 export const TANK_KEYS = ['fish', 'decor', 'eggs', 'treasures', 'theme', 'cleanliness'];
-/** Per-fish real-time timers that pause with their tank. */
-const FISH_TIMERS = ['nextTreasureAt', 'breedReadyAt', 'boostUntil', 'loveUntil', 'growUntil'];
 
 /** Price and level of each extra tank (index = tank number - 1). */
 export const TANK_PRICES = [
   null,
   { coins: 2500, pearls: 8, level: 8 },
-  { coins: 9000, pearls: 25, level: 20 },
-  { coins: 24000, pearls: 60, level: 35 },
+  { coins: 7000, pearls: 20, level: 20 },
+  { coins: 15000, pearls: 40, level: 35 },
 ];
 
 export const defaultTankName = (i) => `Tank ${i + 1}`;
@@ -70,16 +69,6 @@ export function nextTankOffer(state) {
   return { index: n, ...TANK_PRICES[n] };
 }
 
-/** Move a tank's paused real-time timers forward by `ms`. */
-export function shiftTankTimers(tank, ms) {
-  if (!(ms > 0)) return;
-  const left = tank.leftAt || 0;
-  for (const f of tank.fish || []) {
-    for (const k of FISH_TIMERS) if ((f[k] || 0) > left) f[k] += ms;
-    if (f.illness && f.illness.since > 0) f.illness.since += ms;
-  }
-}
-
 /** Move the on-screen contents into record `rec` (used when leaving a tank). */
 function stash(state, rec, now) {
   for (const k of TANK_KEYS) rec[k] = state[k];
@@ -88,8 +77,7 @@ function stash(state, rec, now) {
 }
 
 /** Put record `rec` on screen. */
-function unstash(state, rec, now) {
-  shiftTankTimers(rec, now - (rec.leftAt || now));
+function unstash(state, rec) {
   for (const k of TANK_KEYS) state[k] = rec[k];
   state.upgrades.fishCap = rec.upgrades?.fishCap || 0;
   state.upgrades.decorCap = rec.upgrades?.decorCap || 0;
@@ -105,7 +93,7 @@ export function swapTank(state, i, now = Date.now()) {
   const cur = state.tanks[a];
   const next = state.tanks[i];
   stash(state, cur, now);
-  unstash(state, next, now);
+  unstash(state, next);
   state.tanks[i] = { id: next.id, name: next.name };
   state.activeTank = i;
   return true;
@@ -144,9 +132,6 @@ export function moveFishTo(state, f, i, now = Date.now()) {
   const k = state.fish.indexOf(f);
   if (k < 0) return 'That fish is not in this tank.';
   state.fish.splice(k, 1);
-  // its timers pause from now on, like the rest of that tank
-  const ms = now - (target.leftAt || now);
-  if (ms > 0) for (const key of FISH_TIMERS) if ((f[key] || 0) > now) f[key] -= ms;
   delete f.m;
   target.fish.push(f);
   return null;

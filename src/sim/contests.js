@@ -2,7 +2,7 @@
  * Fish contests: Beauty show, Speed race and Trick show. Each has four
  * tiers (Bronze → Champion). Enter an adult fish for a fee; it competes
  * against three rivals and first place wins a prize, a trophy decoration
- * and the next tier. One entry per contest every 2 hours of real time.
+ * and the next tier. One entry per contest every 20 minutes of real time.
  */
 import { speciesStats } from '../data/stats.js';
 import { rand, pick, randInt } from '../core/rng.js';
@@ -14,7 +14,7 @@ import { friendLevel } from '../data/traits.js';
 const friendshipLevel = (f) => friendLevel(f.friendship || 0);
 import { markSeen } from './dex.js';
 
-export const CONTEST_COOLDOWN_MS = 2 * 3600e3;
+export const CONTEST_COOLDOWN_MS = 20 * 60e3;
 /** After a tier's trophy is won, winning it again pays less (stops endless farming). */
 export const REPEAT_COINS = 0.45;
 export const REPEAT_PEARLS_MAX = 3;

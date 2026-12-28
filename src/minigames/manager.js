@@ -1,7 +1,7 @@
 /**
  * Runs minigames: intro card, 3-2-1 countdown, HUD (score, time, stop),
  * input capture, results card and rewards (fun, friendship, coins, XP).
- * Playing the same game again within 10 minutes gives half rewards.
+ * Playing the same game again within 3 minutes gives half rewards.
  */
 import { confirmDialog, choiceDialog } from '../ui/dialogs.js';
 import { ICONS } from '../ui/icons.js';
@@ -10,7 +10,7 @@ import { pickFish } from '../ui/fishPicker.js';
 import { dayKey } from '../sim/daily.js';
 import { BUDDY_FRIEND_BONUS } from '../sim/buddy.js';
 
-const REPEAT_WINDOW = 10 * 60e3;
+const REPEAT_WINDOW = 3 * 60e3;
 
 /** A new all-time record with at least one star pays a pearl, once a day per game. Mutates `rec`. */
 export function recordPearl(rec, isRecord, stars, today) {

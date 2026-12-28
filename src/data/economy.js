@@ -7,10 +7,11 @@ import { SPECIES_BY_ID } from './species.js';
 export const TREASURES = {
   coin:       { name: 'Coin',        currency: 'coins' },
   pearl:      { name: 'Pearl',       currency: 'pearls', value: 1 },
-  shell:      { name: 'Pretty shell', item: true, sell: 14, desc: 'A swirly pink seashell.' },
-  glowstone:  { name: 'Glowstone',   item: true, sell: 30, desc: 'A pebble that glows softly from inside.' },
-  gem:        { name: 'Sea gem',     item: true, sell: 55, desc: 'A sparkling blue gemstone.' },
-  goldNugget: { name: 'Gold nugget', item: true, sell: 140, desc: 'Lucky gold left by a Golden Dotfish.' },
+  // items drop three times as often as before v3, each worth a third
+  shell:      { name: 'Pretty shell', item: true, sell: 5, desc: 'A swirly pink seashell.' },
+  glowstone:  { name: 'Glowstone',   item: true, sell: 10, desc: 'A pebble that glows softly from inside.' },
+  gem:        { name: 'Sea gem',     item: true, sell: 18, desc: 'A sparkling blue gemstone.' },
+  goldNugget: { name: 'Gold nugget', item: true, sell: 47, desc: 'Lucky gold left by a Golden Dotfish.' },
 };
 
 export const ITEM_ORDER = ['shell', 'glowstone', 'gem', 'goldNugget'];
@@ -33,7 +34,7 @@ export function incomeTarget(species) {
 
 /** Coins in one coin drop from this species. */
 export function coinValue(species) {
-  return Math.max(3, Math.round(incomeTarget(species) * species.treasure.everyMin / 60));
+  return Math.max(1, Math.round(incomeTarget(species) * species.treasure.everyMin / 60));
 }
 
 /** Coin-equivalent income per hour for one adult (base rates). */
@@ -66,8 +67,10 @@ export const decorCapacity = (state) => DECOR_CAP_STEPS[Math.min(state.upgrades?
 
 // ---------- XP & levels ----------
 export const MAX_LEVEL = 50;
+/** v3: things happen ~10x faster; the whole game is about 30 h of play. */
+export const XP_SCALE = 0.72;
 /** XP needed to go from `level` to `level + 1`. */
-export const xpToNext = (level) => Math.round((12 * Math.pow(level, 1.3) + 20)
+export const xpToNext = (level) => Math.round(XP_SCALE * (12 * Math.pow(level, 1.3) + 20)
   * (level > 30 ? 1 + (level - 30) * 0.06 : 1)
   // early levels come fast from first-time rewards, so they need relatively more XP
   * (1 + 0.8 * Math.max(0, (45 - level) / 44)));

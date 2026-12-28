@@ -9,7 +9,7 @@ import { friendLevel } from './traits.js';
 
 export const LESSON = { level: 16, base: 300, step: 250 };      // trick lesson: base + step × tricks known
 export const TREAT = { level: 12, base: 150, step: 90, points: 150 }; // friendship treat: base + step × treats given
-export const SPA = { level: 10, perFish: 40, min: 200, cooldownMs: 3600e3 };
+export const SPA = { level: 10, perFish: 40, min: 200, cooldownMs: 15 * 60e3 };
 
 export const lessonPrice = (f) => LESSON.base + LESSON.step * (f.tricks?.length || 0);
 export const treatPrice = (f) => TREAT.base + TREAT.step * (f.treats || 0);

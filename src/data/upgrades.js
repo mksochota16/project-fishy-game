@@ -6,9 +6,9 @@ import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from './economy.js';
 /** Price of the next capacity step (index = current step). */
 export const FISH_CAP_PRICES = [
   { coins: 300, level: 2 },
-  { coins: 900, level: 5 },
-  { coins: 2200, pearls: 5, level: 10 },
-  { coins: 4500, pearls: 12, level: 15 },
+  { coins: 700, level: 5 },
+  { coins: 1100, pearls: 5, level: 10 },
+  { coins: 2200, pearls: 10, level: 15 },
 ];
 export const DECOR_CAP_PRICES = [
   { coins: 200, level: 2 },
@@ -41,20 +41,20 @@ export const THEME_BY_ID = Object.fromEntries(THEMES_INFO.map((t) => [t.id, t]))
 export const PREMIUM_FOODS = [
   {
     id: 'shrimp', name: 'Shrimp pellets', level: 3, pack: 5, price: { coins: 45 },
-    effect: 'growUntil', effectMin: 20, nutrition: 30,
-    desc: 'Very filling. Fish that eat them grow 50% faster for 20 minutes.',
+    effect: 'growUntil', effectMin: 5, nutrition: 30,
+    desc: 'Very filling. Fish that eat them grow 50% faster for 5 minutes.',
     colors: ['#ff8a7a', '#ff6f61', '#ffb3a6'],
   },
   {
     id: 'krill', name: 'Love krill', level: 6, pack: 3, price: { coins: 60, pearls: 1 },
-    effect: 'loveUntil', effectMin: 30, nutrition: 20,
-    desc: 'For 30 minutes, eggs from these fish are more likely to be rare, and the rest after breeding is halved.',
+    effect: 'loveUntil', effectMin: 10, nutrition: 20,
+    desc: 'For 10 minutes, eggs from these fish are more likely to be rare, and the rest after breeding is halved.',
     colors: ['#ff7aa8', '#ff9ec2', '#e85d8f'],
   },
   {
     id: 'golden', name: 'Golden flakes', level: 10, pack: 3, price: { pearls: 4 },
-    effect: 'boostUntil', effectMin: 30, nutrition: 20,
-    desc: 'For 30 minutes, fish drop treasure twice as often. Rumoured to help rare babies hatch.',
+    effect: 'boostUntil', effectMin: 10, nutrition: 20,
+    desc: 'For 10 minutes, fish drop treasure twice as often. Rumoured to help rare babies hatch.',
     colors: ['#ffd23f', '#ffe680', '#f2b70a'],
   },
 ];
