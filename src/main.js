@@ -412,6 +412,7 @@ function devHooks() {
     if (params.has('toy')) for (const id of params.get('toy').split(',')) game.toys.drop(id);
     if (params.has('playTab')) game.play.open(params.get('playTab'));
     if (params.has('camera')) game.setTool('camera');
+    if (params.has('pair')) game.breeding.startPairing(st.fish[Number(params.get('pair'))]);
     if (params.has('selectLast')) game.select(st.fish[st.fish.length - 1]);
   }
 }

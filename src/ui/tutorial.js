@@ -172,7 +172,7 @@ export class Tutorial {
         until: 'breed:choosing',
       },
       {
-        text: () => `Now tap ${other().name}. Fish that are ready to pair show a pink heart.`,
+        text: () => `Now tap ${other().name}. The fish you can choose glow pink.`,
         ring: () => alive(other()),
         until: 'breed:courting',
       },

@@ -68,6 +68,7 @@ import { momentsFor } from '../src/sim/photos.js';
 import { QUESTS, QuestSystem, questDone } from '../src/sim/quests.js';
 import { leapCandidate } from '../src/sim/feedTricks.js';
 import { Events } from '../src/core/events.js';
+import { partnerReport } from '../src/sim/breeding.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
@@ -1122,6 +1123,26 @@ test('save: new fields round-trip and old saves still load', async () => {
   const old = await (await fetch('fixtures/save-v2-40fish.json')).json();
   const s2 = normalize(migrate(old)).state;
   assert(s2.album && Object.keys(s2.album).length === 0 && Array.isArray(s2.quests.claimed), 'old save gets empty album and quests');
+});
+
+test('breeding: partner report finds ready, waiting and other-tank partners', () => {
+  const st = newGameState();
+  const mk = (sp, sex, extra = {}) => Object.assign(createFish(sp, { growth: 1, sex, hunger: 10, happiness: 70 }), extra);
+  const a = mk('moon_disc', 'm');
+  const ready = mk('moon_disc', 'f');
+  const resting = mk('moon_disc', 'f', { breedReadyAt: Date.now() + 10 * 60e3 });
+  const sameSex = mk('moon_disc', 'm');
+  const other = mk('stripe_dart', 'f');
+  st.fish = [a, ready, resting, sameSex, other];
+  const away = mk('moon_disc', 'f');
+  st.tanks = [{ id: 't1', name: 'Tank 1' }, { id: 't2', name: 'Kelp room', fish: [away] }];
+  st.activeTank = 0;
+  const r = partnerReport(st, a);
+  assert(r.ready.length === 1 && r.ready[0] === ready, 'one ready partner');
+  assert(r.waiting.length === 1 && r.waiting[0].fish === resting && /Resting/.test(r.waiting[0].reason), 'resting partner waits');
+  assert(r.elsewhere.length === 1 && r.elsewhere[0].tank === 'Kelp room', 'partner in another tank');
+  const all = [...r.ready, ...r.waiting.map((w) => w.fish), ...r.elsewhere.map((w) => w.fish)];
+  assert(!all.includes(sameSex) && !all.includes(other), 'same sex and other species excluded');
 });
 
 for (const [name, fn] of queue) {

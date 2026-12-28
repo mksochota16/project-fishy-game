@@ -118,6 +118,7 @@ export class Renderer {
     const s = m.size * 0.9 * (1 + m.pulse * 0.08);
     ctx.save();
     if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
+    else if (m.dim) ctx.globalAlpha = 0.35;
     // unwell fish sink a little lower and bob less
     // young fish bob more and wobble as they swim
     const bob = Math.sin(t * 1.7 + m.bobPhase) * (2.2 + 3 * youth) * (1 - dis * 0.7);

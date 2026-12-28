@@ -19,6 +19,8 @@ import { fishCapacity } from '../data/economy.js';
 import { paletteFor } from '../render/fishArt.js';
 import { newId, formatDuration } from './fish.js';
 import { matchingRecipes, isHybridPair, RARE_CHANCE } from './rareRules.js';
+import { activeIndex, defaultTankName } from './tanks.js';
+import { choiceDialog } from '../ui/dialogs.js';
 
 export const BREED_MIN_HEALTH = 80;
 export const BREED_MAX_HUNGER = 50;
@@ -53,6 +55,38 @@ export function canPair(a, b, now = Date.now()) {
 
 export function readyPartners(state, f, now = Date.now()) {
   return state.fish.filter((o) => !canPair(f, o, now));
+}
+
+/** Same species (or a hybrid match) and the opposite sex: could pair once ready. */
+export const suitablePartner = (f, o) => o !== f && o.sex !== f.sex && (o.speciesId === f.speciesId || isHybridPair(f, o));
+
+/**
+ * Who could partner with `f`: `ready` now in this tank, `waiting` in this
+ * tank but not ready yet (with the reason), and `elsewhere` in other tanks.
+ */
+export function partnerReport(state, f, now = Date.now()) {
+  const ready = [], waiting = [], elsewhere = [];
+  for (const o of state.fish) {
+    if (!suitablePartner(f, o)) continue;
+    const s = breedStatus(o, now);
+    if (s.ready) ready.push(o); else waiting.push({ fish: o, reason: s.reason });
+  }
+  const act = activeIndex(state);
+  (state.tanks || []).forEach((t, i) => {
+    if (i === act || !Array.isArray(t.fish)) return;
+    for (const o of t.fish) if (suitablePartner(f, o)) elsewhere.push({ fish: o, tank: t.name || defaultTankName(i) });
+  });
+  return { ready, waiting, elsewhere };
+}
+
+/** Short tag for a partner that isn't ready ("resting 12m", "hungry"…). */
+export function shortReason(reason) {
+  if (reason.startsWith('Resting for')) return 'resting ' + reason.slice(12);
+  if (reason.startsWith('Needs to grow')) return 'growing';
+  if (reason.startsWith('Too hungry')) return 'hungry';
+  if (reason.startsWith('Too unhappy')) return 'unhappy';
+  if (reason.startsWith('Needs to be healthy')) return 'unwell';
+  return reason.toLowerCase();
 }
 
 /**
@@ -133,18 +167,13 @@ export class BreedingSystem {
   startPairing(f) {
     const st = breedStatus(f);
     if (!st.ready) { this.game.toasts.show(`${f.name}: ${st.reason.toLowerCase()}`, { icon: 'heart' }); return; }
-    const partners = readyPartners(this.game.state, f);
-    if (!partners.length) {
-      const sp = SPECIES_BY_ID[f.speciesId];
-      this.game.toasts.show(
-        `${f.name} needs a ready ${f.sex === 'm' ? 'female' : 'male'} ${sp.name}. Partners must be grown up, healthy, fed and rested.`,
-        { icon: 'heart', ms: 5500 });
-      return;
-    }
+    const rep = partnerReport(this.game.state, f);
+    const partners = rep.ready;
+    if (!partners.length) { this.noPartnerDialog(f, rep); return; }
     this.pairing = { fishId: f.id };
     this.game.closePanels();
     this.game.setTool(null);
-    this.banner.querySelector('.pb-text').textContent = `Choose a partner for ${f.name}: tap a fish with a pink heart`;
+    this.banner.querySelector('.pb-text').textContent = `Choose a partner for ${f.name}: tap a glowing fish (${partners.length} ready)`;
     this.banner.classList.add('show');
     this.game.events.emit('breed:choosing', f);
   }
@@ -152,6 +181,33 @@ export class BreedingSystem {
   cancelPairing() {
     this.pairing = null;
     this.banner.classList.remove('show');
+    for (const f of this.game.state?.fish || []) if (f.m) f.m.dim = false;
+  }
+
+  /** Explain why nobody can pair with `f` right now, and what to do. */
+  noPartnerDialog(f, rep) {
+    const sp = SPECIES_BY_ID[f.speciesId];
+    const want = `${f.sex === 'm' ? 'female' : 'male'} ${sp.name}`;
+    const body = document.createElement('div');
+    body.className = 'no-partner';
+    const p = (text, cls = '') => { const el = document.createElement('p'); el.textContent = text; if (cls) el.className = cls; body.appendChild(el); return el; };
+    p(`${f.name} needs a ${want} that is grown up, healthy, fed, happy and rested.`);
+    if (rep.waiting.length) {
+      p('In this tank, not ready yet:', 'np-head');
+      const ul = document.createElement('ul');
+      for (const w of rep.waiting) { const li = document.createElement('li'); li.textContent = `${w.fish.name}: ${w.reason.toLowerCase()}`; ul.appendChild(li); }
+      body.appendChild(ul);
+    }
+    if (rep.elsewhere.length) {
+      p('In your other tanks:', 'np-head');
+      const ul = document.createElement('ul');
+      for (const w of rep.elsewhere) { const li = document.createElement('li'); li.textContent = `${w.fish.name} is in ${w.tank}`; ul.appendChild(li); }
+      body.appendChild(ul);
+      p('Bring one here with “Move to another tank” on its card.', 'note');
+    }
+    if (!rep.waiting.length && !rep.elsewhere.length) p(`You don't have a ${want} yet. Buy one in the Shop, or hatch one from eggs.`, 'note');
+    else if (rep.waiting.length) p('Feed, play with and wait for them, then try again.', 'note');
+    choiceDialog({ title: 'No partner ready', body, choices: [{ label: 'OK', value: true, tone: 'primary' }], dismiss: true });
   }
 
   onFishTapped(f) {
@@ -405,7 +461,8 @@ export class BreedingSystem {
     const game = this.game, now = Date.now();
     if (!game.state) return;
     const pairingFish = this.pairing ? game.fishById(this.pairing.fishId) : null;
-    // hearts over ready fish (bigger, pulsing ones over eligible partners while choosing)
+    if (pairingFish) { this.drawChoosing(ctx, t, pairingFish, now); return; }
+    // hearts over ready fish
     for (const f of game.state.fish) {
       if (!breedStatus(f, now).ready) continue;
       const eligible = pairingFish && !canPair(pairingFish, f, now);
@@ -425,6 +482,38 @@ export class BreedingSystem {
     ctx.globalAlpha = 1;
   }
 
+  /** Choosing a partner: glow eligible fish, tag the not-ready ones, dim the rest. */
+  drawChoosing(ctx, t, a, now) {
+    for (const f of this.game.state.fish) {
+      const m = f.m;
+      const eligible = !canPair(a, f, now);
+      const suitable = suitablePartner(a, f);
+      m.dim = f !== a && !eligible && !suitable;
+      if (m.dim) continue;
+      const top = m.y - 46 * m.size - 14 + Math.sin(t * 3 + m.bobPhase) * 3;
+      if (f === a) { this.drawHeart(ctx, m.x, top, 1.1, '#ff5d8f'); continue; }
+      if (eligible) {
+        const pulse = 1 + Math.sin(t * 5) * 0.08;
+        const r = (60 + 34 * m.size) * pulse;
+        const g = ctx.createRadialGradient(m.x, m.y, r * 0.5, m.x, m.y, r);
+        g.addColorStop(0, 'rgba(255,93,143,0)');
+        g.addColorStop(0.75, 'rgba(255,93,143,0.28)');
+        g.addColorStop(1, 'rgba(255,93,143,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(m.x, m.y, r, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(m.x, m.y, r * 0.78, 0, TAU); ctx.stroke();
+        const s = 1.4 + Math.sin(t * 6) * 0.15;
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.beginPath(); ctx.arc(m.x, top, 16 * s, 0, TAU); ctx.fill();
+        this.drawHeart(ctx, m.x, top + 1, s, '#ff5d8f');
+        tag(ctx, m.x, top - 40, 'Tap me!', '#ff5d8f', '#fff');
+      } else {
+        tag(ctx, m.x, top, shortReason(breedStatus(f, now).reason), 'rgba(60,80,95,0.78)', '#fff');
+      }
+    }
+  }
+
   // ---------- info panel ----------
 
   panelRow(f, el) {
@@ -433,7 +522,7 @@ export class BreedingSystem {
       row = document.createElement('div');
       row.className = 'fp-breed';
       row.innerHTML = `<div class="fp-row"><span>Breeding</span><b class="fp-breed-status"></b></div>
-        <button class="btn btn-love fp-pair">Find a partner</button>`;
+        <button class="btn btn-love fp-pair">Find a partner</button><small class="fp-partners"></small>`;
       row.querySelector('.fp-pair').addEventListener('click', () => {
         const fish = this.game.panel.fish;
         if (fish) this.startPairing(fish);
@@ -442,6 +531,36 @@ export class BreedingSystem {
     }
     const s = breedStatus(f);
     row.querySelector('.fp-breed-status').textContent = s.ready ? 'Ready!' : s.reason;
-    row.querySelector('.fp-pair').hidden = !s.ready;
+    const btn = row.querySelector('.fp-pair'), info = row.querySelector('.fp-partners');
+    btn.hidden = !s.ready;
+    info.hidden = !s.ready;
+    if (!s.ready) return;
+    const rep = partnerReport(this.game.state, f);
+    const n = rep.ready.length;
+    btn.textContent = n ? `Find a partner (${n} ready)` : 'Find a partner';
+    btn.classList.toggle('fp-pair-none', !n);
+    const sp = SPECIES_BY_ID[f.speciesId];
+    info.textContent = n ? ''
+      : rep.waiting.length ? `No partner ready: ${rep.waiting[0].fish.name} is ${shortReason(rep.waiting[0].reason)}${rep.waiting.length > 1 ? ` (+${rep.waiting.length - 1} more)` : ''}`
+        : rep.elsewhere.length ? `No partner here: ${rep.elsewhere[0].fish.name} is in ${rep.elsewhere[0].tank}`
+          : `Needs a ${f.sex === 'm' ? 'female' : 'male'} ${sp.name}`;
+    info.hidden = !n ? false : true;
   }
+}
+
+/** A small rounded label (world coordinates). */
+function tag(ctx, x, y, text, bg, fg) {
+  ctx.save();
+  ctx.font = '900 20px ui-rounded, "Nunito", system-ui, sans-serif';
+  const w = ctx.measureText(text).width + 22, h = 30;
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  const l = x - w / 2, tp = y - h / 2, r = h / 2;
+  ctx.moveTo(l + r, tp); ctx.arcTo(l + w, tp, l + w, tp + h, r); ctx.arcTo(l + w, tp + h, l, tp + h, r); ctx.arcTo(l, tp + h, l, tp, r); ctx.arcTo(l, tp, l + w, tp, r);
+  ctx.fill();
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 1);
+  ctx.restore();
 }
