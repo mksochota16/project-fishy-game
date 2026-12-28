@@ -7,6 +7,7 @@ import { exportSave, pickSaveFile, parseImport } from '../save/exportImport.js';
 import { newGameState, normalize, summarize } from '../save/schema.js';
 import { migrate } from '../save/migrate.js';
 import { isStandalone, isApp } from './install.js';
+import { APP_VERSION } from '../version.js';
 
 function when(ms) {
   if (!ms) return 'Never';
@@ -77,7 +78,8 @@ export class SettingsPanel {
       <section class="set-section">
         <h3>Start over</h3>
         <button class="btn btn-danger st-new">Start a new aquarium</button>
-      </section>`;
+      </section>
+      <p class="note set-version">Fishy Lagoon version ${APP_VERSION}</p>`;
     document.body.appendChild(this.el);
     this.$ = (s) => this.el.querySelector(s);
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());

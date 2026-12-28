@@ -55,7 +55,7 @@ export function rollCatch(level, r = Math.random()) {
   }
   if (kind === 'junk') return { kind: 'junk', junk: pick(JUNK), score: 1, weight: 0.6 };
   if (kind === 'loot') {
-    if (chance(0.5)) { const n = Math.round(rand(5, 15)); return { kind: 'coins', n, score: n, weight: 0.7 }; }
+    if (chance(0.5)) { const n = Math.round(rand(7, 20)); return { kind: 'coins', n, score: n, weight: 0.7 }; }
     const item = level >= 8 && chance(0.3) ? 'gem' : chance(0.5) ? 'glowstone' : 'shell';
     return { kind: 'item', item, score: TREASURES[item].sell, weight: 0.7 };
   }
@@ -264,13 +264,13 @@ export class Fishing extends Minigame {
       body.innerHTML = `<canvas width="240" height="160"></canvas><p></p>`;
       drawPortrait(body.querySelector('canvas'), sp, { shiny: c.shiny });
       body.querySelector('p').textContent = full
-        ? `You caught a ${c.shiny ? 'golden ' : ''}${sp.name}, but this tank is full. Release it for 5 coins?`
-        : `You caught a ${c.shiny ? 'golden ' : ''}${sp.name}! Keep it in your tank, or let it swim free for 5 coins?`;
+        ? `You caught a ${c.shiny ? 'golden ' : ''}${sp.name}, but this tank is full. Release it for 7 coins?`
+        : `You caught a ${c.shiny ? 'golden ' : ''}${sp.name}! Keep it in your tank, or let it swim free for 7 coins?`;
       const choice = await choiceDialog({
         title: c.shiny ? 'A golden catch!' : 'A wild fish!',
         body,
-        choices: full ? [{ label: 'Release (+5)', value: 'release', tone: 'primary' }]
-          : [{ label: 'Release (+5)', value: 'release' }, { label: 'Keep', value: 'keep', tone: 'primary' }],
+        choices: full ? [{ label: 'Release (+7)', value: 'release', tone: 'primary' }]
+          : [{ label: 'Release (+7)', value: 'release' }, { label: 'Keep', value: 'keep', tone: 'primary' }],
         dismiss: 'release',
       });
       if (choice === 'keep' && !tankFull(st, activeIndex(st))) {
@@ -281,7 +281,7 @@ export class Fishing extends Minigame {
         game.events.emit('fish:caught', f);
         game.toasts.show(`${f.name} the ${sp.name} joined your tank!`, { icon: 'heart', tone: 'good' });
       } else {
-        st.player.coins += 5; st.stats.earned += 5;
+        st.player.coins += 7; st.stats.earned += 7;
       }
     }
   }

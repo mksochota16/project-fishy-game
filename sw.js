@@ -1,12 +1,16 @@
 /*
- * Service worker: makes the game work offline.
+ * Service worker: makes the game work offline and keeps it up to date.
  * - The app shell is cached on install.
- * - Every other same-origin file (all the game's modules) is served from the
- *   cache and refreshed in the background ("stale while revalidate"), so an
- *   update arrives on the next launch and the game never waits for the network.
- * Bump VERSION to drop old caches.
+ * - Online, every file is fetched from the network first (revalidating the
+ *   browser's HTTP cache, so unchanged files are a cheap 304) and the copy is
+ *   cached. Offline, or if the network is slow, the cached copy is served.
+ *   This way a new version shows up as soon as the game loads with a network,
+ *   which matters on iOS where home-screen apps rarely restart.
+ * Bump VERSION (and APP_VERSION in src/version.js) on every release: the page
+ * notices the new worker and reloads itself at a quiet moment.
  */
-const VERSION = 'fishy-lagoon-v21';
+const VERSION = 'fishy-lagoon-v22';
+const NETWORK_WAIT_MS = 2500;
 const SHELL = ['./', './index.html', './styles.css', './src/main.js', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -42,13 +46,17 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const key = req.mode === 'navigate' ? './index.html' : req;
-    const cached = await cache.match(key, { ignoreSearch: req.mode === 'navigate' });
-    const fresh = fetch(req).then((res) => {
+    const fresh = fetch(req, { cache: 'no-cache' }).then((res) => {
       if (res && res.ok && res.type === 'basic') cache.put(key, res.clone());
       return res;
     }).catch(() => null);
-    if (cached) { e.waitUntil(fresh); return cached; }
-    const res = await fresh;
-    return res || new Response('Offline', { status: 503, statusText: 'Offline' });
+    e.waitUntil(fresh);
+    // network first, but never wait long: fall back to the cached copy
+    const timeout = new Promise((r) => setTimeout(() => r(null), NETWORK_WAIT_MS));
+    const res = await Promise.race([fresh, timeout]);
+    if (res && res.ok) return res;
+    const cached = await cache.match(key, { ignoreSearch: req.mode === 'navigate' });
+    if (cached) return cached;
+    return (await fresh) || new Response('Offline', { status: 503, statusText: 'Offline' });
   })());
 });

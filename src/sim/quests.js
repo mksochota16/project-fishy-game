@@ -19,7 +19,7 @@ export const QUESTS = [
   { id: 'rename', text: 'Give one of your fish a new name', n: 1, on: 'fish:renamed', retro: () => 0, icon: 'heart', color: '#c8b0ff' },
 ];
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
-export const QUEST_REWARD = { coins: 20, xp: 10 };
+export const QUEST_REWARD = { coins: 26, xp: 10 };
 export const SHEET_REWARD = { pearls: 5 };
 
 export const questHave = (st, q) => Math.min(q.n, st.quests?.have?.[q.id] || 0);

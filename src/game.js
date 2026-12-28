@@ -509,10 +509,11 @@ export class Game {
       const energy = (1 - dis * 0.6) * (f.hunger >= HUNGRY_AT ? 0.92 : 1);
 
       // --- food seeking ---
+      const courting = m.goalBy === 'court'; // a courting fish has eyes only for its partner
       let target = m.foodId ? foods.find((p) => p.id === m.foodId) : null;
-      if (!wantsFood(f)) target = null;
+      if (!wantsFood(f) || courting) target = null;
       m.scan -= dt;
-      if (wantsFood(f) && m.scan <= 0) {
+      if (wantsFood(f) && !courting && m.scan <= 0) {
         m.scan = rand(0.25, 0.6); // reaction time: fish don't all notice at once
         let best = null, bestD = FOOD_SENSE_RADIUS * FOOD_SENSE_RADIUS;
         for (const p of foods) {

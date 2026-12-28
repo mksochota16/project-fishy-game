@@ -98,8 +98,8 @@ export class Visit extends Minigame {
       if (Math.hypot(s.x - w.x, s.y - w.y) < 60) {
         s.t = 0;
         this.score += 2;
-        this.sparkleCoins += 3;
-        this.pops.push({ x: s.x, y: s.y - 30, text: '+3 coins', t: 0.9 });
+        this.sparkleCoins += 4;
+        this.pops.push({ x: s.x, y: s.y - 30, text: '+4 coins', t: 0.9 });
         this.game.events.emit('minigame:point');
         return;
       }

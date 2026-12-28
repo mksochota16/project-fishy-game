@@ -5,17 +5,26 @@ import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from './economy.js';
 
 /** Price of the next capacity step (index = current step). */
 export const FISH_CAP_PRICES = [
-  { coins: 300, level: 2 },
-  { coins: 700, level: 5 },
-  { coins: 1100, pearls: 5, level: 10 },
-  { coins: 2200, pearls: 10, level: 15 },
+  { coins: 120, level: 2 },
+  { coins: 450, level: 5 },
+  { coins: 1500, pearls: 6, level: 10 },
+  { coins: 3500, pearls: 12, level: 15 },
 ];
 export const DECOR_CAP_PRICES = [
-  { coins: 200, level: 2 },
-  { coins: 600, level: 4 },
-  { coins: 1500, pearls: 3, level: 9 },
-  { coins: 3000, pearls: 8, level: 14 },
+  { coins: 80, level: 2 },
+  { coins: 350, level: 4 },
+  { coins: 1900, pearls: 4, level: 9 },
+  { coins: 4200, pearls: 10, level: 14 },
 ];
+/** Room upgrades in your 2nd, 3rd and 4th tank cost more (index = tank number - 1). */
+export const TANK_UPGRADE_MULT = [1, 1.5, 2, 2.5];
+/** Scale a price for tank `i`, rounded to tidy numbers. */
+export function tankUpgradePrice(price, i) {
+  const k = TANK_UPGRADE_MULT[Math.min(i, TANK_UPGRADE_MULT.length - 1)] || 1;
+  const out = { ...price, coins: Math.round((price.coins * k) / 10) * 10 };
+  if (price.pearls) out.pearls = Math.round(price.pearls * k);
+  return out;
+}
 
 export const CAP_UPGRADES = {
   fishCap: { name: 'Bigger tank', unit: 'fish', steps: FISH_CAP_STEPS, prices: FISH_CAP_PRICES, desc: 'Room for more fish.' },

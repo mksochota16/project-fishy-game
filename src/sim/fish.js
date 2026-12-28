@@ -8,11 +8,11 @@ import { rand, pick } from '../core/rng.js';
 import { clamp, approach } from '../core/util.js';
 import { randomPersonality, randomLikes } from '../data/traits.js';
 
-export const HUNGRY_AT = 60;        // shows as hungry
+export const HUNGRY_AT = 65;        // shows as hungry (~10 min after a full meal)
 export const SEEKS_FOOD_ABOVE = 15; // below this a fish ignores food (full)
 export const BABY_END = 0.3;        // growth fraction where baby -> juvenile
 
-const BASE_HUNGER_RATE = 100 / (50 * 60);  // 0 -> 100 in ~50 min for an average fish
+const BASE_HUNGER_RATE = 100 / (15 * 60);  // 0 -> 100 in ~15 min for an average fish
 const STARVE_RATE = 100 / (90 * 60);       // health 100 -> 0 in ~1.5 h at full hunger
 const RECOVER_RATE = 100 / (20 * 60);      // full recovery in ~20 min once fed
 

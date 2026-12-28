@@ -35,6 +35,7 @@ export const XP_LEGENDARY = 50;
 export const veryHappyPair = (a, b) => (a.happiness ?? 60) >= VERY_HAPPY && (b.happiness ?? 60) >= VERY_HAPPY;
 
 export function breedStatus(f, now = Date.now()) {
+  if (f.m?.goalBy === 'court') return { ready: false, reason: 'Busy courting' };
   if (f.growth < 1) return { ready: false, reason: 'Needs to grow up first' };
   if (f.health < BREED_MIN_HEALTH) return { ready: false, reason: 'Needs to be healthy' };
   if (f.hunger >= BREED_MAX_HUNGER) return { ready: false, reason: 'Too hungry: feed first' };
@@ -240,9 +241,11 @@ export class BreedingSystem {
       x: (a.m.x + b.m.x) / 2,
       y: Math.min(SAND_Y - 120, Math.max(220, (a.m.y + b.m.y) / 2)),
     };
-    this.courtships.push({ a, b, t: 0, meet });
+    // phases: approach (swim together) -> dance (circle, hearts) -> nest (glide to the sand) -> eggs
+    this.courtships.push({ a, b, t: 0, meet, phase: 'approach', pt: 0, spin: 0 });
+    a.m.goalBy = 'court'; b.m.goalBy = 'court';
     this.game.events.emit('breed:courting', a, b);
-    this.game.toasts.show(`${a.name} and ${b.name} are falling in love…`, { icon: 'heart', tone: 'good' });
+    this.game.toasts.show(`${a.name} is swimming over to meet ${b.name}…`, { icon: 'heart', tone: 'good' });
   }
 
   layEggs(c) {
@@ -296,20 +299,8 @@ export class BreedingSystem {
     for (let i = this.courtships.length - 1; i >= 0; i--) {
       const c = this.courtships[i];
       const alive = game.fishById(c.a.id) && game.fishById(c.b.id);
-      if (!alive) { c.a.m.goal = null; c.b.m.goal = null; this.courtships.splice(i, 1); continue; }
-      c.t += dt;
-      const side = c.a.m.x < c.b.m.x ? 1 : -1;
-      c.a.m.goal = { x: c.meet.x - side * 34, y: c.meet.y + Math.sin(c.t * 2) * 10, speed: 1.2 };
-      c.b.m.goal = { x: c.meet.x + side * 34, y: c.meet.y - Math.sin(c.t * 2) * 10, speed: 1.2 };
-      const d = Math.hypot(c.a.m.x - c.b.m.x, c.a.m.y - c.b.m.y);
-      if (d < 110 && Math.random() < dt * 6) this.spawnHeart(c.meet.x + rand(-30, 30), c.meet.y - 20);
-      if (!c.close && d < 110) c.close = c.t;
-      if ((c.close && c.t - c.close > 2.5) || c.t > 14) {
-        c.a.m.goal = null; c.b.m.goal = null;
-        for (let k = 0; k < 6; k++) this.spawnHeart(c.meet.x + rand(-40, 40), c.meet.y + rand(-20, 10));
-        this.courtships.splice(i, 1);
-        this.layEggs(c);
-      }
+      if (!alive) { this.endCourtship(c); this.courtships.splice(i, 1); continue; }
+      if (this.stepCourtship(c, dt)) { this.courtships.splice(i, 1); this.layEggs(c); }
     }
 
     // eggs develop with play time (faster with the egg warmer)
@@ -373,8 +364,54 @@ export class BreedingSystem {
     game.events.emit('save:request');
   }
 
-  spawnHeart(x, y) {
-    this.hearts.push({ x, y, t: 0, ph: rand(0, TAU), s: rand(0.7, 1.2) });
+  /** Advance one courtship; returns true when it is time to lay the eggs. */
+  stepCourtship(c, dt) {
+    const { a, b } = c;
+    c.t += dt; c.pt += dt;
+    const side = a.m.x < b.m.x ? 1 : -1;
+    const d = Math.hypot(a.m.x - b.m.x, a.m.y - b.m.y);
+    const size = ((a.m.size || 1) + (b.m.size || 1)) / 2; // fish are drawn big: keep room between them
+    const gap = 25 + 45 * size;
+    a.m.goalBy = 'court'; b.m.goalBy = 'court';
+    if (c.phase === 'approach') {
+      // no eggs until they have really met; after a while they hurry
+      const speed = c.t > 12 ? 1.8 : 1.2;
+      a.m.goal = { x: c.meet.x - side * gap, y: c.meet.y, speed };
+      b.m.goal = { x: c.meet.x + side * gap, y: c.meet.y, speed };
+      if (d < gap * 2 + 70) {
+        c.phase = 'dance'; c.pt = 0;
+        this.game.toasts.show(`${a.name} and ${b.name} are in love!`, { icon: 'heart', tone: 'good' });
+      }
+      return false;
+    }
+    if (c.phase === 'dance') {
+      // circle each other slowly while hearts rise between them
+      c.spin += dt * 0.8;
+      const rx = gap * 1.35, ry = rx * 0.4;
+      a.m.goal = { x: c.meet.x + Math.cos(c.spin) * rx, y: c.meet.y + Math.sin(c.spin) * ry, speed: 1.5 };
+      b.m.goal = { x: c.meet.x - Math.cos(c.spin) * rx, y: c.meet.y - Math.sin(c.spin) * ry, speed: 1.5 };
+      if (Math.random() < dt * 5) this.spawnHeart((a.m.x + b.m.x) / 2 + rand(-20, 20), (a.m.y + b.m.y) / 2 - 20, 1.6);
+      if (c.pt > 8) { c.phase = 'nest'; c.pt = 0; c.nestY = SAND_Y - 60; }
+      return false;
+    }
+    // nest: glide down together to just above the sand
+    a.m.goal = { x: c.meet.x - side * gap, y: c.nestY, speed: 0.7 };
+    b.m.goal = { x: c.meet.x + side * gap, y: c.nestY, speed: 0.7 };
+    if (Math.random() < dt * 3) this.spawnHeart((a.m.x + b.m.x) / 2 + rand(-20, 20), (a.m.y + b.m.y) / 2 - 24);
+    if (c.pt < 2.5) return false;
+    c.meet = { x: (a.m.x + b.m.x) / 2, y: c.nestY };
+    for (let k = 0; k < 8; k++) this.spawnHeart(c.meet.x + rand(-40, 40), c.meet.y + rand(-20, 10));
+    for (let k = 0; k < 10; k++) this.game.particles?.spawnBubble(c.meet.x + rand(-40, 40), SAND_Y - rand(0, 20), rand(3, 7), k * 0.05);
+    this.endCourtship(c);
+    return true;
+  }
+
+  endCourtship(c) {
+    for (const f of [c.a, c.b]) if (f.m?.goalBy === 'court') { f.m.goal = null; f.m.goalBy = null; }
+  }
+
+  spawnHeart(x, y, k = 1) {
+    this.hearts.push({ x, y, t: 0, ph: rand(0, TAU), s: rand(0.7, 1.2) * k });
   }
 
   hitEgg(x, y) {

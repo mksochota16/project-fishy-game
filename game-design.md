@@ -18,7 +18,7 @@
 - Each fish is **male or female**.
 
 ### Feeding & needs (changed from spec)
-- **Hunger only grows while the game is open.** A fish gets hungry about 30 minutes of play time after eating, and a starving fish dies after about 1.5 hours of play time. Each fish varies a little, and bigger fish get hungry and starve faster.
+- **Hunger only grows while the game is open.** A fish gets hungry about 10 minutes of play time after eating and is starving at about 15 minutes; a starving fish dies after about 1.5 hours of play time. Each fish varies a little, and bigger fish get hungry and starve faster.
 - If a fish starves during play, its health drops and it looks sad, slow and pale, and it stops producing treasures and breeding. It **can die** if left starving for about 1.5 hours of play time.
 - **Basic flakes are free and unlimited.** Premium foods are bought in packs and give bonuses such as faster growth, a breeding boost or extra treasure.
 
@@ -346,3 +346,11 @@ Eight new activities, all available from level 1 (existing unlock levels are unc
 - **Starter quests** (Play → Quests): 12 one-time quests that teach every activity; each gives a sticker + 20 coins + 10 XP, the full sheet 5 pearls. Earlier progress counts.
 - New daily task kinds for races, fishing, photos, Reef match, trips, toys and leaps.
 - Saves: new optional fields `album`, `quests`, fish `origin`, and new stats; old saves load with empty ones.
+
+## Playtest fixes (December 2026, v22)
+- **Updates on iOS:** the service worker now fetches from the network first (falling back to the cache when offline or slow). The app checks for a new version whenever it comes back to the front and reloads itself at a quiet moment, not during a minigame or dialog. Settings shows the version number.
+- **Courtship:** the pair swims together, circles for about 8 s with hearts between them, glides down to the sand, and only then lays eggs. No eggs until they have met.
+- **Hunger:** hungry about 10 min after a full meal and starving at about 15 min (bigger fish sooner). Starving still takes about 1.5 h to kill a fish.
+- **Earnings ×1.3:** fish treasures, item sale prices, minigame and trip coins, contest prizes, daily tasks, quests, photo moments, feeding-leap combos, visitors and fish sales. Prices and pearl prizes are unchanged.
+- **Room upgrades:** the first steps are cheap (fish room 120, decor room 80) and later steps cost more. Upgrades in tanks 2, 3 and 4 cost 1.5×, 2× and 2.5× as much.
+- **Minigames start right away:** no 3-2-1 countdown.

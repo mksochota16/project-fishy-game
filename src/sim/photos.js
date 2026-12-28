@@ -29,7 +29,7 @@ export const MOMENTS = [
 ];
 export const MOMENT_BY_ID = Object.fromEntries(MOMENTS.map((m) => [m.id, m]));
 export const PAGE = 8;
-export const MOMENT_COINS = 15;
+export const MOMENT_COINS = 20;
 export const MOMENT_XP = 5;
 
 /** Moments a fish is showing right now. `ctx` gives night, courting ids and a neighbour count. */

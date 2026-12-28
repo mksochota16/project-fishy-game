@@ -11,7 +11,7 @@ import { dayKey } from './daily.js';
 export const HOLD_MS = 600;           // hold still this long for a leap
 export const LEAP_GAP_MS = 900;       // between leaps while holding
 export const CHAIN_MS = 4000;         // leaps closer than this build a combo
-export const COMBO_PAY = { 3: 3, 5: 6, 8: 10 };
+export const COMBO_PAY = { 3: 4, 5: 8, 8: 13 };
 export const COMBOS_PER_DAY = 10;
 
 /** The fish that would leap for food held at (x, y), or null. */
@@ -19,7 +19,7 @@ export function leapCandidate(fish, x, y) {
   let best = null, bd = Infinity;
   for (const f of fish) {
     const m = f.m;
-    if (!m || m.trick || f.health < 40) continue;
+    if (!m || m.trick || m.goalBy === 'court' || f.health < 40) continue;
     const dx = Math.abs(m.x - x), dy = m.y - y;
     if (dx > 170 || dy < 40 || dy > 460) continue;
     const d = dx * 1.5 + dy;

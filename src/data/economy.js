@@ -4,14 +4,19 @@
 import { SPECIES_BY_ID } from './species.js';
 
 /** Treasure kinds fish can drop. `currency` ones go straight to the wallet. */
+/** Everything that pays coins earns this much more than before v22 (prices unchanged). */
+export const EARN = 1.3;
+/** Round a coin payout after the EARN boost. */
+export const earn = (coins) => Math.max(1, Math.round(coins * EARN));
+
 export const TREASURES = {
   coin:       { name: 'Coin',        currency: 'coins' },
   pearl:      { name: 'Pearl',       currency: 'pearls', value: 1 },
   // items drop three times as often as before v3, each worth a third
-  shell:      { name: 'Pretty shell', item: true, sell: 5, desc: 'A swirly pink seashell.' },
-  glowstone:  { name: 'Glowstone',   item: true, sell: 10, desc: 'A pebble that glows softly from inside.' },
-  gem:        { name: 'Sea gem',     item: true, sell: 18, desc: 'A sparkling blue gemstone.' },
-  goldNugget: { name: 'Gold nugget', item: true, sell: 47, desc: 'Lucky gold left by a Golden Dotfish.' },
+  shell:      { name: 'Pretty shell', item: true, sell: 7, desc: 'A swirly pink seashell.' },
+  glowstone:  { name: 'Glowstone',   item: true, sell: 13, desc: 'A pebble that glows softly from inside.' },
+  gem:        { name: 'Sea gem',     item: true, sell: 23, desc: 'A sparkling blue gemstone.' },
+  goldNugget: { name: 'Gold nugget', item: true, sell: 61, desc: 'Lucky gold left by a Golden Dotfish.' },
 };
 
 export const ITEM_ORDER = ['shell', 'glowstone', 'gem', 'goldNugget'];
@@ -23,7 +28,7 @@ export const ITEM_ORDER = ['shell', 'glowstone', 'gem', 'goldNugget'];
  * and a bonus. Treasure kinds, intervals and pile sizes in species.js are set
  * to follow this curve (tests check it).
  */
-export const INCOME_K = 1.25;
+export const INCOME_K = 1.25 * EARN;
 export const INCOME_EXP = 0.805;
 export const PEARL_WORTH = 200; // coins a pearl is worth when balancing pearl droppers
 export function incomeTarget(species) {
@@ -101,5 +106,5 @@ export function fishSaleValue(f) {
   if (f.morph) coins *= 1.3;
   if (sp.rarity === 'legendary') pearls += 5;
   if (sp.rarity === 'mythic') pearls += 12;
-  return { coins: Math.max(1, Math.round(coins)), pearls };
+  return { coins: earn(coins), pearls };
 }

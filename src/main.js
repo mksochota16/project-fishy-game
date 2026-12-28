@@ -22,7 +22,7 @@ import { hookUpSound } from './audio/hookup.js';
 import { WelcomeBack } from './ui/welcomeBack.js';
 import { alertDialog } from './ui/dialogs.js';
 import { Tutorial } from './ui/tutorial.js';
-import { Keeper, registerServiceWorker } from './ui/install.js';
+import { Keeper, registerServiceWorker, justUpdated } from './ui/install.js';
 
 const params = new URLSearchParams(location.search);
 // ?hold=N (with tools/devserver.py) delays the load event for headless screenshots
@@ -138,7 +138,12 @@ async function boot() {
       'Take a look'), 1500);
   }
 
-  registerServiceWorker(params); // after the save is loaded, so it never slows the first paint
+  // after the save is loaded, so it never slows the first paint
+  registerServiceWorker(params, {
+    busy: () => game.minigames?.running || !!document.querySelector('.overlay'),
+    save: () => saves.saveNow(),
+  });
+  if (justUpdated()) setTimeout(() => game.toasts.show('Updated to the latest version', { icon: 'star', tone: 'good' }), 800);
   if (params.has('swStatus')) {
     setTimeout(async () => {
       let state = 'no sw';
@@ -413,6 +418,12 @@ function devHooks() {
     if (params.has('playTab')) game.play.open(params.get('playTab'));
     if (params.has('camera')) game.setTool('camera');
     if (params.has('pair')) game.breeding.startPairing(st.fish[Number(params.get('pair'))]);
+    if (params.has('court') && !game.breeding.courtships.length) { // ?court  the first matching pair courts right away
+      const a = st.fish.find((f) => st.fish.some((o) => o !== f && o.speciesId === f.speciesId && o.sex !== f.sex));
+      const b = a && st.fish.find((o) => o !== a && o.speciesId === a.speciesId && o.sex !== a.sex);
+      for (const f of [a, b]) { f.hunger = 5; f.happiness = 80; f.breedReadyAt = 0; }
+      if (a && b) game.breeding.beginCourtship(a, b);
+    }
     if (params.has('selectLast')) game.select(st.fish[st.fish.length - 1]);
   }
 }
@@ -442,7 +453,7 @@ window.__lagoon = { game, renderer, clock, store, saves };
 // and let the hardware Back button close whatever is open first.
 window.fishySaveNow = () => { if (game.state) saves.saveNow(); };
 window.fishyBack = () => {
-  if (game.minigames?.phase === 'play' || game.minigames?.phase === 'countdown') { game.minigames.stop(); return true; }
+  if (game.minigames?.phase === 'play') { game.minigames.stop(); return true; }
   const overlay = document.querySelector('.overlay');
   if (overlay) {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

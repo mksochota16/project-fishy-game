@@ -28,7 +28,12 @@ export const isIos = () =>
   /iphone|ipad|ipod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-export function registerServiceWorker(params) {
+/**
+ * Register the service worker and keep the installed app up to date.
+ * `hooks.busy()` says when a reload would interrupt the player (a minigame or a
+ * dialog); `hooks.save()` stores the game before reloading.
+ */
+export function registerServiceWorker(params, hooks = {}) {
   if (isApp() || !('serviceWorker' in navigator) || !window.isSecureContext) return;
   // skip on the local dev server so code changes always show up (opt in with ?sw)
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -36,13 +41,46 @@ export function registerServiceWorker(params) {
     navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
     return;
   }
-  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker not registered', e));
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('Service worker not registered', e));
   // hand the worker everything this page loaded so offline play works after the first visit
   navigator.serviceWorker.ready.then((reg) => {
     const urls = performance.getEntriesByType('resource').map((r) => r.name)
       .filter((u) => u.startsWith(location.origin) && !u.includes('/__'));
     reg.active?.postMessage({ type: 'precache', urls: [...new Set(urls.map((u) => u.split('?')[0]))] });
   }).catch(() => {});
+
+  // look for a new version whenever the app comes back to the front, and every 30 min
+  const check = () => navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  setInterval(check, 30 * 60e3);
+
+  // a new worker took over: reload into the new version at a quiet moment
+  let pending = false, reloading = false;
+  const reloadNow = async () => {
+    if (reloading) return;
+    reloading = true;
+    try { await hooks.save?.(); } catch { /* reload anyway */ }
+    try { sessionStorage.setItem('fl-updated', '1'); } catch { /* private mode */ }
+    location.reload();
+  };
+  const tryReload = () => { if (pending && !hooks.busy?.()) reloadNow(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return; // first install: this page is already current
+    pending = true;
+    if (document.hidden) reloadNow(); else tryReload();
+  });
+  document.addEventListener('visibilitychange', () => { if (pending && document.hidden) reloadNow(); });
+  setInterval(tryReload, 5000);
+}
+
+/** True once, right after the page reloaded itself for an update. */
+export function justUpdated() {
+  try {
+    if (sessionStorage.getItem('fl-updated') !== '1') return false;
+    sessionStorage.removeItem('fl-updated');
+    return true;
+  } catch { return false; }
 }
 
 export class Keeper {

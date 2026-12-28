@@ -195,7 +195,7 @@ export class VisitorSystem {
         if (f.scared) continue;
         if (Math.hypot(w.x - f.m.x, w.y - f.m.y) < 45 * f.m.size + 18) {
           f.scared = true;
-          const coins = 4 + Math.round(st.player.level * 0.8);
+          const coins = Math.round((4 + st.player.level * 0.8) * 1.3);
           st.player.coins += coins; st.stats.earned += coins;
           g.treasures.floaters.push({ text: `+${coins}`, x: f.m.x, y: f.m.y - 20, t: 0, kind: 'coin' });
           g.events.emit('minigame:point');
@@ -209,7 +209,7 @@ export class VisitorSystem {
         if (b.pop === undefined && Math.hypot(w.x - b.x, w.y - b.y) < b.r + 16) {
           b.pop = 0;
           if (b.pearl) { st.player.pearls += 1; g.treasures.floaters.push({ text: '+1', x: b.x, y: b.y - 16, t: 0, kind: 'pearl' }); }
-          else { const c = 2 + Math.floor(st.player.level / 10); st.player.coins += c; st.stats.earned += c; g.treasures.floaters.push({ text: `+${c}`, x: b.x, y: b.y - 16, t: 0, kind: 'coin' }); }
+          else { const c = Math.round((2 + Math.floor(st.player.level / 10)) * 1.3); st.player.coins += c; st.stats.earned += c; g.treasures.floaters.push({ text: `+${c}`, x: b.x, y: b.y - 16, t: 0, kind: 'coin' }); }
           g.events.emit('minigame:pop');
           return true;
         }

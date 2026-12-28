@@ -58,7 +58,7 @@ export function rollTasks(st, game) {
     const n = randInt(def.n[0], def.n[1]);
     const size = def.n[1] > def.n[0] ? 0.8 + 0.4 * ((n - def.n[0]) / (def.n[1] - def.n[0])) : 1;
     out.push({ kind: def.kind, arg, n, have: 0, claimed: false,
-      coins: Math.round((30 + lvl * 10) * size / 5) * 5, pearls: 0, xp: 15 + lvl * 2 });
+      coins: Math.round((30 + lvl * 10) * 1.3 * size / 5) * 5, pearls: 0, xp: 15 + lvl * 2 });
   }
   // one task a day also gives pearls
   if (out.length) out[randInt(0, out.length - 1)].pearls = 1 + Math.floor(lvl / 15);

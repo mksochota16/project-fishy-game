@@ -55,10 +55,10 @@ export const CONTESTS = [
 export const CONTEST_BY_ID = Object.fromEntries(CONTESTS.map((c) => [c.id, c]));
 
 export const TIERS = [
-  { id: 'bronze', name: 'Bronze', fee: { coins: 40 }, target: 35, prize: { coins: 150 }, trophy: 'trophyBronze', color: '#c9834a' },
-  { id: 'silver', name: 'Silver', fee: { coins: 120 }, target: 55, prize: { coins: 400, pearls: 3 }, trophy: 'trophySilver', color: '#9aa6b4' },
-  { id: 'gold', name: 'Gold', fee: { coins: 300 }, target: 75, prize: { coins: 900, pearls: 6 }, trophy: 'trophyGold', color: '#e0a800' },
-  { id: 'champion', name: 'Champion', fee: { coins: 600, pearls: 2 }, target: 92, prize: { coins: 1800, pearls: 12 }, trophy: 'trophyChampion', color: '#9a52e0' },
+  { id: 'bronze', name: 'Bronze', fee: { coins: 40 }, target: 35, prize: { coins: 195 }, trophy: 'trophyBronze', color: '#c9834a' },
+  { id: 'silver', name: 'Silver', fee: { coins: 120 }, target: 55, prize: { coins: 520, pearls: 3 }, trophy: 'trophySilver', color: '#9aa6b4' },
+  { id: 'gold', name: 'Gold', fee: { coins: 300 }, target: 75, prize: { coins: 1170, pearls: 6 }, trophy: 'trophyGold', color: '#e0a800' },
+  { id: 'champion', name: 'Champion', fee: { coins: 600, pearls: 2 }, target: 92, prize: { coins: 2340, pearls: 12 }, trophy: 'trophyChampion', color: '#9a52e0' },
 ];
 
 const RIVAL_NAMES = ['Bubbles', 'Captain Fin', 'Marina', 'Pip', 'Sir Splash', 'Coral', 'Zippy', 'Duchess', 'Noodle', 'Kelpie', 'Pebble', 'Squiggle', 'Blue', 'Twinkle', 'Mango', 'Ripple'];

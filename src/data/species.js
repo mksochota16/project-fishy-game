@@ -29,7 +29,7 @@ export const SPECIES = [
     price: { coins: 35 }, unlockLevel: 1,
     speed: 40, growthMin: 6, adultSize: 1.0,
     eggs: [1, 2], hatchMin: 3, cooldownH: 0.333,
-    treasure: { kind: 'coin', everyMin: 3 }, sellBase: 45,
+    treasure: { kind: 'coin', everyMin: 4 }, sellBase: 45,
   },
   {
     id: 'stripe_dart', name: 'Stripe Dart', art: 'stripeDart', rarity: 'common',
@@ -37,7 +37,7 @@ export const SPECIES = [
     price: { coins: 50 }, unlockLevel: 2,
     speed: 88, growthMin: 7, adultSize: 0.95,
     eggs: [2, 3], hatchMin: 3, cooldownH: 0.483,
-    treasure: { kind: 'coin', everyMin: 2 }, sellBase: 60,
+    treasure: { kind: 'coin', everyMin: 3 }, sellBase: 60,
   },
   {
     id: 'cherry_guppy', name: 'Cherry Guppy', art: 'cherryGuppy', rarity: 'common',
@@ -101,7 +101,7 @@ export const SPECIES = [
     price: { coins: 700 }, unlockLevel: 18,
     speed: 32, growthMin: 15, adultSize: 1.6,
     eggs: [1, 1], hatchMin: 5, cooldownH: 1.2,
-    treasure: { kind: 'pearl', everyMin: 49 }, sellBase: 850,
+    treasure: { kind: 'pearl', everyMin: 38 }, sellBase: 850,
   },
   {
     id: 'leafy_drifter', name: 'Leafy Drifter', art: 'leafyDrifter', rarity: 'rare', swim: 'upright',
@@ -143,7 +143,7 @@ export const SPECIES = [
     price: { coins: 110 }, unlockLevel: 6,
     speed: 80, growthMin: 9, adultSize: 0.85,
     eggs: [2, 4], hatchMin: 3, cooldownH: 0.483,
-    treasure: { kind: 'coin', everyMin: 2 }, sellBase: 120,
+    treasure: { kind: 'coin', everyMin: 3 }, sellBase: 120,
   },
   {
     id: 'puffer_pom', name: 'Puffer Pom', art: 'pufferPom', rarity: 'uncommon', puffs: true,
@@ -239,7 +239,7 @@ export const SPECIES = [
     price: { coins: 1800, pearls: 15 }, unlockLevel: 36,
     speed: 70, growthMin: 17, adultSize: 1.3,
     eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
-    treasure: { kind: 'pearl', everyMin: 23 }, sellBase: 2100,
+    treasure: { kind: 'pearl', everyMin: 18 }, sellBase: 2100,
   },
   {
     id: 'giant_sunfloat', name: 'Giant Sunfloat', art: 'giantSunfloat', rarity: 'rare',
@@ -247,7 +247,7 @@ export const SPECIES = [
     price: { coins: 2200, pearls: 18 }, unlockLevel: 40,
     speed: 22, growthMin: 18, adultSize: 1.7,
     eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
-    treasure: { kind: 'pearl', everyMin: 20 }, sellBase: 2600,
+    treasure: { kind: 'pearl', everyMin: 15 }, sellBase: 2600,
   },
   {
     id: 'velvet_manta', name: 'Velvet Manta', art: 'velvetManta', rarity: 'rare', swim: 'glide',
@@ -255,7 +255,7 @@ export const SPECIES = [
     price: { coins: 2800, pearls: 25 }, unlockLevel: 46,
     speed: 48, growthMin: 18, adultSize: 1.6,
     eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
-    treasure: { kind: 'pearl', everyMin: 16 }, sellBase: 3200,
+    treasure: { kind: 'pearl', everyMin: 12 }, sellBase: 3200,
   },
 
   // Breeding-only rare fish. `breed` holds the recipe (see sim/rareRules.js).
@@ -273,7 +273,7 @@ export const SPECIES = [
     desc: 'A small ray dusted with constellations that twinkle softly.',
     speed: 45, growthMin: 19, adultSize: 1.4,
     eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
-    treasure: { kind: 'pearl', everyMin: 28, count: 2 }, sellBase: 2200,
+    treasure: { kind: 'pearl', everyMin: 22, count: 2 }, sellBase: 2200,
   },
   {
     id: 'rainbow_fanfin', name: 'Rainbow Fanfin', art: 'fanfinBetta', palette: 'rainbow', rarity: 'legendary', breedingOnly: true,
@@ -289,7 +289,7 @@ export const SPECIES = [
     desc: 'Glass-clear and glowing from within.',
     speed: 62, growthMin: 19, adultSize: 0.9,
     eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
-    treasure: { kind: 'pearl', everyMin: 28, count: 2 }, sellBase: 2600,
+    treasure: { kind: 'pearl', everyMin: 22, count: 2 }, sellBase: 2600,
   },
   {
     id: 'phoenix_wrasse', name: 'Phoenix Wrasse', art: 'emberWrasse', palette: 'phoenix', rarity: 'legendary', breedingOnly: true,
@@ -305,7 +305,7 @@ export const SPECIES = [
     desc: 'A silver-blue jelly that glows like moonlight on the water.',
     speed: 24, growthMin: 17, adultSize: 1.1,
     eggs: [1, 1], hatchMin: 5, cooldownH: 1.5,
-    treasure: { kind: 'pearl', everyMin: 28, count: 2 }, sellBase: 1800,
+    treasure: { kind: 'pearl', everyMin: 22, count: 2 }, sellBase: 1800,
   },
   {
     id: 'snowdrift_angel', name: 'Snowdrift Angel', art: 'glassAngel', palette: 'snow', rarity: 'legendary', breedingOnly: true,
@@ -321,7 +321,7 @@ export const SPECIES = [
     desc: 'A violet seahorse with two curly tails. Only trusts the best of friends.',
     speed: 28, growthMin: 18, adultSize: 1.05,
     eggs: [1, 2], hatchMin: 5, cooldownH: 1.5,
-    treasure: { kind: 'pearl', everyMin: 28, count: 2 }, sellBase: 1900,
+    treasure: { kind: 'pearl', everyMin: 22, count: 2 }, sellBase: 1900,
   },
   {
     id: 'pearl_turtle', name: 'Pearl Turtle', art: 'paddleTurtle', palette: 'pearl', rarity: 'legendary', breedingOnly: true,
@@ -329,7 +329,7 @@ export const SPECIES = [
     desc: 'Its shell gleams like the inside of an oyster.',
     speed: 30, growthMin: 18, adultSize: 1.2,
     eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
-    treasure: { kind: 'pearl', everyMin: 28, count: 2 }, sellBase: 2100,
+    treasure: { kind: 'pearl', everyMin: 22, count: 2 }, sellBase: 2100,
   },
   {
     id: 'harlequin_puffer', name: 'Harlequin Puffer', art: 'pufferPom', palette: 'harlequin', rarity: 'legendary', puffs: true, breedingOnly: true,
@@ -370,7 +370,7 @@ export const SPECIES = [
     desc: 'Its wings hold a whole night sky, stars and all.',
     speed: 50, growthMin: 20, adultSize: 1.7,
     eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
-    treasure: { kind: 'pearl', everyMin: 16, count: 2 }, sellBase: 5200,
+    treasure: { kind: 'pearl', everyMin: 12, count: 2 }, sellBase: 5200,
   },
   {
     id: 'aurora_dragonet', name: 'Aurora Dragonet', art: 'paintboxDragonet', palette: 'aurora', rarity: 'mythic', swim: 'bottom', breedingOnly: true,
@@ -402,7 +402,7 @@ export const SPECIES = [
     desc: 'A thundercloud-grey hammerhead with lightning down its sides.',
     speed: 80, growthMin: 20, adultSize: 1.45,
     eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
-    treasure: { kind: 'pearl', everyMin: 16, count: 2 }, sellBase: 5000,
+    treasure: { kind: 'pearl', everyMin: 12, count: 2 }, sellBase: 5000,
   },
   {
     id: 'prismfin', name: 'Prismfin', art: 'crystalFinling', palette: 'prism', rarity: 'mythic', breedingOnly: true,

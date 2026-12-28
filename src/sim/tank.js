@@ -5,7 +5,7 @@
 import { rand } from '../core/rng.js';
 import { DECOR_BY_TYPE, decorRefund, XP_DECOR } from '../data/decor.js';
 import { decorCapacity } from '../data/economy.js';
-import { CAP_UPGRADES, THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
+import { CAP_UPGRADES, THEME_BY_ID, PREMIUM_BY_ID, tankUpgradePrice } from '../data/upgrades.js';
 import { HUNGRY_AT } from './fish.js';
 import { newId } from './fish.js';
 import { nextTankOffer, addTank, activeIndex, TANK_PRICES } from './tanks.js';
@@ -142,7 +142,7 @@ export class Tank {
     if (step >= u.prices.length) return null;
     // extra tanks: upgrades unlock no earlier than the tank itself
     const tankLevel = TANK_PRICES[activeIndex(this.state)]?.level || 1;
-    const price = u.prices[step];
+    const price = tankUpgradePrice(u.prices[step], activeIndex(this.state));
     return { ...price, level: Math.max(price.level, tankLevel), from: u.steps[step], to: u.steps[step + 1] };
   }
 

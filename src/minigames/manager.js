@@ -1,5 +1,5 @@
 /**
- * Runs minigames: intro card, 3-2-1 countdown, HUD (score, time, stop),
+ * Runs minigames: intro card (play starts right away), HUD (score, time, stop),
  * input capture, results card and rewards (fun, friendship, coins, XP).
  * Playing the same game again within 5 minutes gives half rewards.
  */
@@ -18,7 +18,7 @@ export function recordPearl(rec, isRecord, stars, today) {
   rec.pearlDay = today;
   return 1;
 }
-const COINS = [4, 12, 24, 40];
+const COINS = [5, 16, 31, 52]; // ×1.3 since v22
 const XP = [3, 8, 14, 20];
 
 export class MinigameManager {
@@ -26,7 +26,7 @@ export class MinigameManager {
     this.game = game;
     this.games = new Map();   // id -> class
     this.active = null;       // running Minigame instance
-    this.phase = 'idle';      // idle | intro | countdown | play | results
+    this.phase = 'idle';      // idle | intro | play | results
     game.systems.push(this);
     game.drawAboveFish.push((ctx, t) => { if (!this.active?.constructor.scene) this.active?.draw(ctx, t); });
     game.minigames = this;
@@ -42,9 +42,6 @@ export class MinigameManager {
     this.hud.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.hud.querySelector('.mg-stop').addEventListener('click', () => this.stop());
     document.body.appendChild(this.hud);
-    this.countEl = document.createElement('div');
-    this.countEl.className = 'mg-count';
-    document.body.appendChild(this.countEl);
 
     game.events.on('state:loaded', () => this.abort());
   }
@@ -112,14 +109,14 @@ export class MinigameManager {
     this.syncHud();
     this.hud.classList.add('show');
     game.inputCapture = this;
-    this.phase = 'countdown';
-    this.count = 3.2;
     this.active.begin();
+    this.active.update(0, this.lastT || 0); // place things for the first frame
+    this.phase = 'play';
     game.events.emit('minigame:started', id);
   }
 
   /** Player pressed Stop: finish now with the score so far. */
-  stop() { if (this.phase === 'play' || this.phase === 'countdown') this.end(); }
+  stop() { if (this.phase === 'play') this.end(); }
 
   /** Cancel without rewards (state reload, etc.). */
   abort() {
@@ -133,7 +130,6 @@ export class MinigameManager {
     this.phase = 'idle';
     this.game.inputCapture = null;
     this.hud.classList.remove('show');
-    this.countEl.classList.remove('show');
     document.body.classList.remove('minigame');
   }
 
@@ -143,19 +139,9 @@ export class MinigameManager {
   up(w) { if (this.phase === 'play') this.active.up(w); }
 
   update(dt, simDt, t) {
+    this.lastT = t;
     const g = this.active;
     if (!g) return;
-    if (this.phase === 'countdown') {
-      const before = Math.ceil(this.count);
-      this.count -= dt;
-      const now = Math.ceil(this.count);
-      if (now !== before && now > 0) this.game.events.emit('minigame:tick');
-      this.countEl.textContent = this.count > 0.2 ? String(Math.max(1, now)) : 'Go!';
-      this.countEl.classList.add('show');
-      if (this.count <= -0.4) { this.countEl.classList.remove('show'); this.phase = 'play'; }
-      g.update(0, t); // let the game position things before play starts
-      return;
-    }
     if (this.phase !== 'play') return;
     g.time += dt;
     g.update(dt, t);
