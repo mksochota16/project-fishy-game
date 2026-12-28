@@ -11,6 +11,7 @@
  *   anim.blink – 0 open … 1 closed
  *   anim.t     – time in seconds (for shimmer etc.)
  */
+import { BELLA_ART, BELLA_PALETTES, BELLA_BOUNDS } from './bellaArt.js';
 import { TAU, mixHex } from '../core/util.js';
 import { ell, fillEll, circle, eye, smile, clipped } from './fishKit.js';
 import { FISH_ART2, FISH_BOUNDS2, PALETTES2 } from './fishArt2.js';
@@ -266,7 +267,7 @@ function cherryGuppy(ctx, p, a) {
   eye(ctx, 22, -4, 8, a.blink, a.sad, p.body);
 }
 
-export const FISH_ART = { sunnyDotfish, bubblePuff, stripeDart, cherryGuppy, ...FISH_ART2, ...FISH_ART3 };
+export const FISH_ART = { sunnyDotfish, bubblePuff, stripeDart, cherryGuppy, ...FISH_ART2, ...FISH_ART3, ...BELLA_ART };
 
 /** Hit/selection radius of the art at scale 1 (rough body ellipse). */
 export const FISH_BOUNDS = {
@@ -276,6 +277,7 @@ export const FISH_BOUNDS = {
   cherryGuppy:  { rx: 50, ry: 28 },
   ...FISH_BOUNDS2,
   ...FISH_BOUNDS3,
+  ...BELLA_BOUNDS,
 };
 
 export function hasArt(species) {
@@ -338,7 +340,7 @@ function shinyLift(pal, key) {
  */
 export function paletteFor(species, morph = 0, shiny = false) {
   if (typeof morph === 'string') { shiny = morph === 'shiny'; morph = 0; }
-  const set = PALETTES[species.art] || PALETTES2[species.art] || PALETTES3[species.art] || PALETTES_EXTRA[species.art];
+  const set = PALETTES[species.art] || PALETTES2[species.art] || PALETTES3[species.art] || BELLA_PALETTES[species.art] || PALETTES_EXTRA[species.art];
   if (!set) return null;
   let base = set.base;
   if (species.palette && set[species.palette]) base = set[species.palette];
@@ -399,7 +401,7 @@ const HUE_NAMES = [[15, 'Ruby'], [40, 'Amber'], [62, 'Golden'], [90, 'Lime'], [1
 /** A short colour name for a morph ("Violet", "Jade"…), from its main body colour. */
 export function morphName(species, morph) {
   if (!morph) return 'Classic';
-  const set = PALETTES[species.art] || PALETTES2[species.art] || PALETTES3[species.art] || PALETTES_EXTRA[species.art];
+  const set = PALETTES[species.art] || PALETTES2[species.art] || PALETTES3[species.art] || BELLA_PALETTES[species.art] || PALETTES_EXTRA[species.art];
   if (!set) return `Morph ${morph}`;
   const pal = set['m' + morph] || morphPalette(set.base, species.art, morph);
   const main = pal.body || pal.bell || pal.top || pal.shell || Object.values(pal).find((v) => typeof v === 'string' && v[0] === '#');

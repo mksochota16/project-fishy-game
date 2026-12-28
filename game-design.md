@@ -354,3 +354,11 @@ Eight new activities, all available from level 1 (existing unlock levels are unc
 - **Earnings ×1.3:** fish treasures, item sale prices, minigame and trip coins, contest prizes, daily tasks, quests, photo moments, feeding-leap combos, visitors and fish sales. Prices and pearl prizes are unchanged.
 - **Room upgrades:** the first steps are cheap (fish room 120, decor room 80) and later steps cost more. Upgrades in tanks 2, 3 and 4 cost 1.5×, 2× and 2.5× as much.
 - **Minigames start right away:** no 3-2-1 countdown.
+
+## Playtest fixes (December 2026, v23)
+- **Rotation:** the tank measures the canvas's real displayed size and checks it again shortly after a rotation (and every frame), so fish no longer stretch after turning the phone.
+- **Coins and buttons:** treasures drift to sand that the bottom buttons don't cover. "Collect all" sits just above the button rows, always on top.
+- **Secret: Bella.** A male fish named "Paweł" (or "Pawel") and a female named "Ewa" always lay one extra glimmering egg when they breed. It hatches into Bella, a small black Pekingese with brown markings (looks from `bella-export/BELLA.md`, drawn in code).
+  - She is always female, can't breed and can't be sold.
+  - She has no Fishdex number ("???"), appears only once discovered, and doesn't count toward completion.
+  - Petting her makes her woof and pays exactly 100 coins (with the usual pet cooldown).

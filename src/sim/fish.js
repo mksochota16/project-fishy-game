@@ -43,7 +43,7 @@ export function createFish(speciesId, opts = {}) {
     id: newId(),
     speciesId,
     name: opts.name || randomName(opts.takenNames),
-    sex: opts.sex || (Math.random() < 0.5 ? 'm' : 'f'),
+    sex: SPECIES_BY_ID[speciesId]?.onlySex || opts.sex || (Math.random() < 0.5 ? 'm' : 'f'),
     morph: opts.morph ?? 0,               // colour morph 0..2 (inherited)
     shiny: !!(opts.shiny || opts.variant === 'shiny'),
     growth: opts.growth ?? 0,

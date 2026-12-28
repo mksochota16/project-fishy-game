@@ -295,7 +295,7 @@ export class Game {
 
   sellFish(f) {
     const i = this.state.fish.indexOf(f);
-    if (i < 0) return;
+    if (i < 0 || SPECIES_BY_ID[f.speciesId]?.noSell) return;
     const v = fishSaleValue(f);
     this.state.fish.splice(i, 1);
     this.state.player.coins += v.coins;

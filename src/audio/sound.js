@@ -247,4 +247,40 @@ const FX = {
     s.tone(midi(60), { type: 'triangle', at: 0.35, dur: 0.8, vol: 0.12 });
   } },
   warn: { gap: 800, play: (s) => s.tone(midi(67), { type: 'triangle', dur: 0.25, vol: 0.1, slideTo: midi(62) }) },
+  // Bella: "woof woof", two short barks (a growly falling voice through a soft filter, plus a breathy puff)
+  woof: { gap: 500, play: (s) => {
+    const c = s.ctx, t0 = c.currentTime;
+    for (const [at, f0, len] of [[0, 420, 0.16], [0.24, 380, 0.2]]) {
+      const t = t0 + at;
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1600, t);
+      lp.frequency.exponentialRampToValueAtTime(500, t + len);
+      lp.Q.value = 4;
+      const g = s.gain(0);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.32, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      lp.connect(g); g.connect(s.sfxBus);
+      for (const [type, mul] of [['sawtooth', 1], ['square', 0.5]]) {
+        const o = c.createOscillator();
+        o.type = type;
+        o.frequency.setValueAtTime(f0 * mul, t);
+        o.frequency.exponentialRampToValueAtTime(f0 * mul * 0.42, t + len);
+        o.connect(lp);
+        o.start(t); o.stop(t + len + 0.02);
+      }
+      const n = c.createBufferSource();
+      n.buffer = s.noiseBuffer();
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 900;
+      const ng = s.gain(0);
+      ng.gain.setValueAtTime(0.0001, t);
+      ng.gain.exponentialRampToValueAtTime(0.12, t + 0.01);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      n.connect(bp); bp.connect(ng); ng.connect(s.sfxBus);
+      n.start(t); n.stop(t + 0.1);
+    }
+  } },
 };

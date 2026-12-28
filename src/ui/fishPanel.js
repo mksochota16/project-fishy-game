@@ -350,6 +350,7 @@ export class FishPanel {
     for (const fn of this.extraRows) fn(f, extra);
 
     this.$('.fp-move').hidden = tankCount(this.game.state) < 2;
+    this.$('.fp-sell').hidden = !!sp.noSell;
     const v = fishSaleValue(f);
     this.$('.fp-sell').innerHTML = `Sell for <span class="price">${ICONS.coin}<b>${v.coins}</b></span>` +
       (v.pearls ? ` <span class="price">${ICONS.pearl}<b>${v.pearls}</b></span>` : '');

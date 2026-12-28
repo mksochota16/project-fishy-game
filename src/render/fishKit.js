@@ -27,6 +27,7 @@ export function circle(ctx, color, x, y, r) {
 let eyeScale = 1;
 /** Young fish get bigger eyes: set before drawing a fish, reset to 1 after. */
 export function setEyeScale(k) { eyeScale = k; }
+export const eyeScaleNow = () => eyeScale;
 
 export function eye(ctx, x, y, r, blink = 0, sad = 0, lid = '#888') {
   r *= eyeScale;

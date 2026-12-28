@@ -31,7 +31,8 @@ export function hookUpSound(game, sound) {
   ev.on('minigame:point', play('coin'));
   ev.on('minigame:pop', play('plop'));
   ev.on('minigame:finished', play('goal'));
-  ev.on('fish:petted', play('love'));
+  ev.on('fish:petted', (f) => { if (f?.speciesId !== 'bella') sound.play('love'); });
+  ev.on('bella:woof', play('woof'));
   ev.on('minigame:bonk', play('warn'));
   ev.on('trick:learned', play('levelup'));
   ev.on('helper:bought', play('buy'));

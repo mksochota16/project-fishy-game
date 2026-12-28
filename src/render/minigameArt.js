@@ -26,7 +26,7 @@ export function drawFishAt(ctx, fishOrId, x, y, scale, face, t, opts = {}) {
   const turn = Math.min(1, Math.abs(face || 1));
   ctx.scale(Math.sign(face || 1) * (0.55 + 0.45 * turn) * scale, (1 - 0.06 * (1 - turn)) * scale);
   setEyeScale(1 + 0.45 * youth);
-  art(ctx, pal, { tail: Math.sin(t * (opts.tailSpeed || 9)) * 0.32, fin: t * 5, phase: t * 9, blink: (t % 3.7) > 3.6 ? 1 : 0, t, sad: 0, puff: opts.puff || 0 });
+  art(ctx, pal, { tail: Math.sin(t * (opts.tailSpeed || 9)) * 0.32, fin: t * 5, phase: t * 9, blink: (t % 3.7) > 3.6 ? 1 : 0, t, sad: 0, puff: opts.puff || 0, happy: opts.happy ?? true });
   setEyeScale(1);
   ctx.restore();
 }

@@ -17,7 +17,7 @@ export const DEX_ORDER = [
   ...SPECIES.filter((s) => s.breedingOnly),
 ];
 export const DEX_NO = Object.fromEntries(DEX_ORDER.map((s, i) => [s.id, i + 1]));
-export const dexNumber = (id) => `#${String(DEX_NO[id]).padStart(3, '0')}`;
+export const dexNumber = (id) => (DEX_NO[id] ? `#${String(DEX_NO[id]).padStart(3, '0')}` : '???'); // secret species have no number
 
 export const variantKey = (morph, shiny) => `${morph || 0}${shiny ? 's' : ''}`;
 /** All colour variants a species can have: 3 morphs × shiny for shop fish, shiny only for rare fish. */

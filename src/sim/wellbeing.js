@@ -6,6 +6,8 @@
 import { rand, chance, pick } from '../core/rng.js';
 import { TAU, clamp } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
+
+export const BELLA_PET_COINS = 100;
 import { AlgaeLayer } from '../render/algae.js';
 import { HIDING_DECOR, TRICK_LEVEL } from '../data/traits.js';
 import {
@@ -73,7 +75,19 @@ export class WellbeingSystem {
     for (let i = 0; i < 5; i++) this.game.breeding?.spawnHeart(f.m.x + rand(-20, 20), f.m.y - 20 * f.m.size);
     this.state.stats.petted = (this.state.stats.petted || 0) + 1;
     this.game.events.emit('fish:petted', f);
+    if (f.speciesId === 'bella') this.woof(f);
     return true;
+  }
+
+  /** Bella loves a pet: a woof and exactly 100 coins, every time. */
+  woof(f) {
+    const st = this.state;
+    st.player.coins += BELLA_PET_COINS;
+    st.stats.earned = (st.stats.earned || 0) + BELLA_PET_COINS;
+    this.game.treasures?.floaters.push({ text: `+${BELLA_PET_COINS}`, x: f.m.x, y: f.m.y - 40 * (f.m.size || 1), t: 0, kind: 'coin' });
+    this.game.toasts.show(`Woof! ${f.name} gives you ${BELLA_PET_COINS} coins`, { icon: 'coin', tone: 'good' });
+    this.game.events.emit('bella:woof', f);
+    this.game.events.emit('save:request');
   }
 
   update(dt, simDt, t) {

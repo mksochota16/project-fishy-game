@@ -422,4 +422,19 @@ export const SPECIES = [
   },
 ];
 
-export const SPECIES_BY_ID = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
+/**
+ * Secret species: not in SPECIES (so not in the shop, pools, Fishdex numbering
+ * or completion %), but known to SPECIES_BY_ID so saves and drawing work.
+ */
+export const SECRET_SPECIES = [
+  {
+    id: 'bella', name: 'Bella', art: 'bella', rarity: 'mythic', breedingOnly: true,
+    secret: true, onlySex: 'f', noBreed: true, noSell: true,
+    desc: 'A small, short-haired black Pekingese with warm brown highlights, big shiny eyes and brown paws. Nobody knows how she got into the lagoon, but she paddles about as if she owns it. Pet her!',
+    speed: 40, growthMin: 10, adultSize: 1.0,
+    eggs: [1, 1], hatchMin: 4, cooldownH: 1,
+    treasure: { kind: 'goldNugget', everyMin: 4, count: 2 }, sellBase: 0,
+  },
+];
+
+export const SPECIES_BY_ID = Object.fromEntries([...SPECIES, ...SECRET_SPECIES].map((s) => [s.id, s]));

@@ -68,7 +68,11 @@ import { momentsFor } from '../src/sim/photos.js';
 import { QUESTS, QuestSystem, questDone } from '../src/sim/quests.js';
 import { leapCandidate } from '../src/sim/feedTricks.js';
 import { Events } from '../src/core/events.js';
-import { partnerReport, BreedingSystem } from '../src/sim/breeding.js';
+import { partnerReport, BreedingSystem, bellaPair } from '../src/sim/breeding.js';
+import { SECRET_SPECIES } from '../src/data/species.js';
+import { dexNumber, completionPct } from '../src/sim/dex.js';
+import { WellbeingSystem, BELLA_PET_COINS } from '../src/sim/wellbeing.js';
+import { freeX } from '../src/sim/treasures.js';
 import { FISH_CAP_PRICES, DECOR_CAP_PRICES, tankUpgradePrice } from '../src/data/upgrades.js';
 import { EARN } from '../src/data/economy.js';
 import { MinigameManager } from '../src/minigames/manager.js';
@@ -1195,6 +1199,68 @@ test('earnings are boosted 1.3×', () => {
 test('minigames start right away (no countdown)', () => {
   const src = MinigameManager.toString();
   assert(!/countdown/.test(src) && /this\.phase = 'play'/.test(src), 'no countdown phase');
+});
+
+test('bella: the Paweł + Ewa recipe', () => {
+  const mk = (name, sex) => Object.assign(createFish('moon_disc', { growth: 1, sex, hunger: 10, happiness: 70 }), { name });
+  assert(bellaPair(mk('Paweł', 'm'), mk('ewa ', 'f')), 'Paweł + ewa');
+  assert(bellaPair(mk('Ewa', 'f'), mk('PAWEL', 'm')), 'order and case do not matter');
+  assert(!bellaPair(mk('Paweł', 'f'), mk('Ewa', 'm')), 'sexes swapped');
+  assert(!bellaPair(mk('Pawel', 'm'), mk('Eva', 'f')), 'other names');
+  // laying eggs: exactly one Bella egg plus the usual eggs
+  const st = newGameState();
+  const a = mk('Paweł', 'm'), b = mk('Ewa', 'f');
+  st.fish = [a, b]; st.eggs = [];
+  const g = { state: st, events: { emit() {}, on() {} }, toasts: { show() {} }, xp() {}, renderer: { worldW: 1600 }, fishById: (id) => st.fish.find((f) => f.id === id) };
+  const bs = Object.create(BreedingSystem.prototype);
+  Object.assign(bs, { game: g, courtships: [], hearts: [] });
+  bs.layEggs({ a, b, meet: { x: 800, y: 600 } });
+  const bellas = st.eggs.filter((e) => e.speciesId === 'bella');
+  assert(bellas.length === 1 && st.eggs.length > 1, `eggs ${st.eggs.map((e) => e.speciesId)}`);
+});
+
+test('bella: always female, no breeding, no number, not counted', () => {
+  const f = createFish('bella', { sex: 'm', growth: 1, hunger: 10, happiness: 80 });
+  assert(f.sex === 'f', 'always female');
+  assert(!breedStatus(f).ready, 'she does not breed');
+  assert(dexNumber('bella') === '???' && dexNumber('sunny_dotfish') === '#001', 'dex numbers');
+  assert(!SPECIES.some((s) => s.id === 'bella') && SECRET_SPECIES[0].id === 'bella', 'kept out of the public list');
+  const st = newGameState();
+  const before = completionPct(st);
+  st.discovered.push('bella');
+  assert(completionPct(st) === before, 'completion ignores her');
+  // an old save with Bella in it loads
+  st.fish.push(f);
+  const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
+  assert(back.fish.some((x) => x.speciesId === 'bella' && x.sex === 'f'), 'save round trip');
+});
+
+test('bella: a pet woofs and pays exactly 100 coins (with the usual cooldown)', () => {
+  const st = newGameState();
+  const f = createFish('bella', { growth: 1 });
+  f.m = { x: 100, y: 300, size: 1 };
+  st.fish = [f];
+  const events = [];
+  const g = { state: st, events: { emit: (e) => events.push(e), on() {} }, toasts: { show() {} }, breeding: null, treasures: { floaters: [] } };
+  const w = Object.create(WellbeingSystem.prototype);
+  Object.assign(w, { game: g });
+  Object.defineProperty(w, 'state', { get: () => st });
+  const c0 = st.player.coins;
+  assert(w.pet(f), 'pet went through');
+  assert(st.player.coins === c0 + BELLA_PET_COINS && BELLA_PET_COINS === 100, 'paid 100');
+  assert(events.includes('bella:woof'), 'woof');
+  w.pet(f);
+  assert(st.player.coins === c0 + 100, 'cooldown: nothing more');
+});
+
+test('treasures slide out from under the buttons', () => {
+  const spans = [[0, 500], [900, 1600]];
+  for (let i = 0; i < 20; i++) {
+    const x = freeX(300, spans, 1600);
+    assert(x > 500 && x < 900, `moved to the free sand: ${x}`);
+  }
+  assert(freeX(700, spans, 1600) === 700, 'free spot stays');
+  assert(freeX(300, [[0, 1600]], 1600) === 300, 'nothing free: stays');
 });
 
 for (const [name, fn] of queue) {

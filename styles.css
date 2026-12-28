@@ -380,8 +380,10 @@ body.panel-wide-open .toasts { left: calc((100% - min(600px, 66vw)) / 2); max-wi
 .collect-all {
   position: fixed;
   left: 50%;
-  bottom: calc(14px + var(--safe-b));
-  transform: translate(-50%, 140%);
+  bottom: calc(86px + var(--safe-b)); /* just above the bottom buttons, never under them */
+  transform: translate(-50%, 30px);
+  opacity: 0;
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -394,10 +396,10 @@ body.panel-wide-open .toasts { left: calc((100% - min(600px, 66vw)) / 2); max-wi
   font-size: 14px;
   color: #8a5a00;
   cursor: pointer;
-  z-index: 19;
-  transition: transform .3s cubic-bezier(.3, 1.4, .6, 1);
+  z-index: 25;
+  transition: transform .3s cubic-bezier(.3, 1.4, .6, 1), opacity .2s;
 }
-.collect-all.show { transform: translate(-50%, 0); }
+.collect-all.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
 .collect-all:active { box-shadow: 0 1px 0 #d9a52a; translate: 0 3px; }
 
 /* ---------- side panels ---------- */

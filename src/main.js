@@ -23,6 +23,7 @@ import { WelcomeBack } from './ui/welcomeBack.js';
 import { alertDialog } from './ui/dialogs.js';
 import { Tutorial } from './ui/tutorial.js';
 import { Keeper, registerServiceWorker, justUpdated } from './ui/install.js';
+import { giftTreasure } from './sim/treasures.js';
 
 const params = new URLSearchParams(location.search);
 // ?hold=N (with tools/devserver.py) delays the load event for headless screenshots
@@ -159,15 +160,28 @@ async function boot() {
   renderer.render(game.sceneView(), clock.play); // show the loaded tank immediately
 }
 
-window.addEventListener('resize', () => {
+function onResize() {
   const oldW = renderer.worldW;
   renderer.resize();
-  if (!game.state) return;
+  if (!game.state) { setupParticles(); return; }
   const k = renderer.worldW / oldW;
-  for (const f of game.state.fish) { f.m.x *= k; f.m.tx *= k; }
-  for (const p of game.food.items) p.x *= k;
+  if (k !== 1) {
+    for (const f of game.state.fish) { f.m.x *= k; f.m.tx *= k; }
+    for (const p of game.food.items) p.x *= k;
+  }
   setupParticles();
-});
+  game.events.emit('view:resized');
+}
+// phones report the final size a little late after rotating: measure again shortly after
+let resizeTimers = [];
+function scheduleResize() {
+  onResize();
+  resizeTimers.forEach(clearTimeout);
+  resizeTimers = [150, 500, 1000].map((ms) => setTimeout(() => { if (renderer.sizeChanged()) onResize(); }, ms));
+}
+window.addEventListener('resize', scheduleResize);
+window.addEventListener('orientationchange', scheduleResize);
+window.visualViewport?.addEventListener('resize', scheduleResize);
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clock.pause(); else clock.resume();
@@ -418,6 +432,10 @@ function devHooks() {
     if (params.has('playTab')) game.play.open(params.get('playTab'));
     if (params.has('camera')) game.setTool('camera');
     if (params.has('pair')) game.breeding.startPairing(st.fish[Number(params.get('pair'))]);
+    if (params.has('rain')) { // ?rain=N  N coins fall across the whole tank (checks they avoid the buttons)
+      const n = Number(params.get('rain')) || 12;
+      for (let i = 0; i < n; i++) giftTreasure(st, 'coin', 3, (i + 0.5) / n, 60 + i * 8);
+    }
     if (params.has('court') && !game.breeding.courtships.length) { // ?court  the first matching pair courts right away
       const a = st.fish.find((f) => st.fish.some((o) => o !== f && o.speciesId === f.speciesId && o.sex !== f.sex));
       const b = a && st.fish.find((o) => o !== a && o.speciesId === a.speciesId && o.sex !== a.sex);
@@ -429,6 +447,7 @@ function devHooks() {
 }
 
 function frame(now) {
+  if (renderer.sizeChanged()) onResize(); // safety net for a missed or early resize event
   const dt = clock.tick(now);
   const t = clock.play;
   game.update(dt, t);

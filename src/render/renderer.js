@@ -26,8 +26,10 @@ export class Renderer {
   }
 
   resize() {
-    const cssW = Math.max(1, window.innerWidth);
-    const cssH = Math.max(1, window.innerHeight);
+    // the canvas's real displayed size: on phones innerWidth/innerHeight can be
+    // stale for a moment after rotating, which would stretch everything
+    const cssW = Math.max(1, Math.round(this.canvas.clientWidth || window.innerWidth));
+    const cssH = Math.max(1, Math.round(this.canvas.clientHeight || window.innerHeight));
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(cssW * this.dpr);
     this.canvas.height = Math.round(cssH * this.dpr);
@@ -38,6 +40,12 @@ export class Renderer {
     this.worldW = (cssW / cssH) * WORLD_H;
     this.backdrop = renderBackdrop(this.canvas.width, this.canvas.height, this.worldW, this.theme);
     this.sprites.clear();
+  }
+
+  /** True when the canvas is shown at a different size than it was set up for. */
+  sizeChanged() {
+    const w = Math.round(this.canvas.clientWidth), h = Math.round(this.canvas.clientHeight);
+    return w > 0 && h > 0 && (Math.abs(w - this.cssW) > 1 || Math.abs(h - this.cssH) > 1);
   }
 
   get theme() { return THEMES[this.themeId] || THEMES.lagoon; }
@@ -141,6 +149,7 @@ export class Renderer {
       t,
       sad: opts.dead ? 0 : dis,
       puff: m.puff || 0,
+      happy: (fish.happiness ?? 60) >= 70,
     });
     setEyeScale(1);
     if (fish.illness) drawSymptoms(ctx, fish, FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 }, t);

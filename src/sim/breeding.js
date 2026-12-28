@@ -34,7 +34,16 @@ export const XP_LEGENDARY = 50;
 /** Both parents very happy: +1 egg and better odds of shiny and rare babies. */
 export const veryHappyPair = (a, b) => (a.happiness ?? 60) >= VERY_HAPPY && (b.happiness ?? 60) >= VERY_HAPPY;
 
+/** Fold a name for the secret recipe: lowercase, no spaces, ł → l. */
+const foldName = (n) => String(n || '').toLowerCase().replace(/\s+/g, '').replace(/ł/g, 'l');
+/** A male named Paweł and a female named Ewa always add a Bella egg. */
+export function bellaPair(a, b) {
+  const [m, f] = a.sex === 'm' ? [a, b] : [b, a];
+  return m.sex === 'm' && f.sex === 'f' && foldName(m.name) === 'pawel' && foldName(f.name) === 'ewa';
+}
+
 export function breedStatus(f, now = Date.now()) {
+  if (SPECIES_BY_ID[f.speciesId]?.noBreed) return { ready: false, reason: `${f.name} doesn't lay eggs` };
   if (f.m?.goalBy === 'court') return { ready: false, reason: 'Busy courting' };
   if (f.growth < 1) return { ready: false, reason: 'Needs to grow up first' };
   if (f.health < BREED_MIN_HEALTH) return { ready: false, reason: 'Needs to be healthy' };
@@ -277,6 +286,15 @@ export class BreedingSystem {
         y: SAND_Y + rand(10, 34),
         progress: rand(0, 0.05),
         hatchMin: csp.hatchMin,
+      });
+    }
+    if (bellaPair(a, b)) {
+      // the secret: one glimmering egg that always hatches into Bella
+      st.eggs.push({
+        id: newId(), speciesId: 'bella', morph: 0, shiny: false, special: true,
+        parentSpecies: a.speciesId, parents: [a.id, b.id],
+        xf: Math.min(0.97, (baseX + ((n + 1) / 2) * 26) / worldW), y: SAND_Y + rand(10, 34),
+        progress: 0, hatchMin: SPECIES_BY_ID.bella.hatchMin,
       });
     }
     for (const f of [a, b]) f.breedReadyAt = now + SPECIES_BY_ID[f.speciesId].cooldownH * 3600e3 * ((f.loveUntil || 0) > now ? 0.5 : 1);

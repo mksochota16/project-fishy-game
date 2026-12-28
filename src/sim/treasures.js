@@ -89,12 +89,67 @@ export function resetTreasureTimers(state, now = Date.now()) {
   for (const f of state.fish) f.nextTreasureAt = now + intervalMs(SPECIES_BY_ID[f.speciesId], f) * rand(0.5, 1);
 }
 
+/**
+ * Move x (world units) out of any covered span ([x0, x1] pairs), to the nearest
+ * free sand, with a little spread so coins don't stack. Returns x unchanged if
+ * it is free or nothing is free.
+ */
+export function freeX(x, spans, worldW, margin = 30) {
+  const hit = spans.find(([a, b]) => x >= a && x <= b);
+  if (!hit) return x;
+  // free gaps between the covered spans
+  const sorted = [...spans].sort((p, q) => p[0] - q[0]);
+  const gaps = [];
+  let from = margin;
+  for (const [a, b] of sorted) { if (a - from > 40) gaps.push([from, a]); from = Math.max(from, b); }
+  if (worldW - margin - from > 40) gaps.push([from, worldW - margin]);
+  if (!gaps.length) return x;
+  let best = null, bd = Infinity;
+  for (const [a, b] of gaps) {
+    const nx = Math.min(Math.max(x, a + 20), b - 20);
+    if (Math.abs(nx - x) < bd) { bd = Math.abs(nx - x); best = [a, b, nx]; }
+  }
+  const [a, b, nx] = best;
+  const spread = Math.min(70, (b - a) / 2 - 20);
+  const toward = nx <= a + 20 ? 1 : -1; // spread into the gap, away from the button
+  return Math.min(b - 20, Math.max(a + 20, nx + toward * Math.random() * spread));
+}
+
 export class TreasureSystem {
   constructor(game) {
     this.game = game;
     this.checkTimer = 0;
     this.flyers = [];     // collected treasures flying to the top bar
     this.floaters = [];   // "+4" texts
+    this.spans = null;    // world x-ranges hidden under the bottom buttons
+    game.events.on('view:resized', () => { this.spans = null; this.unhideAll(); });
+    game.events.on('state:loaded', () => setTimeout(() => this.unhideAll(), 0));
+  }
+
+  /** World x-ranges of sand covered by the bottom button rows (cached until resize). */
+  blockedSpans() {
+    if (this.spans) return this.spans;
+    const r = this.game.renderer;
+    const out = [];
+    if (typeof document !== 'undefined' && r?.cssScale) {
+      for (const el of document.querySelectorAll('.tools, .nav')) {
+        const b = el.getBoundingClientRect();
+        if (b.width > 0) out.push([b.left / r.cssScale - 25, b.right / r.cssScale + 25]);
+      }
+    }
+    this.spans = out;
+    return out;
+  }
+
+  /** Move a landed treasure out from under the buttons. */
+  unhide(t) {
+    const worldW = this.game.renderer.worldW;
+    const x = freeX(t.xf * worldW, this.blockedSpans(), worldW);
+    if (x !== t.xf * worldW) t.xf = x / worldW;
+  }
+
+  unhideAll() {
+    for (const t of this.state?.treasures || []) if (t.landed) this.unhide(t);
   }
 
   get state() { return this.game.state; }
@@ -133,7 +188,10 @@ export class TreasureSystem {
       if (t.landed) continue;
       t.vy = damp(t.vy || 0, 55, 1.4, dt);
       t.y += t.vy * dt;
-      if (t.y >= t.restY) { t.y = t.restY; t.landed = true; this.game.events.emit('treasure:landed', t); }
+      // drift sideways while sinking so it settles on sand the buttons don't cover
+      if (t.toXf == null) { const x0 = t.xf; this.unhide(t); t.toXf = t.xf; t.xf = x0; }
+      t.xf += (t.toXf - t.xf) * Math.min(1, dt * 2.5);
+      if (t.y >= t.restY) { t.y = t.restY; t.landed = true; if (t.toXf != null) t.xf = t.toXf; delete t.toXf; this.unhide(t); this.game.events.emit('treasure:landed', t); }
     }
 
     for (let i = this.flyers.length - 1; i >= 0; i--) {

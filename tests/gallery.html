@@ -13,19 +13,22 @@
 <body>
 <div id="grid"></div>
 <script type="module">
-import { SPECIES } from '../src/data/species.js';
+import { SPECIES, SECRET_SPECIES } from '../src/data/species.js';
 import { FISH_ART, paletteFor, hasArt } from '../src/render/fishArt.js';
 
 const grid = document.getElementById('grid');
-const variants = new URLSearchParams(location.search).get('variant') || 'base';
-for (const sp of SPECIES) {
+const q = new URLSearchParams(location.search);
+const variants = q.get('variant') || 'base';
+const only = q.get('only'); // e.g. ?only=bella (secret species too)
+const list = [...SPECIES, ...SECRET_SPECIES].filter((sp) => (only ? sp.id === only : !sp.secret));
+for (const sp of list) for (const happy of only ? [false, true] : [false]) {
   const fig = document.createElement('figure');
   const c = document.createElement('canvas');
   c.width = 400; c.height = 240;
   const g = c.getContext('2d');
   if (hasArt(sp)) {
     g.setTransform(2, 0, 0, 2, 200, 120);
-    FISH_ART[sp.art](g, paletteFor(sp, variants), { tail: 0.2, fin: 0.8, phase: 2, blink: 0, t: 1.5, sad: 0 });
+    FISH_ART[sp.art](g, paletteFor(sp, variants), { tail: 0.2, fin: 0.8, phase: 2, blink: 0, t: 1.5, sad: 0, happy });
   } else {
     g.fillStyle = 'rgba(0,0,0,.25)';
     g.font = '700 22px system-ui';
@@ -33,7 +36,7 @@ for (const sp of SPECIES) {
     g.fillText('art in a later milestone', 200, 125);
   }
   const cap = document.createElement('figcaption');
-  cap.textContent = `${sp.name} (${variants})`;
+  cap.textContent = `${sp.name} (${variants}${happy ? ', happy' : ''})`;
   fig.append(c, cap);
   grid.appendChild(fig);
 }

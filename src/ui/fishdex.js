@@ -8,7 +8,7 @@ import { speciesStats, statBarsHtml } from '../data/stats.js';
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
 import { allFish } from '../sim/tanks.js';
-import { RARITY, SPECIES_BY_ID } from '../data/species.js';
+import { RARITY, SPECIES_BY_ID, SECRET_SPECIES } from '../data/species.js';
 import { TEMPER, PERSONALITIES } from '../data/traits.js';
 import { TREASURES } from '../data/economy.js';
 import { drawPortrait } from './portrait.js';
@@ -112,7 +112,9 @@ export class FishdexPanel extends SidePanel {
 
     const grid = document.createElement('div');
     grid.className = 'dex-grid';
-    const list = DEX_ORDER.filter((sp) => {
+    // secret species appear at the end, only once discovered
+    const secrets = SECRET_SPECIES.filter((sp) => st.discovered.includes(sp.id));
+    const list = [...DEX_ORDER, ...secrets].filter((sp) => {
       if (this.filter === 'owned') return allFish(st).some((f) => f.speciesId === sp.id);
       if (this.filter === 'missing') return !st.discovered.includes(sp.id);
       if (this.filter === 'rare') return sp.breedingOnly;
@@ -213,7 +215,9 @@ export class FishdexPanel extends SidePanel {
 
     // how to get it
     const how = wrap.querySelector('.de-how-body');
-    if (!sp.breedingOnly) {
+    if (sp.secret) {
+      how.innerHTML = '<p>A secret. Some names are very special…</p>';
+    } else if (!sp.breedingOnly) {
       how.innerHTML = st.player.level >= sp.unlockLevel
         ? `<p>Sold in the shop for ${priceHtml(sp.price)}.</p>`
         : `<p>Arrives in the shop at level ${sp.unlockLevel}.</p>`;
@@ -227,7 +231,7 @@ export class FishdexPanel extends SidePanel {
       ['Adult size', `about ${(sp.adultSize * 12).toFixed(0)} cm`],
       ['Swimming', speedLabel(sp.speed)],
       ['Grows up in', `${formatDuration(sp.growthMin * 60)} of play`],
-      ['Eggs', sp.eggs[0] === sp.eggs[1] ? `${sp.eggs[0]}` : `${sp.eggs[0]}–${sp.eggs[1]}`],
+      ['Eggs', sp.noBreed ? 'None (she is a dog)' : sp.eggs[0] === sp.eggs[1] ? `${sp.eggs[0]}` : `${sp.eggs[0]}–${sp.eggs[1]}`],
       ['Often', temper || 'Easy-going'],
       ['Leaves', `${(sp.treasure.count || 1) > 1 ? `${sp.treasure.count} ` : ''}${tr.name.toLowerCase()}s, about every ${sp.treasure.everyMin} min`],
     ] : [];
