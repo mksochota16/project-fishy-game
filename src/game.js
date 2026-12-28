@@ -35,6 +35,8 @@ import { MinigameManager } from './minigames/manager.js';
 import { ALL_GAMES } from './minigames/index.js';
 import { BuddySystem } from './sim/buddy.js';
 import { TrickSystem } from './sim/tricks.js';
+import { ToySystem } from './sim/toys.js';
+import { FeedTricks } from './sim/feedTricks.js';
 import { HelperSystem } from './sim/helpers.js';
 import { DayNight } from './sim/daynight.js';
 import { recordFish, recordBred, rebuildDex } from './sim/dex.js';
@@ -44,6 +46,9 @@ import { ContestSystem } from './sim/contests.js';
 import { VisitorSystem } from './sim/visitors.js';
 import { Tips } from './ui/tips.js';
 import { renderDaily, renderContests, dailyKey, contestsKey } from './ui/playTabs.js';
+import { renderQuests, renderAlbum, questsKey, albumKey } from './ui/playExtras.js';
+import { PhotoSystem } from './sim/photos.js';
+import { QuestSystem } from './sim/quests.js';
 import { Hospital } from './sim/illness.js';
 import { swapTank, moveFishTo, activeName } from './sim/tanks.js';
 
@@ -98,6 +103,8 @@ export class Game {
     for (const G of ALL_GAMES) this.minigames.register(G);
     new BuddySystem(this);
     this.tricks = new TrickSystem(this);
+    new ToySystem(this); // sets this.toys
+    new FeedTricks(this); // sets this.feedTricks
     new DayNight(this); // sets this.daynight
     this.play = this.registerPanel(new PlayPanel(this));
     this.fishdex = this.registerPanel(new FishdexPanel(this));
@@ -105,9 +112,13 @@ export class Game {
     new ContestSystem(this); // sets this.contests
     new VisitorSystem(this); // sets this.visitors
     new Tips(this); // sets this.tips
+    new PhotoSystem(this); // sets this.photos
+    new QuestSystem(this); // sets this.quests
+    this.play.addTab('quests', 'Quests', (el) => renderQuests(el, this));
     this.play.addTab('daily', 'Daily', (el) => renderDaily(el, this));
     this.play.addTab('contests', 'Contests', (el) => renderContests(el, this));
-    this.play.extraKey = () => dailyKey(this.state) + contestsKey(this.state);
+    this.play.addTab('album', 'Album', (el) => renderAlbum(el, this));
+    this.play.extraKey = () => dailyKey(this.state) + contestsKey(this.state) + questsKey(this.state) + albumKey(this.state);
     this.events.on('egg:hatched', (f) => recordBred(this.state, f.speciesId));
     this.inputCapture = null; // a running minigame takes all taps
     this.onPanelClosed = () => { this.selectedId = null; };
@@ -405,12 +416,12 @@ export class Game {
       const t = this.treasures.hit(w.x, w.y);
       if (t) { this.collectTreasure(t); down.handled = true; return; }
       if (this.events.handle('tap:down', w, e)) { down.handled = true; return; }
-      if (this.tool === 'feed') this.dropFood(w.x, w.y);
+      if (this.tool === 'feed') { this.dropFood(w.x, w.y); this.feedHold = { x: w.x, y: w.y, at: performance.now() }; }
     });
     canvas.addEventListener('pointermove', (e) => {
       if (down?.capture) { this.inputCapture?.move(this.renderer.toWorld(e.clientX, e.clientY), e); return; }
       if (!down || down.handled) return;
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) down.moved = true;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) { down.moved = true; this.feedHold = null; }
       if (this.tool === 'feed' && this.foodType === 'flakes') {
         const w = this.renderer.toWorld(e.clientX, e.clientY);
         const now = performance.now();
@@ -423,6 +434,7 @@ export class Game {
     });
     const up = (e) => {
       if (down?.capture) { down = null; this.inputCapture?.up(this.renderer.toWorld(e.clientX, e.clientY), e); return; }
+      this.feedHold = null;
       if (!down) return;
       const wasTap = !down.moved && !down.handled;
       down = null;
@@ -434,7 +446,7 @@ export class Game {
       else this.closePanels();
     };
     canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', () => { if (down?.capture) this.inputCapture?.up(null); down = null; });
+    canvas.addEventListener('pointercancel', () => { this.feedHold = null; if (down?.capture) this.inputCapture?.up(null); down = null; });
   }
 
   setFoodType(type) {

@@ -3,6 +3,7 @@
  * Boot order: claim the tab → open storage → load (or start a new game)
  * → apply time away → start autosave → run the loop.
  */
+import { findMatches } from './minigames/reefMatch.js';
 import { Clock } from './core/clock.js';
 import { rand } from './core/rng.js';
 import { Renderer } from './render/renderer.js';
@@ -283,6 +284,25 @@ function devHooks() {
           if (!demo || mg.phase !== 'play') continue;
           const g = mg.active;
           if (mid === 'chase') { const q = [...g.plankton].sort((u, v) => (v.big - u.big) || (Math.hypot(u.x - g.orb.x, u.y - g.orb.y) - Math.hypot(v.x - g.orb.x, v.y - g.orb.y)))[0]; const p = q ? { x: q.x, y: q.y + 115 } : { x: W / 2, y: 500 }; s < 1 / 29 ? mg.down(p) : mg.move(p); }
+          if (mid === 'fishing') {
+            if (g.phase === 'idle') mg.down({ x: 900, y: 520 });
+            else if (g.phase === 'bite') mg.down({ x: 900, y: 520 });
+            else if (g.phase === 'reel' && Math.abs(g.reel.p - g.reel.zone) < g.reel.width * 0.35) mg.down({ x: 900, y: 520 });
+          }
+          if (mid === 'race' && g.green && g.tappedBeat !== g.beatN && g.beatT / 0.9 > 0.8) mg.down({});
+          if (mid === 'reef' && g.busy <= 0 && Math.round(s * 30) % 20 === 0) {
+            outer: for (let i = 0; i < g.grid.length; i++) for (const j of [i + 1, i + 7]) {
+              if (j >= g.grid.length || (j === i + 1 && j % 7 === 0)) continue;
+              [g.grid[i], g.grid[j]] = [g.grid[j], g.grid[i]];
+              const ok = findMatches(g.grid).size > 0;
+              [g.grid[i], g.grid[j]] = [g.grid[j], g.grid[i]];
+              if (ok) { g.trySwap(i, j); break outer; }
+            }
+          }
+          if (['wreck', 'coral', 'kelp', 'grotto'].includes(mid) && Math.round(s * 30) % 45 === 0) {
+            const th = g.things.find((x) => x.target && !x.found);
+            if (th) mg.down({ x: th.x, y: th.y });
+          }
           if (mid === 'bubbles' && g.bubbles.length && Math.round(s * 30) % 9 === 0) mg.down({ x: g.bubbles[0].x, y: g.bubbles[0].y });
           if (mid === 'hoops') { const r = g.rings[g.next]; if (r) { (s < 1 / 29 ? mg.down : mg.move).call(mg, { x: r.x, y: r.y }); } }
           if (mid === 'catch') { const it = g.items.filter((i) => i.kind !== 'pebble').sort((a, b) => b.y - a.y)[0]; if (it) mg.move({ x: it.x, y: 600 }); }
@@ -389,6 +409,9 @@ function devHooks() {
     if (params.has('askBackup')) game.keeper.askBackup();
     if (params.has('decorSel')) game.decorate.select(st.decor[Number(params.get('decorSel'))]);
     if (params.has('bag')) game.inventory.open();
+    if (params.has('toy')) for (const id of params.get('toy').split(',')) game.toys.drop(id);
+    if (params.has('playTab')) game.play.open(params.get('playTab'));
+    if (params.has('camera')) game.setTool('camera');
     if (params.has('selectLast')) game.select(st.fish[st.fish.length - 1]);
   }
 }

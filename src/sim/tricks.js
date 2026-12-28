@@ -105,6 +105,13 @@ export class TrickSystem {
         }
         break;
       }
+      case 'leap': {
+        // feeding trick: a quick jump up to the finger and back down
+        const up = Math.sin(k * Math.PI);
+        m.trickY = -tr.h * up;
+        m.roll = -0.8 * m.facing * Math.cos(k * Math.PI);
+        break;
+      }
       case 'dance': m.trickY = Math.sin(k * TAU * 4) * 14; m.trickSX = 1 + Math.sin(k * TAU * 8) * 0.12; m.roll = Math.sin(k * TAU * 4) * 0.25; break;
       default: break;
     }

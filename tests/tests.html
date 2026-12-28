@@ -60,7 +60,14 @@ import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from '../src/data/economy.js';
 import { recordPearl } from '../src/minigames/manager.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae } from '../src/render/algae.js';
-import { GAME_COUNT } from '../src/data/achievements.js';
+import { GAME_COUNT, TRIP_IDS } from '../src/data/achievements.js';
+import { CATCH_TABLE, rollCatch, catchPool } from '../src/minigames/fishing.js';
+import { findMatches, collapse, hasMove, newBoard, COLS, ROWS } from '../src/minigames/reefMatch.js';
+import { cruiseSpeed } from '../src/minigames/race.js';
+import { momentsFor } from '../src/sim/photos.js';
+import { QUESTS, QuestSystem, questDone } from '../src/sim/quests.js';
+import { leapCandidate } from '../src/sim/feedTricks.js';
+import { Events } from '../src/core/events.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
@@ -726,7 +733,7 @@ test('fishdex: numbered 1–50, records, badges, hint stages', () => {
 test('daily tasks: three distinct tasks, save round-trip, rollover key', () => {
   const st = newGameState();
   st.player.level = 30;
-  const fakeGame = { minigames: { games: new Map([['chase', { id: 'chase', title: 'Light chase', unlockLevel: 1 }]]) } };
+  const fakeGame = { minigames: { games: new Map([['chase', { id: 'chase', title: 'Light chase', unlockLevel: 1, tab: 'games' }]]) } };
   for (let k = 0; k < 30; k++) {
     const d = rollTasks(st, fakeGame);
     assert(d.tasks.length === 3 && new Set(d.tasks.map((t) => t.kind)).size === 3, 'three different tasks');
@@ -869,7 +876,9 @@ test('minigames: record pearl once a day, star thresholds rise, game list comple
   assert(recordPearl(rec, true, 0, '2027-01-02') === 0, 'a zero-star record does not');
   assert(recordPearl(rec, true, 1, '2027-01-02') === 1, 'next day pays again');
   assert(recordPearl(rec, false, 3, '2027-01-03') === 0, 'not a record');
-  assert(ALL_GAMES.length === GAME_COUNT, `GAME_COUNT ${GAME_COUNT} vs ${ALL_GAMES.length} games`);
+  const inGamesTab = ALL_GAMES.filter((G) => G.tab === 'games');
+  assert(inGamesTab.length === GAME_COUNT, `GAME_COUNT ${GAME_COUNT} vs ${inGamesTab.length} games`);
+  assert(ALL_GAMES.filter((G) => G.tab === 'trips').every((G) => TRIP_IDS.includes(G.id)), 'trip ids listed');
   const ids = new Set(ALL_GAMES.map((G) => G.id));
   assert(ids.size === ALL_GAMES.length, 'game ids are unique');
   const st = newGameState();
@@ -1024,6 +1033,95 @@ test('breeding guide: finds a ready male + female of one species', () => {
   assert(p && p[0] === st.fish[0] && p[1] === st.fish[2], 'the moon disc pair');
   st.fish[2].hunger = 80;
   assert(Tutorial.readyPair(st) === null, 'hungry partner is not ready');
+});
+
+
+test('fishing: catch table, pool and every roll is well formed', () => {
+  near(CATCH_TABLE.reduce((a, r) => a + r.w, 0), 1, 1e-9, 'weights sum to 1');
+  const pool = catchPool(1);
+  assert(pool.length >= 2 && pool.every((s) => !s.breed && ['common', 'uncommon'].includes(s.rarity)), 'wild fish are common shop fish');
+  for (let i = 0; i < 400; i++) {
+    const c = rollCatch(5, i / 400);
+    assert(c.score > 0 && c.weight > 0, `catch ${c.kind} has score and weight`);
+    if (c.kind === 'fish') assert(SPECIES_BY_ID[c.speciesId], 'real species');
+  }
+  assert(rollCatch(5, 0.999).shiny === true, 'the last slice is a golden fish');
+  assert(rollCatch(5, 0.1).kind === 'fish', 'first slice is a fish');
+});
+
+test('reef match: finds runs, collapses, and new boards are fair', () => {
+  const g = new Array(COLS * ROWS).fill(0).map((_, i) => (i % 2) + 1 + (Math.floor(i / COLS) % 2) * 2);
+  assert(findMatches(g).size === 0, 'checkerboard has no match');
+  g[0] = 4; g[1] = 4; g[2] = 4;
+  const m = findMatches(g);
+  assert(m.size === 3 && m.has(0) && m.has(2), 'a row of three');
+  for (const i of m) g[i] = -1;
+  const fell = collapse(g, () => 0);
+  assert(g.every((v) => v >= 0), 'no gaps after collapse');
+  assert(fell[0] === 1, 'new piece fell one row');
+  for (let k = 0; k < 20; k++) { const b = newBoard(); assert(findMatches(b).size === 0 && hasMove(b), 'new board: no match, has a move'); }
+});
+
+test('race: faster fish cruise faster', () => {
+  assert(cruiseSpeed(90) > cruiseSpeed(40), 'speed stat matters');
+  assert(cruiseSpeed(100) < 120 && cruiseSpeed(10) > 50, 'sane range');
+});
+
+test('photos: moments for a baby, a sleeper and a courting pair', () => {
+  const f = createFish('sunny_dotfish', { growth: 0.1 });
+  f.m = { foodId: 0, trick: null, goalBy: null, asleep: false, x: 0, y: 0 };
+  const ctx = { night: false, courting: new Set(), neighbours: () => 0 };
+  let ids = momentsFor(f, ctx);
+  assert(ids.includes('baby') && ids.includes('hello') && !ids.includes('sleep'), 'baby');
+  f.growth = 1; f.m.asleep = true;
+  ids = momentsFor(f, ctx);
+  assert(!ids.includes('baby') && ids.includes('sleep'), 'sleeping adult');
+  ids = momentsFor(f, { ...ctx, courting: new Set([f.id]) });
+  assert(ids.includes('love'), 'courting');
+});
+
+test('quests: events count, claim once, retro counts, sheet bonus', () => {
+  const st = newGameState();
+  st.stats.collected = 25;
+  const toasts = { show() {} };
+  const fake = { state: st, events: new Events(), toasts, hud: { setBadge() {} }, xp() {}, play: null };
+  const qs = new QuestSystem(fake);
+  qs.catchUp();
+  assert(questDone(st, QUESTS.find((q) => q.id === 'collect')), 'collected earlier counts');
+  fake.events.emit('fish:petted'); fake.events.emit('fish:petted');
+  assert(!questDone(st, QUESTS.find((q) => q.id === 'pet')), 'two pets of three');
+  fake.events.emit('fish:petted');
+  assert(qs.claim('pet') && !qs.claim('pet'), 'claim once');
+  fake.events.emit('race:finished', 2);
+  assert(!questDone(st, QUESTS.find((q) => q.id === 'race')), 'second place is not a win');
+  for (const q of QUESTS) st.quests.have[q.id] = q.n;
+  const pearls = st.player.pearls;
+  for (const q of QUESTS) qs.claim(q.id);
+  assert(st.quests.sheet && st.player.pearls === pearls + 5, 'sheet bonus');
+  const back = normalize(migrate(serialize(st))).state;
+  assert(back.quests.sheet && back.quests.claimed.length === QUESTS.length, 'quests survive a save');
+});
+
+test('feeding tricks: only a fish below the finger leaps', () => {
+  const a = createFish('sunny_dotfish'); a.m = { x: 500, y: 600 };
+  const b = createFish('sunny_dotfish'); b.m = { x: 900, y: 600 };
+  assert(leapCandidate([a, b], 520, 400) === a, 'the fish under the finger');
+  assert(leapCandidate([a, b], 520, 700) === null, 'not if the finger is below');
+  a.m.trick = { id: 'roll' };
+  assert(leapCandidate([a, b], 520, 400) === null, 'busy fish do not leap');
+});
+
+test('save: new fields round-trip and old saves still load', async () => {
+  const st = newGameState();
+  st.album = { hello: { at: 5, sp: 'sunny_dotfish' }, bogus: { at: 1, sp: 'nope' }, 'bad key!': { at: 1 } };
+  st.fish[0].origin = 'caught';
+  st.stats.races = 3;
+  const back = normalize(migrate(serialize(st))).state;
+  assert(back.album.hello.sp === 'sunny_dotfish' && back.album.bogus.sp === null && !back.album['bad key!'], 'album kept, bad species cleared, bad keys dropped');
+  assert(back.fish[0].origin === 'caught' && back.stats.races === 3, 'origin and stats kept');
+  const old = await (await fetch('fixtures/save-v2-40fish.json')).json();
+  const s2 = normalize(migrate(old)).state;
+  assert(s2.album && Object.keys(s2.album).length === 0 && Array.isArray(s2.quests.claimed), 'old save gets empty album and quests');
 });
 
 for (const [name, fn] of queue) {

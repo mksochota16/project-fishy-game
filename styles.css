@@ -955,3 +955,27 @@ body.minigame .tutorial { opacity: 0; pointer-events: none; }
 .fp-move { display: flex; align-items: center; gap: 6px; margin: 10px auto 2px; }
 .fp-move[hidden] { display: none; }
 .fp-move svg { width: 22px; height: 22px; }
+
+/* ---------- toys, camera, quests, album, fishing ---------- */
+.toy-picker { flex-direction: row; }
+.toy-opt .toy-ico { display: grid; place-items: center; width: 30px; height: 30px; }
+.toy-opt .toy-ico svg { width: 28px; height: 28px; }
+.toy-opt:disabled { opacity: .5; }
+body.camera canvas { cursor: crosshair; }
+.sticker-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.sticker { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 8px 10px; box-shadow: 0 3px 0 rgba(14,111,140,.12); }
+.sticker.ready { box-shadow: 0 3px 0 rgba(255,143,60,.45); }
+.st-face { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #e3eef3; color: #9ab3be; font-weight: 900; font-size: 20px; border: 3px dashed #c9dbe3; }
+.sticker.got .st-face { background: var(--c); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.18); transform: rotate(-8deg); }
+.st-face svg { width: 26px; height: 26px; }
+.st-text { display: grid; gap: 2px; font-size: 13px; }
+.st-count { font-size: 12px; font-weight: 800; color: #6a8a98; }
+.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.photo { margin: 0; background: #fff; padding: 8px 8px 10px; border-radius: 6px; box-shadow: 0 3px 8px rgba(14,60,90,.18); transform: rotate(-1.5deg); }
+.photo:nth-child(even) { transform: rotate(1.5deg); }
+.photo canvas { width: 100%; height: auto; display: block; background: linear-gradient(#bfeaf5, #7fd0e8); border-radius: 3px; }
+.photo:not(.got) canvas { background: repeating-linear-gradient(45deg, #e3eef3 0 10px, #edf4f7 10px 20px); }
+.photo figcaption { display: grid; gap: 2px; margin-top: 6px; font-size: 13px; }
+.photo figcaption small { color: #6a8a98; font-size: 11.5px; line-height: 1.3; }
+.catch-card { display: grid; justify-items: center; gap: 6px; }
+.catch-card canvas { width: 200px; height: auto; }

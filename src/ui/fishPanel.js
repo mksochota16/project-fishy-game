@@ -304,7 +304,7 @@ export class FishPanel {
     if (stage !== this.lastStage) { this.drawPortrait(); this.lastStage = stage; }
 
     if (this.$('.fp-name')) this.$('.fp-name').textContent = f.name;
-    this.$('.fp-species').textContent = (f.morph && !sp.breedingOnly ? `${morphName(sp, f.morph)} ` : '') + sp.name + (f.shiny ? ' (shiny)' : '');
+    this.$('.fp-species').textContent = (f.morph && !sp.breedingOnly ? `${morphName(sp, f.morph)} ` : '') + sp.name + (f.shiny ? ' (shiny)' : '') + (f.origin === 'caught' ? ', caught at the pond' : '');
     this.$('.fp-sex').innerHTML = f.sex === 'm' ? ICONS.male : ICONS.female;
     this.$('.fp-sex').title = f.sex === 'm' ? 'Male' : 'Female';
     const r = RARITY[sp.rarity];

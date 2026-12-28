@@ -24,7 +24,7 @@ export const TASKS = [
   { kind: 'collectKind', level: 3, n: [3, 8], arg: (st) => (itemKinds(st).length ? pick(itemKinds(st)) : null),
     text: (n, arg) => `Collect ${n} ${TREASURES[arg].name.toLowerCase()}s`, on: 'treasure:collected', amount: (arg, t) => (t.kind === arg ? 1 : 0) },
   { kind: 'pet', level: 1, n: [3, 6], text: (n) => `Pet your fish ${n} times`, on: 'fish:petted' },
-  { kind: 'game', level: 2, n: [1, 2], arg: (st, game) => pick([...game.minigames.games.values()].filter((G) => st.player.level >= G.unlockLevel)).id,
+  { kind: 'game', level: 2, n: [1, 2], arg: (st, game) => pick([...game.minigames.games.values()].filter((G) => G.tab === 'games' && st.player.level >= G.unlockLevel)).id,
     text: (n, arg, game) => `Play ${game.minigames.games.get(arg)?.title || 'a game'} ${n === 1 ? 'once' : 'twice'}`,
     on: 'minigame:finished', amount: (arg, id) => (id === arg ? 1 : 0) },
   { kind: 'games', level: 2, n: [3, 4], text: (n) => `Play ${n} games`, on: 'minigame:finished' },
@@ -35,6 +35,13 @@ export const TASKS = [
   { kind: 'decorate', level: 2, n: [1, 1], text: () => 'Move a decoration somewhere new', on: 'decor:moved' },
   { kind: 'tricks', level: 6, n: [3, 5], need: (st) => st.fish.some((f) => f.tricks?.length), text: (n) => `Watch your fish do ${n} tricks`, on: 'fish:trick' },
   { kind: 'breed', level: 5, n: [1, 1], need: adultPairs, text: () => 'Help a pair of fish lay eggs', on: 'fish:bred' },
+  { kind: 'race', level: 1, n: [1, 2], text: (n) => `Race your fish ${n === 1 ? 'once' : 'twice'}`, on: 'race:finished' },
+  { kind: 'fishing', level: 1, n: [3, 6], text: (n) => `Land ${n} catches at the Fishing pond`, on: 'fishing:caught' },
+  { kind: 'photo', level: 1, n: [3, 5], text: (n) => `Take ${n} photos of your fish`, on: 'photo:snap' },
+  { kind: 'reef', level: 1, n: [1, 1], text: () => 'Play a round of Reef match', on: 'minigame:finished', amount: (arg, id) => (id === 'reef' ? 1 : 0) },
+  { kind: 'trip', level: 1, n: [1, 1], text: () => 'Go on a trip (Play → Trips)', on: 'trip:done' },
+  { kind: 'toy', level: 1, n: [2, 3], text: (n) => `Drop ${n} toys into the tank`, on: 'toy:dropped' },
+  { kind: 'leap', level: 1, n: [3, 6], text: (n) => `Make fish leap for food ${n} times`, on: 'fish:leap' },
   { kind: 'contest', level: 6, n: [1, 1], text: () => 'Enter a fish contest', on: 'contest:entered' },
 ];
 export const TASK_BY_KIND = Object.fromEntries(TASKS.map((t) => [t.kind, t]));
@@ -143,7 +150,7 @@ export class DailySystem {
   syncBadge() {
     const on = this.claimable();
     this.game.play?.setTabBadge('daily', on);
-    this.game.hud.setBadge('play', on);
+    this.game.hud.setBadge('play', on || !!this.game.quests?.claimable());
   }
 
   update(dt) {

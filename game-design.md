@@ -333,3 +333,16 @@ Decided after a phone playtest. **This section overrides older numbers above whe
 ### Overfeeding
 - **Rotting food:** food that rots on the sand uneaten lowers cleanliness by 0.6 per piece (less with the water filter). A one-time tip explains it after 5 pieces rot.
 - **Helpers don't count:** food dropped by the auto-feeder never counts as overfeeding.
+
+## Day-one fun update (December 2026)
+Eight new activities, all available from level 1 (existing unlock levels are unchanged). Rewards use the normal minigame scale.
+- **Tank toys** (Toys button, bottom left): Ball, Mirror and Bubble wand. Free, 2-min rest per toy, 45 s in the tank. Fish play on their own: fun + a little friendship.
+- **Feeding tricks:** with the food tool, hold your finger still above a fish and it leaps up for the food. 3/5/8 leaps in a row pay 3/6/10 coins (10 combos a day).
+- **Fishing pond** (Play → Trips): cast, hook on the dip, reel in with three taps in the green. Catches: wild common/uncommon fish (keep if the tank has room, or release for 5 coins), junk, coins, treasure items, now and then a pearl or a decoration, and a golden (shiny) fish about 1 in 40. Caught fish show "caught at the pond".
+- **Fish race** (Games): your fish vs three reef fish; tap when the shrinking ring is green for a burst. Speed stat sets cruise speed. 1st/2nd/3rd = 3/2/1 stars.
+- **Reef match** (Games): 7×6 match-3 with shells, glowstones, gems, pearls and coins; chains score extra.
+- **Trips** (Play → Trips): Shipwreck (L1), Coral garden (L6), Kelp forest (L14), Moon grotto (L26). Hidden-object hunt: find 5 listed things in 60 s; sparkles give coins. One visit per spot every 20 min. A 3-star first clear gives the spot's decoration (anchor, sea fan, moss balls, crystals).
+- **Camera and album:** the Camera tool photographs a tapped fish. 16 "moments" (baby, sleeping, leaping, playing with each toy, courting, fish party, glowing at night, shiny, rare…). New moment: 15 coins + 5 XP; every 8 moments: 1 pearl.
+- **Starter quests** (Play → Quests): 12 one-time quests that teach every activity; each gives a sticker + 20 coins + 10 XP, the full sheet 5 pearls. Earlier progress counts.
+- New daily task kinds for races, fishing, photos, Reef match, trips, toys and leaps.
+- Saves: new optional fields `album`, `quests`, fish `origin`, and new stats; old saves load with empty ones.

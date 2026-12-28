@@ -24,7 +24,7 @@ export const SAVE_VERSION = 3;
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'morph', 'shiny', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
   'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil',
-  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats', 'bests', 'plays'];
+  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats', 'bests', 'plays', 'origin'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
 export function newGameState(now = Date.now()) {
@@ -53,7 +53,7 @@ export function newGameState(now = Date.now()) {
     decorStore: {},
     foods: {},
     achievements: {},
-    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0, tricks: 0, crabbed: 0, matched: 0, treated: 0, mythic: 0, contests: 0, wins: 0, tasks: 0, visitors: 0, hybrid: 0 },
+    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0, tricks: 0, crabbed: 0, matched: 0, treated: 0, mythic: 0, contests: 0, wins: 0, tasks: 0, visitors: 0, hybrid: 0, caught: 0, races: 0, raceWins: 0, snaps: 0, reefs: 0, trips: 0, toys: 0, leaps: 0 },
     games: {},
     helpers: {},
     medicine: 0,
@@ -61,6 +61,8 @@ export function newGameState(now = Date.now()) {
     dexRewards: { claimed: [], badges: [] },
     seen: [],
     daily: null,
+    album: {},
+    quests: { done: [], claimed: [], have: {}, sheet: false },
     contests: {},
     colorPotion: 0,
     spaAt: 0,
@@ -194,6 +196,7 @@ function normalizeTank(data, warnings) {
       illness: f.illness && ['finrot', 'spots', 'hiccups'].includes(f.illness.id) ? { id: f.illness.id, since: num(f.illness.since, 0, 0) } : null,
       tricks: Array.isArray(f.tricks) ? f.tricks.filter((t) => typeof t === 'string').slice(0, 8) : [],
       starred: !!f.starred,
+      origin: f.origin === 'caught' ? 'caught' : undefined,
       treats: Math.floor(num(f.treats, 0, 0, 999)),
       plays: Math.floor(num(f.plays, 0, 0, 1e6)),
       bests: Object.fromEntries(Object.entries(f.bests && typeof f.bests === 'object' ? f.bests : {})
@@ -278,6 +281,27 @@ function normalizeTanks(data, state, warnings) {
   state.activeTank = active;
 }
 
+/** Photo album: moment id -> { at, sp } (species of the fish in the photo). */
+function normalizeAlbum(src) {
+  const out = {};
+  if (!src || typeof src !== 'object') return out;
+  for (const [k, v] of Object.entries(src)) {
+    if (!/^[a-z]{2,16}$/.test(k) || !v || typeof v !== 'object') continue;
+    out[k] = { at: num(v.at, 0, 0), sp: SPECIES_BY_ID[v.sp] ? v.sp : null };
+  }
+  return out;
+}
+
+/** Starter quests: progress counts, finished ids, claimed ids. */
+function normalizeQuests(src) {
+  const ids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[a-z]{2,16}$/.test(x)) : []);
+  const have = {};
+  if (src?.have && typeof src.have === 'object') {
+    for (const [k, v] of Object.entries(src.have)) if (/^[a-z]{2,16}$/.test(k)) have[k] = Math.floor(num(v, 0, 0, 1e6));
+  }
+  return { done: ids(src?.done), claimed: ids(src?.claimed), have, sheet: !!src?.sheet };
+}
+
 export function normalize(data) {
   if (!data || typeof data !== 'object') throw new Error('This file is not a Fishy Lagoon save.');
   if (data.format !== SAVE_FORMAT) throw new Error('This file is not a Fishy Lagoon save.');
@@ -325,6 +349,8 @@ export function normalize(data) {
     },
     seen: (Array.isArray(data.seen) ? data.seen : []).filter((id) => SPECIES_BY_ID[id]),
     daily: normalizeDaily(data.daily),
+    album: normalizeAlbum(data.album),
+    quests: normalizeQuests(data.quests),
     contests: normalizeContests(data.contests),
     colorPotion: Math.floor(num(data.colorPotion, 0, 0, 99)),
     spaAt: num(data.spaAt, 0, 0),
