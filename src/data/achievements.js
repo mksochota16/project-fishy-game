@@ -12,7 +12,9 @@ const ownedThemes = (s) => s.themesOwned.length;
 const stat = (k) => (s) => s.stats[k] || 0;
 const best = (id) => (s) => s.games?.[id]?.best || 0;
 /** Minigames in the Play panel (kept in step with game.js; a test checks it). */
-export const GAME_COUNT = 12;
+export const GAME_COUNT = 14;
+/** Trips (Play → Trips) don't count toward "every minigame". */
+export const TRIP_IDS = ['fishing', 'wreck', 'coral', 'kelp', 'grotto'];
 
 const tiers = (id, name, desc, get, targets, rewards) => targets.map((target, i) => ({
   id: `${id}_${i + 1}`,
@@ -80,7 +82,7 @@ export const ACHIEVEMENTS = [
     (s) => Math.max(0, ...allFish(s).map((f) => f.plays || 0)), [10, 25], [{ coins: 150, pearls: 1 }, { coins: 600, pearls: 5 }]),
   {
     id: 'allstars', group: 'allstars', name: 'Arcade star', desc: 'Get 3 stars in every minigame',
-    progress: (s) => [Object.values(s.games || {}).filter((g) => g.stars >= 3).length, GAME_COUNT], reward: { coins: 2000, pearls: 20 },
+    progress: (s) => [Object.entries(s.games || {}).filter(([id, g]) => g.stars >= 3 && !TRIP_IDS.includes(id)).length, GAME_COUNT], reward: { coins: 2000, pearls: 20 },
   },
   {
     id: 'themes_all', group: 'themes', name: 'Every colour of the sea', desc: `Own all ${THEMES_INFO.length} tank themes`,

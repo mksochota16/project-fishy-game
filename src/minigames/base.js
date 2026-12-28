@@ -15,6 +15,8 @@ export class Minigame {
   static solo = false;        // played with one fish, chosen in the fish picker
   static scene = false;       // draws its own full-screen scene over the tank
   static statHint = '';       // which stats matter, shown in the picker
+  static tab = 'games';       // Play panel tab: 'games' or 'trips'
+  static cooldownMs = 0;      // trips: wait this long between visits
   /** Format a score for display (override for metres etc.). */
   static formatScore(v) { return String(v); }
 
@@ -65,6 +67,12 @@ export class Minigame {
 
   /** Called once when the game ends (before rewards). */
   finish() {}
+
+  /** Extra reward lines (HTML) for the results card, e.g. what was caught. */
+  extraRewards() { return []; }
+
+  /** Async step after play, before the results card (e.g. keep or release a catch). */
+  async settle() {}
 
   steer(f, goal) {
     f.m.goal = goal;

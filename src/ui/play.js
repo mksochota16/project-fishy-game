@@ -8,7 +8,8 @@ import { ICONS } from './icons.js';
 export class PlayPanel extends SidePanel {
   constructor(game) {
     super(game, { className: 'play-panel', title: 'Play', wide: true });
-    this.tabs = [{ id: 'games', label: 'Games', render: (el) => this.renderGames(el) }];
+    this.tabs = [{ id: 'games', label: 'Games', render: (el) => this.renderGames(el) },
+      { id: 'trips', label: 'Trips', render: (el) => this.renderGames(el, 'trips') }];
     this.tab = 'games';
     this.liveMs = 2000;
     game.hud.addNav('play', 'Play', ICONS.play, () => this.toggle(), 'collection');
@@ -51,24 +52,26 @@ export class PlayPanel extends SidePanel {
   key() {
     const st = this.game.state;
     return JSON.stringify([this.tab, st.player.level, Math.round(st.cleanliness), st.fish.length,
-      Object.values(st.games || {}).map((g) => g.lastAt).join(), this.extraKey?.() || '']);
+      Object.values(st.games || {}).map((g) => g.lastAt).join(), this.tab === 'trips' ? Math.floor(Date.now() / 30000) : 0, this.extraKey?.() || '']);
   }
 
   refresh() { if (this.key() !== this.lastKey) this.render(); }
 
-  renderGames(el) {
+  renderGames(el, tab = 'games') {
     const game = this.game, st = game.state, mgr = game.minigames;
     const intro = document.createElement('p');
     intro.className = 'play-intro';
-    intro.textContent = 'Games cheer your fish up and build friendship. In some, you pick one fish to play with, and its speed, agility and stamina matter.';
+    intro.textContent = tab === 'trips'
+      ? 'Little trips away from the tank: go fishing, or explore a spot and hunt for hidden things. Each trip needs a short rest before you go again.'
+      : 'Games cheer your fish up and build friendship. In some, you pick one fish to play with, and its speed, agility and stamina matter.';
     el.appendChild(intro);
     const grid = document.createElement('div');
     grid.className = 'game-grid';
     for (const Cls of mgr.games.values()) {
+      if (Cls.tab !== tab) continue;
       const card = document.createElement('div');
       card.className = 'game-card';
-      const locked = st.player.level < Cls.unlockLevel;
-      const why = locked ? `Unlocks at level ${Cls.unlockLevel}` : Cls.cannotStart(game);
+      const why = mgr.whyNot(Cls);
       const rec = st.games?.[Cls.id];
       card.innerHTML = `
         <div class="gc-icon">${GAME_ICONS[Cls.id] || ICONS.play}</div>
@@ -107,5 +110,12 @@ const GAME_ICONS = {
   dive: `<svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="8" fill="#0f3550"/><path d="M4 10h40" stroke="#bff3ff" stroke-width="3"/><path d="M18 22q6-5 12 0q-6 5-12 0z" fill="#ffc83d"/><path d="M24 28v6M21 31l3 3l3-3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M14 40l4-5l4 5z" fill="#4fd3c4"/><circle cx="32" cy="38" r="3" fill="#ffd34d"/></svg>`,
   says: `<svg viewBox="0 0 48 48"><circle cx="14" cy="14" r="8" fill="#ff5d8f"/><circle cx="34" cy="14" r="8" fill="#ffc83d" opacity=".55"/><circle cx="14" cy="34" r="8" fill="#5fd36a" opacity=".55"/><circle cx="34" cy="34" r="8" fill="#4fb3e8" opacity=".55"/><circle cx="14" cy="14" r="11" fill="none" stroke="#ff5d8f" stroke-width="2"/></svg>`,
   frenzy: `<svg viewBox="0 0 48 48"><circle cx="31" cy="15" r="11" fill="#fff"/><circle cx="20" cy="27" r="3" fill="#fff"/><path d="M26 14l6-5l5 4l-6 5z" fill="#e8833a"/><path d="M6 38q8-7 16 0q-8 7-16 0z" fill="#7bd567"/><path d="M6 38l-4-4v8z" fill="#4fb04f"/><circle cx="17" cy="37" r="1.6" fill="#1f2a3a"/></svg>`,
+  race: `<svg viewBox="0 0 48 48"><path d="M4 14h40M4 34h40" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/><path d="M10 24q8-7 16 0q-8 7-16 0z" fill="#ff9a3c"/><path d="M10 24l-5-4v8z" fill="#ff7a2a"/><circle cx="21" cy="23" r="1.6" fill="#1f2a3a"/><rect x="38" y="6" width="4" height="36" fill="#1f2a3a"/><rect x="38" y="6" width="4" height="6" fill="#fff"/><rect x="38" y="18" width="4" height="6" fill="#fff"/><rect x="38" y="30" width="4" height="6" fill="#fff"/><circle cx="24" cy="24" r="16" fill="none" stroke="#6dff7a" stroke-width="2.5"/></svg>`,
+  reef: `<svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="8" fill="#ffe8d4"/><circle cx="14" cy="14" r="6" fill="#ffb3c7"/><circle cx="24" cy="14" r="6" fill="#ffb3c7"/><circle cx="34" cy="14" r="6" fill="#ffb3c7"/><circle cx="14" cy="26" r="6" fill="#7fd6ff"/><circle cx="24" cy="26" r="6" fill="#ffd23f"/><circle cx="34" cy="26" r="6" fill="#7fd6ff"/><circle cx="14" cy="37" r="6" fill="#ffd23f"/><circle cx="24" cy="37" r="6" fill="#7fd6ff"/><circle cx="34" cy="37" r="6" fill="#ffd23f"/></svg>`,
+  fishing: `<svg viewBox="0 0 48 48"><rect x="0" y="0" width="48" height="22" fill="#bff0ff"/><rect x="0" y="22" width="48" height="26" fill="#3cc3d6"/><path d="M6 6l20 14" stroke="#6b4a2a" stroke-width="3" stroke-linecap="round"/><path d="M26 20q6 4 8 10" stroke="#fff" stroke-width="1.5" fill="none"/><circle cx="34" cy="28" r="4" fill="#ff5d5d"/><path d="M8 38q6-5 12 0q-6 5-12 0z" fill="rgba(8,50,70,.35)"/></svg>`,
+  wreck: `<svg viewBox="0 0 48 48"><rect x="0" y="0" width="48" height="48" rx="8" fill="#2f8db0"/><path d="M6 34l6 8h24l6-8z" fill="#8a5a35"/><path d="M22 34V12" stroke="#6b4a2a" stroke-width="3"/><path d="M23 14l12 4l-12 10z" fill="#f4ead0"/><rect x="0" y="42" width="48" height="6" fill="#e8cf95"/></svg>`,
+  coral: `<svg viewBox="0 0 48 48"><rect x="0" y="0" width="48" height="48" rx="8" fill="#5fd0e8"/><path d="M12 44V28M12 32l-6-8M12 30l6-10" stroke="#ff7a8a" stroke-width="4" stroke-linecap="round"/><circle cx="30" cy="38" r="8" fill="#ffb38a"/><path d="M38 44V22M38 30l6-6" stroke="#b07ae8" stroke-width="4" stroke-linecap="round"/></svg>`,
+  kelp: `<svg viewBox="0 0 48 48"><rect x="0" y="0" width="48" height="48" rx="8" fill="#2f8f7a"/><path d="M10 46q-6-14 2-26t0-18M24 46q6-16-2-28t2-16M38 46q-4-12 2-22t-2-20" stroke="#7bd567" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+  grotto: `<svg viewBox="0 0 48 48"><rect x="0" y="0" width="48" height="48" rx="8" fill="#1f2266"/><circle cx="36" cy="10" r="6" fill="#fff8d0"/><path d="M4 46q4-26 20-28q16 2 20 28z" fill="#3a3a6a"/><path d="M18 46l4-12l4 12z" fill="#9ee7ff"/><path d="M26 46l3-8l3 8z" fill="#c8a8ff"/></svg>`,
   catch: `<svg viewBox="0 0 48 48"><circle cx="14" cy="10" r="3" fill="#ff9a3c"/><circle cx="26" cy="18" r="3" fill="#ffc83d"/><circle cx="36" cy="8" r="3" fill="#ff9a3c"/><path d="M12 36q10-9 20 0q-10 9-20 0z" fill="#7bd567"/><path d="M12 36l-5-5v10z" fill="#4fb04f"/><circle cx="27" cy="34" r="2" fill="#1d2a3a"/></svg>`,
 };

@@ -59,14 +59,33 @@ export class MinigameManager {
     return (st.games[id] ||= { best: 0, plays: 0, lastAt: 0 });
   }
 
-  /** True if this game was played recently (half rewards). */
-  tired(id) { return Date.now() - (this.game.state.games?.[id]?.lastAt || 0) < REPEAT_WINDOW; }
+  /** True if this game was played recently (half rewards). Trips have their own cooldown instead. */
+  tired(id) {
+    if (this.games.get(id)?.cooldownMs) return false;
+    return Date.now() - (this.game.state.games?.[id]?.lastAt || 0) < REPEAT_WINDOW;
+  }
+
+  /** Milliseconds until a trip can be taken again (0 = now). */
+  cooldownLeft(id) {
+    const Cls = this.games.get(id);
+    if (!Cls?.cooldownMs) return 0;
+    return Math.max(0, (this.game.state.games?.[id]?.lastAt || 0) + Cls.cooldownMs - Date.now());
+  }
+
+  /** Why a game can't start right now (level, cooldown, its own rule), or null. */
+  whyNot(Cls) {
+    const st = this.game.state;
+    if (st.player.level < Cls.unlockLevel) return `Unlocks at level ${Cls.unlockLevel}`;
+    const left = this.cooldownLeft(Cls.id);
+    if (left > 0) return `Back in ${Math.ceil(left / 60000)} min`;
+    return Cls.cannotStart(this.game);
+  }
 
   async start(id, { skipIntro = false } = {}) {
     const Cls = this.games.get(id);
     if (!Cls || this.running) return;
     const game = this.game;
-    const why = Cls.cannotStart(game);
+    const why = this.whyNot(Cls);
     if (why) { game.toasts.show(why, { icon: 'warn' }); return; }
     this.phase = 'intro';
     game.closePanels();
@@ -200,6 +219,8 @@ export class MinigameManager {
     st.player.coins += coins;
     st.stats.earned += coins;
     game.xp(Math.round(XP[stars] * k));
+    this.cleanup();
+    await g.settle();
     game.events.emit('minigame:finished', id, { score: g.score, stars, coins });
     game.events.emit('save:request');
 
@@ -209,19 +230,20 @@ export class MinigameManager {
       <div class="mg-stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</div>
       <p class="mg-final">Score <b></b>${best && g.score > 0 ? ' <span class="chip mg-best">New record!</span>' : fishBest ? ' <span class="chip mg-best mg-fishbest"></span>' : ''}</p>
       <ul class="mg-rewards">
-        <li>${ICONS.smile} ${fish.length === 1 ? `${fish[0].name} had fun` : `${fish.length} fish had fun`} (+${Math.round(fun)} fun)</li>
-        <li>${ICONS.heart} Friendship +${Math.round(friend)}</li>
+        ${fish.length ? `<li>${ICONS.smile} ${fish.length === 1 ? `${fish[0].name} had fun` : `${fish.length} fish had fun`} (+${Math.round(fun)} fun)</li>
+        <li>${ICONS.heart} Friendship +${Math.round(friend)}</li>` : ''}
         <li>${ICONS.coin} ${coins} coins</li>
         ${pearl ? `<li>${ICONS.pearl || ICONS.star} 1 pearl for the new record</li>` : ''}
+        ${g.extraRewards().map((h) => `<li>${h}</li>`).join('')}
       </ul>${k < 1 ? '<p class="note">Rewards were halved because you played this recently.</p>' : ''}`;
     body.querySelector('.mg-final b').textContent = g.scoreText();
     const fb = body.querySelector('.mg-fishbest');
     if (fb) fb.textContent = `New best for ${solo.name}!`;
-    this.cleanup();
     const next = await choiceDialog({
       title: stars === 3 ? 'Amazing!' : stars ? 'Well played!' : 'Nice try!',
       body,
-      choices: [{ label: 'Play again', value: 'again' }, { label: 'Done', value: 'done', tone: 'primary' }],
+      choices: Cls0.cooldownMs ? [{ label: 'Done', value: 'done', tone: 'primary' }]
+        : [{ label: 'Play again', value: 'again' }, { label: 'Done', value: 'done', tone: 'primary' }],
       dismiss: 'done',
     });
     if (next === 'again') {

@@ -1,4 +1,4 @@
-/** Every minigame, in the order the Play panel lists them. */
+/** Every minigame, in the order the Play panel lists them (trips go in their own tab). */
 import { LightChase } from './lightChase.js';
 import { BubblePop } from './bubblePop.js';
 import { GlassClean } from './glassClean.js';
@@ -11,5 +11,10 @@ import { CurrentRush } from './currentRush.js';
 import { TreasureDive } from './treasureDive.js';
 import { FishSays } from './fishSays.js';
 import { FeedingFrenzy } from './feedingFrenzy.js';
+import { FishRace } from './race.js';
+import { ReefMatch } from './reefMatch.js';
+import { Fishing } from './fishing.js';
+import { VISIT_GAMES } from './visit.js';
 
-export const ALL_GAMES = [LightChase, BubblePop, GlassClean, HoopTraining, ShellMemory, CatchFood, FishSays, SharkEscape, FeedingFrenzy, SwimTower, CurrentRush, TreasureDive];
+export const ALL_GAMES = [LightChase, BubblePop, FishRace, ReefMatch, GlassClean, HoopTraining, ShellMemory, CatchFood, FishSays, SharkEscape, FeedingFrenzy, SwimTower, CurrentRush, TreasureDive,
+  Fishing, ...VISIT_GAMES];
