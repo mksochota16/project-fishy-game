@@ -97,7 +97,7 @@ export class Hospital {
 
   update(dt, simDt) {
     const st = this.state;
-    if (!st || simDt <= 0) return;
+    if (!st || simDt <= 0 || this.game.careHidden) return;
     this.checkT += simDt;
     const step = this.checkT >= 5 ? this.checkT : 0;
     if (step) this.checkT = 0;

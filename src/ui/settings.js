@@ -1,6 +1,8 @@
 /**
  * Settings panel: sound, keeping the save safe, help, starting over.
  */
+import { StickSettings } from './stickSettings.js';
+import { canVibrate } from '../audio/haptics.js';
 import { ICONS } from './icons.js';
 import { confirmDialog, alertDialog, detailsList } from './dialogs.js';
 import { exportSave, pickSaveFile, parseImport } from '../save/exportImport.js';
@@ -48,11 +50,18 @@ export class SettingsPanel {
         <h3>Sound</h3>
         <label class="switch set-switch"><span class="switch-text">Sound effects</span><input type="checkbox" class="st-sound"><span class="switch-ui"></span></label>
         <label class="switch set-switch"><span class="switch-text">Music</span><input type="checkbox" class="st-music"><span class="switch-ui"></span></label>
+        <label class="switch set-switch st-vibrate-row"><span class="switch-text">Vibration in games</span><input type="checkbox" class="st-vibrate"><span class="switch-ui"></span></label>
       </section>
       <section class="set-section">
         <h3>Tank</h3>
         <label class="switch set-switch"><span class="switch-text">Day and night follow your clock</span><input type="checkbox" class="st-daynight"><span class="switch-ui"></span></label>
         <p class="note">When it's on, the tank gets dark at night and most fish doze off. Night fish glow.</p>
+      </section>
+      <section class="set-section">
+        <h3>Joystick</h3>
+        <div class="stick-options"></div>
+        <canvas class="stick-try" aria-label="Try the joystick"></canvas>
+        <p class="note">Try it here. It steers the fish in six games, such as Big Gulp and Shipwreck.</p>
       </section>
       <section class="set-section">
         <h3>Your save</h3>
@@ -87,7 +96,9 @@ export class SettingsPanel {
     this.$('.st-export').addEventListener('click', () => this.doExport());
     this.$('.st-import').addEventListener('click', () => this.doImport());
     this.$('.st-new').addEventListener('click', () => this.doNewGame());
-    for (const key of ['sound', 'music']) {
+    this.stick = new StickSettings(this.game, this.$('.stick-options'), this.$('.stick-try'));
+    this.$('.st-vibrate-row').hidden = !canVibrate();
+    for (const key of ['sound', 'music', 'vibrate']) {
       const cb = this.$(`.st-${key}`);
       cb.addEventListener('change', () => {
         this.game.state.settings[key] = cb.checked;
@@ -120,6 +131,7 @@ export class SettingsPanel {
   close() {
     this.el.classList.remove('open');
     this.game.syncPanels();
+    this.stick.close();
     clearInterval(this.timer);
   }
 
@@ -145,6 +157,8 @@ export class SettingsPanel {
     const set = this.game.state.settings;
     this.$('.st-sound').checked = set.sound !== false;
     this.$('.st-music').checked = set.music !== false;
+    this.$('.st-vibrate').checked = set.vibrate !== false;
+    this.stick.open();
     this.$('.st-daynight').checked = !set.alwaysDay;
     const list = await this.store.listBackups();
     const ul = this.$('.backup-list');

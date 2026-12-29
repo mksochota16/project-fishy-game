@@ -136,7 +136,7 @@ export class TreasureDive extends Adventure {
     }
   }
   get steering() { return this.phase === 'dive'; }
-  get button() { return { x: this.worldW - 210, y: 750 }; }
+  get button() { return { x: this.sideX(this.worldW - 210), y: 750 }; }
 
   // ---------- diving ----------
 

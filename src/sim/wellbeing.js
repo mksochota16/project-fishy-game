@@ -3,6 +3,7 @@
  * and turns moods into behaviour: happy fish flip and sparkle, unhappy fish
  * sulk near decorations. Also draws the algae on the glass.
  */
+import { clearOf } from './behaviour.js';
 import { rand, chance, pick } from '../core/rng.js';
 import { TAU, clamp } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
@@ -168,7 +169,8 @@ export class WellbeingSystem {
     const hiding = decor.filter((d) => HIDING_DECOR.has(d.type));
     const d = pick(hiding.length ? hiding : decor);
     const b = this.game.renderer.decorBox(d);
-    return { x: b.cx + rand(-0.35, 0.35) * b.w, y: clamp(b.by - b.h * rand(0.3, 0.7), 200, SAND_Y - 50) };
+    const p = { x: b.cx + rand(-0.35, 0.35) * b.w, y: clamp(b.by - b.h * rand(0.3, 0.7), 200, SAND_Y - 50) };
+    return clearOf(this.game.uiZones?.list, p.x, p.y, 34, this.game.renderer.worldW) || p;
   }
 
   spawnSparkle(x, y) {

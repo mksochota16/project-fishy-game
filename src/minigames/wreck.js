@@ -123,7 +123,7 @@ export class Wreck extends Adventure {
   }
   end(text) { this.phase = 'end'; this.endT = 0; this.popAt(this.x, this.y - 120, text, '#ffe680'); this.pops[this.pops.length - 1].t = 1.6; }
   moveCam(dt) {
-    const W = this.worldW, tx = clamp(this.x - W / 2, -40, Math.max(-40, COLS * RW - W + 330)) /* the plan never hides a chest */, ty = clamp(this.y - WORLD_H / 2, -90, ROWS * RH - WORLD_H + 90);
+    const W = this.worldW, tx = clamp(this.x - W / 2, this.joy.right ? -330 : -40, Math.max(-40, COLS * RW - W + (this.joy.right ? 40 : 330))) /* the plan never hides a chest */, ty = clamp(this.y - WORLD_H / 2, -90, ROWS * RH - WORLD_H + 90);
     this.camX = dt >= 1 ? tx : damp(this.camX, tx, 6, dt); this.camY = dt >= 1 ? ty : damp(this.camY, ty, 6, dt);
   }
 
@@ -210,7 +210,7 @@ export class Wreck extends Adventure {
     ctx.restore();
     if (this.phase === 'menu') { this.drawStart(ctx, W); return; }
     if (this.ink > 0) { ctx.fillStyle = `rgba(30,14,50,${Math.min(0.75, this.ink * 0.5)})`; for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.ellipse(W * ((i * 0.37 + 0.12) % 1), WORLD_H * ((i * 0.53 + 0.2) % 1), 230, 170, i, 0, TAU); ctx.fill(); } }
-    drawPlan(ctx, W - 290, WORLD_H - 236, this, t);
+    drawPlan(ctx, this.joy.right ? 18 : W - 290, WORLD_H - 236, this, t);
   }
   drawStart(ctx, W) {
     ctx.fillStyle = 'rgba(6,24,40,0.62)'; ctx.fillRect(-2, -2, W + 4, WORLD_H + 4); ctx.textAlign = 'center';

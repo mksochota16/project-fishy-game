@@ -386,7 +386,7 @@ export class HoopTraining extends Adventure {
     const t = learnNext(this.fish);
     if (!t) return;
     this.learned = t;
-    this.game.toasts.show(`${this.fish.name} learned a new trick: ${t.name}!`, { icon: 'star', tone: 'good', ms: 5000 });
+    this.game.toasts.show(`${this.fish.name} learned a new trick: ${t.name}!`, { icon: 'star', tone: 'good', ms: 5000, now: true });
     this.state.stats.tricks = (this.state.stats.tricks || 0) + 1;
     this.game.events.emit('trick:learned', this.fish, t);
     setTimeout(() => this.game.tricks?.perform(this.fish, t.id), 600);
@@ -410,7 +410,7 @@ export class HoopTraining extends Adventure {
     const W = this.worldW;
     drawStadium(ctx, W, LINE, this.cheer / 100, Math.min(1, this.wave), t);
     drawProgramme(ctx, 40, 196, this.programme.map((r) => ({ text: REQUESTS[r.id], done: r.done })));
-    drawCheer(ctx, W / 2 - 220, 128, 400, this.encore > 0 ? this.encore / ENCORE : this.cheer / 100, this.mult, t);
+    drawCheer(ctx, W / 2 - 220, 168, 400, this.encore > 0 ? this.encore / ENCORE : this.cheer / 100, this.mult, t);
     const hoop = (h, front) => {
       ctx.save();
       ctx.globalAlpha = 1 - h.pop;

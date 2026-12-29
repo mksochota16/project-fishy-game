@@ -1,11 +1,13 @@
 /**
- * On-screen joystick for games that steer a fish. It appears where the left
+ * On-screen joystick for games that steer a fish. It appears where the
  * thumb lands, and follows the thumb when it slides too far. Games switch it
  * on with `static joystick = true` and read `this.joy.x / .y`: the direction
  * times the strength, so always inside a circle of radius 1.
- * The manager sends it the first touch on the left half of the screen.
+ * The manager sends it the first touch on its half of the screen. Settings can put
+ * it on the right, fix it in the corner, and change its size and sensitivity.
  */
 import { TAU, clamp } from '../core/util.js';
+import { normalizeStick } from '../data/controls.js';
 
 /** Gentle near the middle, full at the edge: for steering that needs a fine touch. */
 export const fine = (v) => Math.sign(v) * Math.abs(v) ** 1.5;
@@ -13,9 +15,15 @@ export const unfine = (v) => Math.sign(v) * Math.min(1, Math.abs(v)) ** (1 / 1.5
 
 const DEAD = 0.1;            // a thumb at rest is never perfectly still
 
+const SIZE = { small: 0.8, medium: 1, large: 1.25 };
+const FEEL = { gentle: 1.25, normal: 1, quick: 0.7 }; // thumb travel for full strength, in rings
+
 export class Joystick {
   constructor(r = 110) {
-    this.r = r;              // thumb travel for full strength, in world units
+    this.r = r;              // the ring, in world units
+    this.travel = r;         // thumb travel for full strength
+    this.opts = normalizeStick();
+    this.W = 1600; this.H = 900; // the screen it is on
     this.id = null;          // pointer that holds it
     this.base = null;        // centre while it is held
     this.used = false;
@@ -25,15 +33,39 @@ export class Joystick {
   /** Held, or steered by an autopilot. */
   get held() { return this.id !== null; }
 
-  down(w, id = 0) { this.id = id; this.base = { x: w.x, y: w.y }; this.x = 0; this.y = 0; this.used = true; }
+  /** Use the player's options, on a screen with `cssScale` css pixels per world unit. */
+  setup(opts, cssScale) {
+    this.opts = normalizeStick(opts);
+    this.r = stickRadius(cssScale) * SIZE[this.opts.size];
+    this.travel = this.r * FEEL[this.opts.feel];
+    return this;
+  }
+
+  get right() { return this.opts.side === 'right'; }
+  get fixed() { return this.opts.place === 'corner'; }
+
+  /** Is this touch for the joystick? On its half, and near it when it stays in the corner. */
+  owns(w) {
+    if (this.right ? w.x < this.W / 2 : w.x >= this.W / 2) return false;
+    const b = this.rest;
+    return !this.fixed || Math.hypot(w.x - b.x, w.y - b.y) < this.r * 2.2;
+  }
+
+  down(w, id = 0) {
+    this.id = id; this.x = 0; this.y = 0; this.used = true;
+    this.base = this.fixed ? this.rest : { x: w.x, y: w.y };
+    if (this.fixed) this.move(w);
+  }
 
   move(w) {
     if (!this.base) return;
     const b = this.base;
     let dx = w.x - b.x, dy = w.y - b.y;
     const d = Math.hypot(dx, dy);
-    if (d > this.r) { const k = 1 - this.r / d; b.x += dx * k; b.y += dy * k; dx -= dx * k; dy -= dy * k; }
-    this.set(dx / this.r, dy / this.r);
+    const r = this.travel;
+    if (d > r && this.fixed) { dx *= r / d; dy *= r / d; }
+    else if (d > r) { const k = 1 - r / d; b.x += dx * k; b.y += dy * k; dx -= dx * k; dy -= dy * k; }
+    this.set(dx / r, dy / r);
   }
 
   /** Set the raw thumb position (-1..1 each way), with a small dead zone in the middle. */
@@ -53,8 +85,8 @@ export class Joystick {
     this.x = dx * k; this.y = dy * k;
   }
 
-  /** Where the faint one waits: bottom left. */
-  get rest() { return { x: this.r + 70, y: 900 - this.r - 60 }; }
+  /** Where the faint one waits: the bottom corner on its side. */
+  get rest() { const x = this.r + 70; return { x: this.right ? this.W - x : x, y: this.H - this.r - 60 }; }
 
   draw(ctx) {
     const b = this.base || this.rest, on = this.held, r = this.r;

@@ -71,6 +71,9 @@ export class Minigame {
   move(w) {}
   up(w) {}
 
+  /** Buttons for the other thumb: mirrored when the joystick is on the right. */
+  sideX(x) { return this.joy?.right ? this.worldW - x : x; }
+
   /** False while taps should reach the game everywhere (menus, choices). */
   get steering() { return !this.menu; }
   /** The thumb let go of the joystick. */

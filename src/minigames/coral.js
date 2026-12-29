@@ -22,6 +22,7 @@ export class CoralGarden extends Adventure {
   static unlockLevel = 6;
   static tab = 'trips';
   static solo = false;
+  static showCoins = true;
   static pay = 0.5;
   static stopLabel = 'Go home';
   static cannotStart() { return null; }

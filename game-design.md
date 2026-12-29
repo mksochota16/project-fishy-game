@@ -568,3 +568,11 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **Growing up takes 20% longer:** 6 to 24 minutes of play.
 - **Helpers belong to one tank** and can't be moved. Prices are the same everywhere. In older saves they stay in the tank that was open. "Different helpers" goals count each kind once across all tanks.
 - The settings wheel has eight equal teeth.
+
+## Safer games, a tidier screen and joystick options (December 2026, v43)
+- **Fish stay clear of the buttons** so they are easier to tap. `src/ui/uiZones.js` measures the buttons, and `pickTarget`/`updateMotion` in `src/sim/behaviour.js` keep swimming, sleeping and sulking fish out of those places. Food, partners, toys and prey may still lead behind a button. Sand fish rest in the gap between the buttons or just above their edge. While the buttons are hidden, fish use the whole tank.
+- **Tank care waits during full-screen games** (`careHidden`): no hunger, illness, health loss or use of the extra time in a wrong tank. Fish still age and grow, and eggs, treasure and helpers go on. Games inside the visible tank change nothing.
+- **Game bar:** one row, with the tank's counters hidden. The hint is a line of text under it. Coral garden and Fishing pond show your coins.
+- **Messages come one at a time** (`src/ui/toasts.js`), each for at least 1.8 seconds. An answer to a tap comes at once. During a game they wait until the results card is closed, except those marked `now` (fish in danger, news from the game itself). Then similar ones are joined and at most three are shown, warnings first.
+- **Joystick options** in Settings, with a place to try them: under the thumb or fixed in the corner, left or right side, three sizes, three sensitivities (`state.settings.stick`, `src/data/controls.js`). On the right side, the games' buttons and texts change sides too. No option makes a fish faster.
+- **Vibration** (`src/audio/haptics.js`) for bumps, bites, records, three stars and the loss of a fish. It can be switched off. Browsers on iPhones don't support it.

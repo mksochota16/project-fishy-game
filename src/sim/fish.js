@@ -143,11 +143,12 @@ export function hungerLabel(h) {
  * Advance one fish's needs by `dt` play-seconds.
  * `badHome`: it lives in a tank it can't stand (see company.js): it weakens and stops growing.
  * While `f.grace` (extra seconds) lasts, a wrong home does no harm yet.
+ * `rest`: a full-screen game hides the tank. Nothing gets worse, but fish still age and grow.
  * Emits: 'fish:hungry', 'fish:starving', 'fish:grew', 'fish:died'.
  */
-export function updateNeeds(f, dt, events, badHome = false) {
+export function updateNeeds(f, dt, events, badHome = false, rest = false) {
   const sp = speciesOf(f);
-  if (badHome && f.grace > 0) { f.grace = Math.max(0, f.grace - dt); badHome = false; }
+  if (badHome && f.grace > 0) { if (!rest) f.grace = Math.max(0, f.grace - dt); badHome = false; }
   f.ageSec += dt;
 
   // slow random drift in appetite so fish never get hungry in lock-step
@@ -159,15 +160,17 @@ export function updateNeeds(f, dt, events, badHome = false) {
   f.wobble = approach(f.wobble, f.wobbleTarget, dt * 0.002);
 
   const k = needRate(f);
-  f.hunger = Math.min(100, f.hunger + BASE_HUNGER_RATE * k * dt);
+  if (!rest) f.hunger = Math.min(100, f.hunger + BASE_HUNGER_RATE * k * dt);
 
-  if (f.hunger >= 100) {
+  if (rest) {
+    // health waits too
+  } else if (f.hunger >= 100) {
     f.health = Math.max(0, f.health - STARVE_RATE * k * dt);
   } else if (f.hunger < HUNGRY_AT && !badHome) {
     f.health = Math.min(100, f.health + RECOVER_RATE * dt);
   }
 
-  if (badHome) f.health = Math.max(0, f.health - BAD_HOME_RATE * dt);
+  if (badHome && !rest) f.health = Math.max(0, f.health - BAD_HOME_RATE * dt);
 
   // growth pauses while the fish is unwell
   if (f.growth < 1 && f.health >= 50 && !badHome) {

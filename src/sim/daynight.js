@@ -4,6 +4,7 @@
  * bottom (food or a game wakes them), while night fish glow. A setting
  * keeps it always day.
  */
+import { clearOf } from './behaviour.js';
 import { rand } from '../core/rng.js';
 import { clamp } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
@@ -65,7 +66,8 @@ export class DayNight {
       const m = f.m, sp = SPECIES_BY_ID[f.speciesId];
       const canSleep = sleepy && !glowsAtNight(sp) && f.hunger < HUNGRY_AT && !m.foodId && !m.trick;
       if (canSleep && (!m.goal || m.goalBy === 'sleep')) {
-        if (!m.asleep) { m.asleep = true; m.sleepX = clamp(m.x + rand(-120, 120), 80, game.renderer.worldW - 80); m.sleepY = rand(SAND_Y - 190, SAND_Y - 70); }
+        if (!m.asleep) { m.asleep = true; m.sleepX = clamp(m.x + rand(-120, 120), 80, game.renderer.worldW - 80); m.sleepY = rand(SAND_Y - 190, SAND_Y - 70);
+          const c = clearOf(game.uiZones?.list, m.sleepX, m.sleepY, 30 + 24 * m.size, game.renderer.worldW); if (c) { m.sleepX = c.x; m.sleepY = c.y; } }
         m.goal = { x: m.sleepX + Math.sin(t * 0.2 + m.bobPhase) * 20, y: m.sleepY, speed: 0.22 };
         m.goalBy = 'sleep';
         if (Math.random() < dt / 3.5) this.zs.push({ x: m.x + m.facing * 20 * m.size, y: m.y - 30 * m.size, t: 0, s: rand(0.8, 1.2) });

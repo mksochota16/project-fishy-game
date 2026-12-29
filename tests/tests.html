@@ -135,7 +135,12 @@ import { ENV, ENV_KEYS, GEAR, defaultEnv, normalizeEnv, envFor, envMissing } fro
 import { envNeeds, refit, harmedBy, holdGrace, ailing, fansOf, GRACE_LONG, GRACE_BABY } from '../src/sim/company.js';
 import { homeNewsLines, tellHomeNews } from '../src/ui/homeDialog.js';
 import { tankLight } from '../src/render/envArt.js';
-import { createMotion, updateMotion } from '../src/sim/behaviour.js';
+import { createMotion, updateMotion, separate } from '../src/sim/behaviour.js';
+import { Hospital } from '../src/sim/illness.js';
+import { FISH_BOUNDS } from '../src/render/fishArt.js';
+import { Toasts, joinSimilar } from '../src/ui/toasts.js';
+import { STICK_OPTIONS, normalizeStick, sided } from '../src/data/controls.js';
+import { hookUpHaptics } from '../src/audio/haptics.js';
 import { fishSize, drawSize } from '../src/sim/fish.js';
 import { canProduce } from '../src/sim/treasures.js';
 
@@ -2741,6 +2746,119 @@ test('every decoration has art, a category and a sensible price', () => {
   const c = document.createElement('canvas').getContext('2d'); let water = 0;
   for (const d of DECOR_ITEMS) { const art = DECOR_ART[d.type]; assert(art && art.w > 20 && art.h > 10, d.type); for (const t of [0, 1.7]) { c.save(); art.draw(c, t, 3); c.restore(); } assert(d.trophy || DECOR_CATEGORIES.some((k) => k.id === d.category), d.category); if (d.category === 'water') water++; }
   assert(water === 18 && new Set(DECOR_ITEMS.map((d) => d.type)).size === DECOR_ITEMS.length, `${water}`);
+});
+
+// button places in world units, measured on real screens: [width, top bar, food, menus, settings]
+const SCREENS = {
+  phone: [1948, [28, 23, 716, 129], [28, 736, 471, 877], [868, 736, 1920, 877], [1814, 23, 1920, 129]],
+  small: [1601, [29, 24, 744, 134], [29, 742, 458, 876], [557, 742, 1572, 876], [1462, 24, 1572, 134]],
+  tablet: [1200, [14, 12, 364, 66], [14, 810, 270, 888], [588, 810, 1186, 888], [1132, 12, 1186, 66]],
+};
+const rectsOf = (id, m = 0) => SCREENS[id].slice(1).map(([a, b, c, d]) => ({ x0: a - m, y0: b - m, x1: c + m, y1: d + m }));
+const covered = (rs, x, y) => rs.some((r) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1);
+/** How much of a fish's body the buttons hide, 0 to 1. */
+const hiddenPart = (rs, f) => { const b = FISH_BOUNDS[f.sp.art] || { rx: 50, ry: 35 }, k = f.m.size * 0.9, w = b.rx * k, h = b.ry * k; let a = 0; for (const r of rs) a += Math.max(0, Math.min(r.x1, f.m.x + w) - Math.max(r.x0, f.m.x - w)) * Math.max(0, Math.min(r.y1, f.m.y + h) - Math.max(r.y0, f.m.y - h)); return a / (4 * w * h); };
+/** Share of the time the middle of a fish is under a button, plus the largest step and crowding. */
+const swimFor = (screen, n, zones, sec, only = null) => {
+  const W = SCREENS[screen][0], rs = rectsOf(screen), kinds = SPECIES.filter((s) => (only ? s.swim === only : s.swim !== 'bottom'));
+  const list = Array.from({ length: n }, (_, i) => { const sp = kinds[(i * 7 + 3) % kinds.length]; return { sp, m: createMotion(W, drawSize(grown(sp.id))) }; });
+  let under = 0, half = 0, all = 0, jump = 0, close = 0, pairs = 0; const dt = 1 / 15;
+  for (let t = 0; t < sec; t += dt) {
+    for (const f of list) {
+      const x = f.m.x, y = f.m.y; updateMotion(f.m, f.sp, dt, { worldW: W, t, zones });
+      jump = Math.max(jump, Math.hypot(f.m.x - x, f.m.y - y) / dt / f.sp.speed);
+      if (t > 20) { all++; if (covered(rs, f.m.x, f.m.y)) under++; if (hiddenPart(rs, f) > 0.25) half++; }
+    }
+    separate(list, dt);
+    if (Math.floor(t / 2) !== Math.floor((t - dt) / 2)) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { pairs++; if (Math.hypot(list[i].m.x - list[j].m.x, list[i].m.y - list[j].m.y) < 40) close++; }
+  }
+  return { under: under / all, half: half / all, jump, close: close / pairs };
+};
+const pct = (v) => (v * 100).toFixed(1);
+for (const screen of Object.keys(SCREENS)) test(`buttons: fish stay clear of them (${screen})`, () => {
+  const notes = [];
+  for (const n of [5, 15, 30]) {
+    const a = swimFor(screen, n, null, 200), b = swimFor(screen, n, rectsOf(screen, 8), 600);
+    notes.push(`${screen} ${n}: ${pct(a.under)}→${pct(b.under)}% quarter ${pct(a.half)}→${pct(b.half)}% close ${pct(a.close)}→${pct(b.close)}% step ${a.jump.toFixed(1)}→${b.jump.toFixed(1)}`);
+    window.__note = `${window.__note || ''}; ${notes.at(-1)}`;
+    assert(b.under < 0.03, notes.at(-1)); assert(b.jump < Math.max(4, a.jump * 1.5), `no jumps: ${notes.at(-1)}`); assert(b.close < a.close * 2 + 0.01, `no piles: ${notes.at(-1)}`);
+  }
+  const a = swimFor(screen, 7, null, 300, 'bottom'), b = swimFor(screen, 7, rectsOf(screen, 8), 600, 'bottom');
+  window.__note += `; ${screen} sand: ${pct(a.under)}→${pct(b.under)}% quarter ${pct(a.half)}→${pct(b.half)}% close ${pct(a.close)}→${pct(b.close)}%`;
+  assert(b.under < 0.1, `sand fish ${pct(b.under)}%`); assert(b.close < a.close * 2 + 0.03, `sand pile ${pct(b.close)}%`);
+});
+
+test('buttons: fish still reach food behind them, then come out', () => {
+  for (const screen of Object.keys(SCREENS)) for (const s of SPECIES) {
+    const W = SCREENS[screen][0], zones = rectsOf(screen, 8), [x0, y0, x1] = SCREENS[screen][3], m = createMotion(W, drawSize(grown(s.id))), at = { x: (x0 + x1) / 2, y: Math.min(745, y0 + 40), speed: 1.6 };
+    let t = 0; for (; t < 120 && Math.hypot(m.x - at.x, m.y - at.y) > 50; t += 0.05) updateMotion(m, s, 0.05, { worldW: W, t, zones, override: at });
+    assert(t < 120, `${s.id} reaches it on ${screen}`);
+    if (s.swim === 'bottom') continue;
+    for (t = 0; t < 40 && covered(rectsOf(screen), m.x, m.y); t += 0.05) updateMotion(m, s, 0.05, { worldW: W, t, zones });
+    assert(t < 40, `${s.id} comes out on ${screen}`);
+  }
+});
+
+test('care: hunger, illness and a wrong home wait during full-screen games, growing goes on', () => {
+  const ev = new Events(), said = []; for (const e of ['fish:hungry', 'fish:starving', 'fish:died']) ev.on(e, () => said.push(e));
+  const hungry = grown('stripe_dart'), starving = grown('stripe_dart'), away = grown('ghost_glassfish'), later = grown('ghost_glassfish'), kid = grown('stripe_dart', { growth: 0.2 }), weak = grown('stripe_dart', { growth: 0.2 });
+  Object.assign(hungry, { hunger: 60, health: 80 }); Object.assign(starving, { hunger: 100, health: 30 }); Object.assign(away, { hunger: 10, health: 50 }); Object.assign(later, { hunger: 10, grace: 900 }); Object.assign(kid, { hunger: 10, health: 100 }); Object.assign(weak, { hunger: 10, health: 30 });
+  const run = (rest) => { for (let t = 0; t < 600; t += 1) { updateNeeds(hungry, 1, ev, false, rest); updateNeeds(starving, 1, ev, false, rest); updateNeeds(away, 1, ev, true, rest); updateNeeds(later, 1, ev, true, rest); updateNeeds(kid, 1, ev, false, rest); updateNeeds(weak, 1, ev, false, rest); } };
+  run(true);
+  assert(hungry.hunger === 60 && hungry.health === 80 && starving.health === 30 && away.health === 50 && later.grace === 900 && kid.hunger === 10, 'nothing gets worse'); assert(!said.includes('fish:died'), 'nobody dies');
+  assert(kid.growth > 0.2 && weak.growth === 0.2, 'kids grow, weak ones still do not');
+  run(false); assert(hungry.hunger > 60 && starving.health < 30 && away.health < 50 && later.grace < 900, 'and afterwards it goes on');
+  const sick = grown('stripe_dart'); sick.illness = { id: 'hiccups', since: 0 }; sick.health = 80; sick.m = { hicT: 99, size: 1 };
+  const st = newGameState(); st.fish = [sick]; const g = { state: st, careHidden: true, systems: [], events: new Events(), drawAboveFish: [], drawBehindFish: [], particles: { spawnBubble() {} }, toasts: { show() {} } };
+  const ill = Object.assign(Object.create(Hospital.prototype), { game: g, checkT: 0, hics: [] }); Object.defineProperty(ill, 'state', { value: st, configurable: true });
+  for (let t = 0; t < 600; t++) ill.update(1, 1); assert(sick.health === 80, 'illness waits'); g.careHidden = false; for (let t = 0; t < 600; t++) ill.update(1, 1); assert(sick.health < 80, 'and goes on');
+  const mm = Object.create(MinigameManager.prototype); for (const G of ALL_GAMES) { mm.active = { constructor: G }; assert(mm.hidesTank === !['chase', 'bubbles', 'says'].includes(G.id), `${G.id} hides ${mm.hidesTank}`); } mm.active = null; assert(!mm.hidesTank, 'no game');
+});
+
+const toastLine = () => { const o = { busy: false }, T = new Toasts(() => o.busy); clearInterval(T.timer); return Object.assign(o, { T, now: () => T.current?.text || '', run(ms) { const seen = []; for (let t = 0; t < ms; t += 100) { T.tick(100); if (T.current && seen.at(-1) !== T.current.text) seen.push(T.current.text); } return seen; } }); };
+
+test('messages: one at a time, in order, each long enough', () => {
+  const o = toastLine(), { T } = o; T.show('one'); T.show('two'); T.show('two'); T.show('three', { ms: 9000 });
+  assert(o.now() === 'one' && T.queue.length === 2 && T.el.querySelectorAll('.toast:not(.out)').length === 1, 'one on screen');
+  o.run(1700); assert(o.now() === 'one', 'at least 1.8 s'); assert(o.run(4000).join() === 'two,three', 'in order'); o.run(6000); assert(o.now() === 'three', 'full time when nothing waits'); o.run(1500); assert(!T.current, 'and gone');
+  for (let i = 0; i < 40; i++) T.show(`info ${i}`, { tone: i === 5 ? 'warn' : 'info' }); assert(T.queue.length <= 8 && T.queue.some((m) => m.text === 'info 5'), 'a short line that keeps warnings');
+  T.clear(); assert(!T.current && !T.queue.length, 'emptied'); T.show('a'); T.show('b'); T.onTap(); T.show('answer', { icon: 'warn' }); assert(o.now() === 'answer', 'an answer to a tap comes at once'); assert(o.run(4000).join() === 'answer,a,b', 'the others come back'); T.destroy();
+});
+
+test('messages: wait during games, then joined, warnings first', () => {
+  const o = toastLine(), { T } = o; o.busy = true; T.tick(100);
+  for (const t of ['Ann is getting hungry', 'Bob and Cat are getting hungry', 'Ann grew into a teen!', 'Ann is all grown up!', 'Dan grew into a teen!', 'A baby Moon Disc hatched! Meet Eve.', 'A baby Moon Disc hatched! Meet Flo.']) T.show(t);
+  T.onTap(); T.show('Quest done: x. Claim your sticker in Play → Quests.'); T.show('Gil is fading', { tone: 'sad' }); assert(!T.current, 'quiet during the game'); T.show('In danger!', { tone: 'warn', now: true }); assert(o.now() === 'In danger!', 'danger at once'); o.run(8000); assert(!T.current, 'quiet again');
+  o.busy = false; const seen = o.run(9000); assert(seen.join('|') === 'Gil is fading|3 fish are getting hungry|2 fish have grown', seen.join('|'));
+  o.busy = true; T.tick(100); T.show('old news'); T.show('old warning', { tone: 'warn' }); o.run(130e3); T.show('fresh news'); o.busy = false; assert(o.run(9000).join() === 'old warning,fresh news', 'old news is dropped');
+  T.show('before'); o.busy = true; T.tick(100); assert(!T.current, 'put back when a game starts'); o.busy = false; T.tick(100); assert(o.now() === 'before', 'and shown after it'); T.destroy();
+  const j = joinSimilar([{ text: 'Al is getting hungry', at: 0 }, { text: '4 fish are getting hungry', at: 1 }, { text: 'Ann and Bob laid 3 eggs!', at: 0 }, { text: 'Cat and Dan laid 1 egg!', at: 0 }]); assert(j[0].text === '5 fish are getting hungry' && j[1].text === '2 pairs laid eggs!', j.map((m) => m.text).join());
+});
+
+test('joystick settings: every choice steers fully, and wrong ones become the default', () => {
+  const keys = Object.keys(STICK_OPTIONS), all = keys.reduce((l, k) => l.flatMap((o) => Object.keys(STICK_OPTIONS[k].choices).map((v) => ({ ...o, [k]: v }))), [{}]); assert(all.length === 36, `${all.length}`);
+  for (const o of all) { const j = new Joystick().setup(o, 0.43); j.W = 1948; const r = j.rest, right = o.side === 'right';
+    assert(r.x - j.r > 0 && r.x + j.r < 1948 && r.y + j.r < 900 && (r.x > 974) === right, 'rests on its side'); assert(j.owns(r) && !j.owns({ x: 1948 - r.x, y: r.y }), 'its own half only'); const far = { x: right ? 1000 : 940, y: 100 }; assert(j.owns(far) === (o.place === 'thumb'), 'corner: only near it');
+    const p = o.place === 'thumb' ? far : r; j.down(p, 1); assert(j.x === 0 && j.y === 0, 'still'); j.move({ x: p.x + j.travel, y: p.y }); near(j.x, 1, 1e-6, 'full'); j.move({ x: p.x + 900, y: p.y + 900 }); near(Math.hypot(j.x, j.y), 1, 1e-6, 'never more'); if (o.place === 'corner') near(j.base.x, r.x, 1e-6, 'stays put'); j.up(); }
+  const d = JSON.stringify(normalizeStick()); for (const bad of [null, 5, 'x', [], { side: 'up', size: 7, feel: null, place: 'constructor' }]) assert(JSON.stringify(normalizeStick(bad)) === d, 'defaults'); assert(d === '{"place":"thumb","side":"left","size":"medium","feel":"normal"}', d);
+  const old = serialize(newGameState()); delete old.settings.stick; delete old.settings.vibrate; const load = (d) => normalize(migrate(JSON.parse(JSON.stringify(d)))).state, state = load(old); assert(state.settings.stick.side === 'left' && state.settings.vibrate === true, 'older saves'); old.settings.stick = { side: 'right' }; old.settings.vibrate = false; const s2 = load(old).settings; assert(s2.stick.side === 'right' && s2.stick.size === 'medium' && s2.vibrate === false, 'kept');
+});
+
+test('joystick on the right: buttons and texts change sides, two thumbs still work', () => {
+  for (const G of ALL_GAMES.filter((x) => x.joystick)) { const t = sided(G.howTo, 'right'); assert(t !== G.howTo === /thumb/.test(G.howTo) && sided(t, 'right') === G.howTo && sided(G.howTo, 'left') === G.howTo, G.id); }
+  for (const [G, set] of [[FishRace, (g) => { g.menu = null; g.phase = 'race'; }], [TreasureDive, (g) => g.startDive()]]) {
+    const g = startGame(G, 'stripe_dart'), W = g.worldW, bx = g.button.x; g.joy.setup({ side: 'right' }, 0.43); near(g.button.x, W - bx, 1e-6, 'mirrored'); set(g);
+    const m = Object.assign(Object.create(MinigameManager.prototype), { phase: 'play', active: g }), seen = [], e = (pointerId) => ({ pointerId }); g.down = (w) => seen.push(w.x);
+    m.down({ x: W - 200, y: 600 }, e(1)); m.move({ x: W - 200, y: 900 }, e(1)); assert(g.joy.held && g.joy.y > 0.9 && !seen.length, 'right thumb steers'); m.down(g.button, e(2)); assert(seen.length === 1 && g.joy.y > 0.9, 'left thumb taps'); m.up(null, e(1)); assert(!g.joy.held, 'let go');
+  }
+});
+
+test('vibration: the right moments, not too often, and only when switched on', () => {
+  const st = newGameState(), ev = new Events(), felt = []; let now = 0; hookUpHaptics({ state: st, events: ev }, (p) => felt.push(p), () => now);
+  const go = (...a) => { now += 1000; const n = felt.length; ev.emit(...a); return felt.length - n; };
+  assert(go('minigame:bonk') === 1 && go('minigame:miss') === 1 && go('fishing:bite') === 1 && go('minigame:record', 'race') === 1 && go('fish:died', {}) === 1 && go('fish:eaten', {}) === 1, 'felt'); assert(go('minigame:finished', 'race', { stars: 3 }) === 1 && go('minigame:finished', 'race', { stars: 2 }) === 0, 'three stars only'); assert(!go('minigame:point') && !go('treasure:collected', { kind: 'coin' }), 'coins stay calm');
+  now += 1000; const n = felt.length; for (let i = 0; i < 30; i++) { ev.emit('minigame:bonk'); now += 10; } assert(felt.length - n === 2, `a pause between buzzes: ${felt.length - n}`); st.settings.vibrate = false; assert(!go('minigame:bonk') && !go('fish:died', {}), 'switched off');
+  const e2 = new Events(); hookUpHaptics({ state: newGameState(), events: e2 }, null); e2.emit('minigame:bonk'); hookUpHaptics({ state: newGameState(), events: e2 }, () => { throw new Error('no'); }); e2.emit('minigame:bonk');
 });
 
 // ?part=1/3 runs every third test, so the suite can be split over several pages

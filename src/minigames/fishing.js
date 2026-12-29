@@ -50,6 +50,7 @@ export class Fishing extends Adventure {
   static howTo = 'Tap the water to cast, then hold and drag to steer the hook. When a fish bites, hold to reel it in, and let go while it pulls: a line that is too tight snaps! Five casts. Wild fish can join your tank.';
   static unlockLevel = 1;
   static solo = false;
+  static showCoins = true;
   static pay = 2;
   static tab = 'trips';
   static cannotStart() { return null; }
@@ -117,7 +118,7 @@ export class Fishing extends Adventure {
     this.fight = { o, style, tension: 0.35, pull: 0, warn: 0, next: rand(0.5, 1), slack: 0, power: clamp(0.75 + 0.35 * sp.adultSize * o.size, 0.8, 1.5) };
     this.phase = 'fight'; this.touch = null;
     this.hint = '';
-    this.emit('minigame:tick'); this.popAt(o.x, o.y - 50, 'A bite!', '#ffe680');
+    this.emit('minigame:tick'); this.emit('fishing:bite'); this.popAt(o.x, o.y - 50, 'A bite!', '#ffe680');
   }
 
   stepFight(dt) {
@@ -221,7 +222,7 @@ export class Fishing extends Adventure {
         st.stats.caught = (st.stats.caught || 0) + 1;
         if (c.shiny) st.stats.shiny = (st.stats.shiny || 0) + 1;
         game.events.emit('fish:caught', f);
-        game.toasts.show(`${f.name} the ${sp.name} joined your tank!`, { icon: 'heart', tone: 'good' });
+        game.toasts.show(`${f.name} the ${sp.name} joined your tank!`, { icon: 'heart', tone: 'good', now: true });
       } else { st.player.coins += n; st.stats.earned += n; }
     }
   }

@@ -4,6 +4,7 @@
  *
  * Bump SAVE_VERSION when the shape changes and add a step in migrate.js.
  */
+import { normalizeStick } from '../data/controls.js';
 import { defaultEnv, normalizeEnv, WATERS } from '../data/environment.js';
 import { normalizeGenes } from '../sim/genes.js';
 import { normalizeMedals } from '../data/medals.js';
@@ -102,7 +103,7 @@ export function newGameState(now = Date.now()) {
     spaAt: 0,
     shinies: [],
     flags: { needs33: 1, helpers42: 1 },
-    settings: { sound: true, music: true, autoFeed: true, alwaysDay: false },
+    settings: { sound: true, music: true, autoFeed: true, alwaysDay: false, vibrate: true, stick: normalizeStick() },
     meta: { lastExportAt: null, backupNagAt: 0, installNagAt: 0 },
   };
 }
@@ -434,7 +435,7 @@ export function normalize(data) {
     stats: Object.fromEntries(Object.keys(base.stats).map((k) => [k, Math.floor(num(data.stats?.[k], base.stats[k], 0))])),
     shinies: Array.isArray(data.shinies) ? data.shinies.filter((id) => SPECIES_BY_ID[id]) : [],
     flags: data.flags && typeof data.flags === 'object' ? { ...data.flags } : {},
-    settings: { ...base.settings, ...(data.settings || {}) },
+    settings: { ...base.settings, ...(data.settings || {}), vibrate: data.settings?.vibrate !== false, stick: normalizeStick(data.settings?.stick) },
     meta: { ...base.meta, ...(data.meta || {}) },
   };
   normalizeTanks(data, state, warnings);

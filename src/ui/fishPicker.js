@@ -24,7 +24,7 @@ export function pickFish(game, Cls, { tiredNote = false } = {}) {
       <div class="picker-grid"></div>
       <div class="dialog-actions"><button class="btn btn-ghost picker-cancel">Not now</button></div></div>`;
     overlay.querySelector('h2').textContent = Cls.title;
-    overlay.querySelector('.picker-how').textContent = Cls.howTo;
+    overlay.querySelector('.picker-how').textContent = game.minigames.howTo(Cls);
     if (Cls.statHint) overlay.querySelector('.picker-ask small').textContent = Cls.statHint;
     const grid = overlay.querySelector('.picker-grid');
     const done = (f) => { overlay.remove(); resolve(f); };

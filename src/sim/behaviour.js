@@ -43,7 +43,54 @@ export function createMotion(worldW, size) {
   return m;
 }
 
-export function pickTarget(m, worldW, style = null) {
+// ---------- buttons (`zones`: covered rectangles { x0, y0, x1, y1 }, see uiZones.js) ----------
+
+/** How far the middle of a fish stays from a button. */
+const roomFor = (m) => 6 + 24 * m.size;
+
+const zoneAt = (zones, x, y, pad) => zones.find((z) => x > z.x0 - pad && x < z.x1 + pad && y > z.y0 - pad && y < z.y1 + pad);
+
+/** The nearest place in the water next to the button that covers (x, y), or null when nothing does. */
+export function clearOf(zones, x, y, pad, worldW) {
+  if (!zones?.length) return null;
+  let at = null;
+  for (let i = 0; i < 3; i++) { // the way out of one button may lead behind another
+    const p = at || { x, y }, z = zoneAt(zones, p.x, p.y, pad);
+    if (!z) break;
+    const ways = [
+      { x: z.x0 - pad - 1, y: p.y }, { x: z.x1 + pad + 1, y: p.y },
+      { x: p.x, y: z.y0 - pad - 1 }, { x: p.x, y: z.y1 + pad + 1 },
+    ].filter((w) => w.x > 60 && w.x < worldW - 60 && w.y > SWIM_TOP && w.y < SWIM_BOTTOM);
+    if (!ways.length) break;
+    const cost = (w) => Math.hypot(w.x - p.x, w.y - p.y) + (zoneAt(zones, w.x, w.y, pad) ? 1e4 : 0);
+    at = ways.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+  }
+  return at;
+}
+
+/** Sand fish live where the buttons are: they rest in the gap between them, or just above their edge. */
+function restOnSand(m, worldW, zones) {
+  const pad = 14, z = zoneAt(zones, m.tx, m.ty, pad);
+  if (!z) return;
+  const margin = 70 + 40 * m.size;
+  const gaps = [z.x0 - pad - rand(4, 90), z.x1 + pad + rand(4, 90)]
+    .filter((x) => x > margin && x < worldW - margin && !zoneAt(zones, x, m.ty, pad) && Math.abs(x - m.x) < 320);
+  if (gaps.length && chance(0.6)) m.tx = gaps.reduce((a, b) => (Math.abs(b - m.x) < Math.abs(a - m.x) ? b : a));
+  else m.ty = z.y0 - 18 * m.size - rand(4, 12);
+}
+
+/** Choose where to swim next, in the open part of the tank. */
+export function pickTarget(m, worldW, style = null, zones = null) {
+  wander(m, worldW, style);
+  if (!zones?.length) return;
+  if (style === 'bottom') { restOnSand(m, worldW, zones); return; }
+  const pad = roomFor(m);
+  for (let i = 0; i < 4 && zoneAt(zones, m.tx, m.ty, pad); i++) { m.idle = 0; wander(m, worldW, style); }
+  const c = clearOf(zones, m.tx, m.ty, pad, worldW);
+  if (c) { m.tx = c.x; m.ty = c.y < m.ty ? Math.max(SWIM_TOP + 10, c.y - rand(0, 50)) : c.y; }
+}
+
+function wander(m, worldW, style) {
   const r = Math.random();
   const margin = 70 + 40 * m.size;
   if (style === 'bottom') {
@@ -103,7 +150,7 @@ export function pickTarget(m, worldW, style = null) {
  * @param m        motion state
  * @param species  species definition (speed)
  * @param dt       seconds
- * @param env      { worldW, t, energy (0..1, lower when sick), override: {x,y,speed}|null, vigour: the fish's own speed against its species }
+ * @param env      { worldW, t, energy (0..1, lower when sick), override: {x,y,speed}|null, vigour: the fish's own speed against its species, zones: places covered by buttons }
  */
 export function updateMotion(m, species, dt, env) {
   const energy = env.energy ?? 1;
@@ -117,6 +164,16 @@ export function updateMotion(m, species, dt, env) {
     tx = env.override.x; ty = env.override.y;
     speed = base * (env.override.speed ?? 1.5);
   } else {
+    // behind a button (after a meal, or pushed there): swim out before anything else
+    const out = species.swim !== 'bottom' && env.zones?.length ? clearOf(env.zones, m.x, m.y, roomFor(m) * 0.6, env.worldW) : null;
+    if (out && (m.idle > 0 || zoneAt(env.zones, m.tx, m.ty, roomFor(m) * 0.6))) {
+      m.idle = 0; m.legTimer = 6;
+      m.tx = out.x + Math.sign(out.x - m.x) * 60; m.ty = clamp(out.y + Math.sign(out.y - m.y) * 40, SWIM_TOP + 10, SWIM_BOTTOM);
+    }
+    if (out) {
+      const d = Math.hypot(out.x - m.x, out.y - m.y) || 1;
+      m.vx += (out.x - m.x) / d * 40 * dt; m.vy += (out.y - m.y) / d * 60 * dt;
+    }
     m.legTimer -= dt;
     const dx0 = m.tx - m.x, dy0 = m.ty - m.y;
     if (dx0 * dx0 + dy0 * dy0 < 400 || m.legTimer <= 0) {
@@ -124,7 +181,8 @@ export function updateMotion(m, species, dt, env) {
         m.idle -= dt;
         speed = 0;
       } else {
-        pickTarget(m, env.worldW, species.swim);
+        pickTarget(m, env.worldW, species.swim, env.zones);
+        tx = m.tx; ty = m.ty;
       }
     }
   }

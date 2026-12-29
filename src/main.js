@@ -21,6 +21,9 @@ import { migrate } from './save/migrate.js';
 import { SettingsPanel } from './ui/settings.js';
 import { Sound } from './audio/sound.js';
 import { hookUpSound } from './audio/hookup.js';
+import { normalizeStick } from './data/controls.js';
+import { hookUpHaptics } from './audio/haptics.js';
+import { UiZones } from './ui/uiZones.js';
 import { WelcomeBack } from './ui/welcomeBack.js';
 import { alertDialog } from './ui/dialogs.js';
 import { Tutorial } from './ui/tutorial.js';
@@ -117,6 +120,8 @@ async function boot() {
   saves.start();
   game.settingsPanel = game.registerPanel(new SettingsPanel(game, saves));
   hookUpSound(game, sound);
+  hookUpHaptics(game);
+  game.uiZones = new UiZones(game);
   saves.saveNow();
   // ask for protected storage on the first tap (Firefox shows a prompt for it)
   window.addEventListener('pointerdown', () => store.requestPersistence(), { once: true });
@@ -247,6 +252,7 @@ function devHooks() {
       st.shinies.push('sunny_dotfish');
     }
     if (params.has('foods')) st.foods = { shrimp: 5, krill: 3, golden: 2 };
+    if (params.has('stick')) { const [place, side, size, feel] = params.get('stick').split(','); st.settings.stick = normalizeStick({ place, side, size, feel }); }
     if (params.has('clean')) st.cleanliness = Number(params.get('clean'));
     if (params.has('breedGuide')) setTimeout(() => game.tutorial.replayBreeding(), 300);
     if (params.has('breedStep')) setTimeout(() => { const p = game.tutorial.constructor.readyPair(game.state); game.tutorial.startBreeding(p); for (let k = 0; k < Number(params.get('breedStep')); k++) game.tutorial.next(); if (params.get('breedStep') === '1') game.select(p[0]); }, 300);

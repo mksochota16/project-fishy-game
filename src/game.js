@@ -87,7 +87,7 @@ export class Game {
     this.drawOnGlass = [];    // algae and other things on the front glass
     this.foodType = 'flakes';
 
-    this.toasts = new Toasts();
+    this.toasts = new Toasts(() => !!this.minigames?.busy);
     this.topbar = new TopBar(this);
     this.panel = this.registerPanel(new FishPanel(this));
     this.shop = this.registerPanel(new ShopPanel(this));
@@ -169,6 +169,7 @@ export class Game {
   /** Replace the whole game state (new game, load, import, restore). */
   loadState(state, { fresh = false } = {}) {
     this.closePanels();
+    this.toasts.clear();
     this.state = state;
     this.food.items.length = 0;
     this.dying.length = 0;
@@ -198,6 +199,7 @@ export class Game {
     if (!swapTank(this.state, i)) return false;
     const st = this.state, now = Date.now();
     this.closePanels();
+    this.toasts.clear();
     this.food.items.length = 0;
     this.dying.length = 0;
     this.selectedId = null;
@@ -396,7 +398,7 @@ export class Game {
         }, 1500);
       }
     });
-    ev.on('fish:starving', (f) => this.toasts.show(`${f.name} is starving! Please feed them soon.`, { icon: 'warn', tone: 'warn', ms: 5000 }));
+    ev.on('fish:starving', (f) => this.toasts.show(`${f.name} is starving! Please feed them soon.`, { icon: 'warn', tone: 'warn', ms: 5000, now: true }));
     ev.on('fish:grew', (f, stage) => {
       const msg = stage === 'adult' ? `${f.name} is all grown up!` : `${f.name} grew into a ${STAGE_LABEL[stage].toLowerCase()}!`;
       this.toasts.show(msg, { icon: 'sprout', tone: 'good' });
@@ -464,7 +466,7 @@ export class Game {
   tellHome(news) {
     for (const { how, bad, fish } of news.values()) {
       const many = fish.length > 1, verb = many ? how.replace(/^needs/, 'need').replace(/^is /, 'are ') : how;
-      this.toasts.show(`${nameList(fish)} ${verb}. ${many ? bad.replace(/^Needs/, 'They need') : bad}.`, { icon: 'warn', tone: 'warn', ms: 6000 });
+      this.toasts.show(`${nameList(fish)} ${verb}. ${many ? bad.replace(/^Needs/, 'They need') : bad}.`, { icon: 'warn', tone: 'warn', ms: 6000, now: true });
     }
   }
 
@@ -578,6 +580,9 @@ export class Game {
 
   // ---------- simulation step ----------
 
+  /** A full-screen game hides the fish: hunger, illness and a wrong home wait until it is over. */
+  get careHidden() { return !!this.minigames?.hidesTank; }
+
   update(dt, t) {
     if (!this.state || this.paused) return;
     const simDt = dt * this.timeScale;
@@ -589,7 +594,7 @@ export class Game {
     for (const f of [...this.state.fish]) {
       const bad = wrongHome(f, this.state);
       if (bad) holdGrace(f, this.state);
-      updateNeeds(f, simDt, this.events, !!bad);
+      updateNeeds(f, simDt, this.events, !!bad, this.careHidden);
       if (f.m) this.warnHome(f, bad, news);
     }
     if (news.size) this.tellHome(news);
@@ -642,7 +647,7 @@ export class Game {
         }
       }
 
-      updateMotion(m, sp, dt, { worldW, t, energy, override, youth: youthOf(f), flow: this.state.env?.current === 'strong' ? -24 : 0, vigour: 1 + traits(f).speed / 100 });
+      updateMotion(m, sp, dt, { worldW, t, energy, override, youth: youthOf(f), flow: this.state.env?.current === 'strong' ? -24 : 0, vigour: 1 + traits(f).speed / 100, zones: this.uiZones?.list });
     }
     separate(this.state.fish, dt);
 

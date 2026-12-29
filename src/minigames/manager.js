@@ -10,7 +10,7 @@ import { addFun, addFriendship } from '../sim/happiness.js';
 import { pickFish } from '../ui/fishPicker.js';
 import { dayKey } from '../sim/daily.js';
 import { BUDDY_FRIEND_BONUS } from '../sim/buddy.js';
-import { stickRadius } from './joystick.js';
+import { sided } from '../data/controls.js';
 import { GAME_PAY } from '../data/economy.js';
 
 const REPEAT_WINDOW = 5 * 60e3;
@@ -32,6 +32,7 @@ export class MinigameManager {
     this.game = game;
     this.games = new Map();   // id -> class
     this.active = null;       // running Minigame instance
+    this.showing = false;     // its results are on screen
     this.phase = 'idle';      // idle | intro | play | results
     game.systems.push(this);
     game.drawAboveFish.push((ctx, t) => { if (!this.active?.constructor.scene) this.active?.draw(ctx, t); });
@@ -42,6 +43,7 @@ export class MinigameManager {
     this.hud.innerHTML = `
       <div class="mg-title"></div>
       <div class="mg-score"><span class="tb-icon">${ICONS.star}</span><b>0</b></div>
+      <div class="mg-coins"><span class="tb-icon">${ICONS.coin}</span><b></b></div>
       <div class="mg-time"><i></i></div>
       <button class="btn btn-small mg-stop">Stop</button>
       <div class="mg-hint"></div>`;
@@ -55,6 +57,15 @@ export class MinigameManager {
   register(cls) { this.games.set(cls.id, cls); }
 
   get running() { return this.phase !== 'idle'; }
+
+  /** From the first moment of a game until its results card is closed. */
+  get busy() { return !!this.active || this.showing; }
+
+  /** A full-screen game hides the tank. */
+  get hidesTank() { return !!this.active?.constructor.scene; }
+
+  /** A game's explanation, for the side the joystick is on. */
+  howTo(Cls) { return Cls.joystick ? sided(Cls.howTo, this.game.state.settings.stick?.side) : Cls.howTo; }
 
   record(id) {
     const st = this.game.state;
@@ -91,6 +102,7 @@ export class MinigameManager {
     const why = this.whyNot(Cls);
     if (why) { game.toasts.show(why, { icon: 'warn' }); return; }
     this.phase = 'intro';
+    this.showing = false;
     game.closePanels();
     game.setTool(null);
     game.breeding?.cancelPairing();
@@ -104,16 +116,17 @@ export class MinigameManager {
       const body = document.createElement('div');
       body.className = 'mg-intro';
       body.innerHTML = `<p></p>${this.tired(id) ? '<p class="note">You played this a moment ago, so rewards are halved for a few minutes.</p>' : ''}`;
-      body.querySelector('p').textContent = Cls.howTo;
+      body.querySelector('p').textContent = this.howTo(Cls);
       if (Cls.solo && this.trainee) body.insertAdjacentHTML('beforeend', `<p class="note">Playing with ${this.trainee.name.replace(/[<>&]/g, '')}.</p>`);
       ok = await confirmDialog({ title: Cls.title, body, confirm: 'Start', cancel: 'Not now' });
     }
     if (!ok) { this.phase = 'idle'; this.trainee = null; return; }
     this.active = new Cls(this);
-    if (this.active.joy) this.active.joy.r = stickRadius(game.renderer.cssScale);
+    this.active.joy?.setup(game.state.settings.stick, game.renderer.cssScale);
     this.finger = null;
     document.body.classList.add('minigame');
     this.hud.querySelector('.mg-title').textContent = Cls.title;
+    this.hud.querySelector('.mg-coins').hidden = !Cls.showCoins;
     this.hud.querySelector('.mg-stop').textContent = Cls.stopLabel || 'Stop';
     this.syncHud();
     this.hud.classList.add('show');
@@ -144,12 +157,13 @@ export class MinigameManager {
   }
 
   // ---------- input (game.inputCapture) ----------
-  // Several fingers at once: the first on the left half holds the joystick (in
+  // Several fingers at once: the first on its half holds the joystick (in
   // games that have one), the latest of the others plays the game.
   down(w, e) {
     if (this.phase !== 'play') return true;
     const g = this.active, id = e?.pointerId ?? 0;
-    if (g.joy && !g.joy.held && g.steering && w.x < g.worldW / 2) { g.joy.down(w, id); return true; }
+    if (g.joy) g.joy.W = g.worldW;
+    if (g.joy && !g.joy.held && g.steering && g.joy.owns(w)) { g.joy.down(w, id); return true; }
     this.finger = id;
     g.down(w);
     return true;
@@ -170,7 +184,7 @@ export class MinigameManager {
   drawScene(ctx, t) {
     const g = this.active;
     g.draw(ctx, t);
-    if (g.joy && g.steering) g.joy.draw(ctx);
+    if (g.joy && g.steering) { g.joy.W = g.worldW; g.joy.draw(ctx); }
   }
 
   update(dt, simDt, t) {
@@ -189,6 +203,10 @@ export class MinigameManager {
     const g = this.active;
     if (!g) return;
     this.hud.querySelector('.mg-score b').textContent = g.scoreText();
+    if (g.constructor.showCoins) {
+      const b = this.hud.querySelector('.mg-coins b'), c = this.game.state.player.coins.toLocaleString('en');
+      if (b.textContent !== c) b.textContent = c;
+    }
     const dur = g.constructor.duration;
     const bar = this.hud.querySelector('.mg-time');
     bar.hidden = !dur;
@@ -202,6 +220,7 @@ export class MinigameManager {
     const g = this.active;
     if (!g || this.phase === 'results') return;
     this.phase = 'results';
+    this.showing = true;
     g.finish();
     g.release();
     const game = this.game, st = game.state, id = g.constructor.id, Cls0 = g.constructor;
@@ -270,6 +289,7 @@ export class MinigameManager {
         : [{ label: 'Play again', value: 'again' }, { label: 'Done', value: 'done', tone: 'primary' }],
       dismiss: 'done',
     });
+    this.showing = false;
     if (next === 'again') {
       if (solo && game.fishById(solo.id)) this.trainee = solo;
       this.start(id);

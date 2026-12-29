@@ -94,7 +94,7 @@ export class FishRace extends Adventure {
       ...this.rivals.map((r) => mk({ rival: r, name: r.name, base: cruiseSpeed(26 + this.stats.speed * 0.5) * (0.88 + 0.15 * skill) * r.push * (this.cup?.C.push || 1), turn: 5.5, tough: 0.65, care: r.care - 0.13 * (1 - skill) })),
     ];
     this.racers.forEach((r, i) => { r.y = r.ty = ys[i]; });
-    this.hint = `${this.T.name}: tap on the right when it turns green!`;
+    this.hint = `${this.T.name}: tap on the ${this.joy?.right ? 'left' : 'right'} when it turns green!`;
   }
 
   get me() { return this.racers[0]; }
@@ -126,7 +126,7 @@ export class FishRace extends Adventure {
   get steering() { return !this.menu && (this.phase === 'count' || this.phase === 'race'); }
   /** The joystick sets where the fish heads for, up to REACH away. */
   steer1() { this.me.ty = clamp(this.me.y + fine(this.joy.y) * REACH, TOP, BOTTOM); }
-  get button() { return { x: this.worldW - 150, y: 740 }; }
+  get button() { return { x: this.sideX(this.worldW - 150), y: 740 }; }
   onButton(w) { const b = this.button; return !!this.me?.item && Math.hypot(w.x - b.x, w.y - b.y) < 105; }
 
   // ---------- racing ----------
