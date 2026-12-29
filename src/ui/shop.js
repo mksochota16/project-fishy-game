@@ -3,6 +3,8 @@
  * Locked things show as silhouettes with the level that unlocks them,
  * so there is always something to look forward to.
  */
+import { buyWithCare } from './homeDialog.js';
+import { homeLabel, friendNames } from '../sim/company.js';
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
 import { SPECIES, RARITY } from '../data/species.js';
@@ -106,7 +108,15 @@ export class ShopPanel extends SidePanel {
     this.body.appendChild(banner);
     const grid = document.createElement('div');
     grid.className = 'tile-grid';
+    let special = false;
     for (const sp of SPECIES.filter((s) => !s.breedingOnly)) {
+      if (sp.picky && !special) {
+        special = true;
+        const h = document.createElement('div');
+        h.className = 'tile-section';
+        h.innerHTML = '<h3>Fish with special homes</h3><p>Hunters, dangerous neighbours and loners. Think about their tank before you buy.</p>';
+        grid.appendChild(h);
+      }
       const locked = st.player.level < sp.unlockLevel;
       const tile = document.createElement('article');
       tile.className = `tile${locked ? ' locked' : ''}`;
@@ -130,6 +140,8 @@ export class ShopPanel extends SidePanel {
         `${speedLabel(sp.speed)} swimmer`,
         `Drops ${plural(TREASURES[sp.treasure.kind].name.toLowerCase())}`,
       ];
+      if (!locked && homeLabel(sp)) rows.push(homeLabel(sp));
+      if (!locked && sp.friends) rows.push(`Gets along with: ${friendNames(sp).join(', ')}`);
       for (const txt of rows) { const li = document.createElement('li'); li.textContent = txt; stats.appendChild(li); }
       drawPortrait(tile.querySelector('canvas'), sp, { silhouette: locked });
       grid.appendChild(tile);
@@ -165,8 +177,8 @@ export class ShopPanel extends SidePanel {
       btn.innerHTML = `${priceHtml(sp.price)}<span class="buy-word">Buy</span>`;
       btn.disabled = !!reason;
       if (reason) btn.title = reason;
-      btn.addEventListener('click', () => {
-        const f = g.buyFish(sp.id, this.sex);
+      btn.addEventListener('click', async () => {
+        const f = await buyWithCare(g, sp.id, this.sex);
         if (f) {
           this.close();
           g.toasts.show(`Welcome to the lagoon, ${f.name}!`, { icon: 'star', tone: 'good' });

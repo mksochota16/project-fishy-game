@@ -61,7 +61,7 @@ export function newGameState(now = Date.now()) {
     decorStore: {},
     foods: {},
     achievements: {},
-    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0, tricks: 0, crabbed: 0, matched: 0, treated: 0, mythic: 0, contests: 0, wins: 0, tasks: 0, visitors: 0, hybrid: 0, caught: 0, races: 0, raceWins: 0, snaps: 0, reefs: 0, trips: 0, toys: 0, leaps: 0 },
+    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0, tricks: 0, crabbed: 0, matched: 0, treated: 0, mythic: 0, contests: 0, wins: 0, tasks: 0, visitors: 0, hybrid: 0, caught: 0, races: 0, raceWins: 0, snaps: 0, reefs: 0, trips: 0, toys: 0, leaps: 0, eaten: 0 },
     games: {},
     helpers: {},
     medicine: 0,

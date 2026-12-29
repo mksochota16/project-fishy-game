@@ -56,7 +56,7 @@ export const SPECIES = [
     treasure: { kind: 'shell', everyMin: 9, count: 2 }, sellBase: 170,
   },
   {
-    id: 'moon_disc', name: 'Moon Disc', art: 'moonDisc', rarity: 'uncommon',
+    id: 'moon_disc', name: 'Moon Disc', art: 'moonDisc', rarity: 'uncommon', wishes: 'calm',
     desc: 'Tall, flat and serene, with a pale crescent on each side.',
     price: { coins: 180 }, unlockLevel: 7,
     speed: 40, growthMin: 10, adultSize: 1.2,
@@ -72,7 +72,7 @@ export const SPECIES = [
     treasure: { kind: 'glowstone', everyMin: 10 }, sellBase: 140,
   },
   {
-    id: 'fanfin_betta', name: 'Fanfin Betta', art: 'fanfinBetta', rarity: 'uncommon',
+    id: 'fanfin_betta', name: 'Fanfin Betta', art: 'fanfinBetta', rarity: 'uncommon', wishes: 'noRivals',
     desc: 'Magenta fins that billow like silk scarves with every turn.',
     price: { coins: 260 }, unlockLevel: 10,
     speed: 42, growthMin: 12, adultSize: 1.05,
@@ -104,7 +104,7 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 38 }, sellBase: 850,
   },
   {
-    id: 'leafy_drifter', name: 'Leafy Drifter', art: 'leafyDrifter', rarity: 'rare', swim: 'upright',
+    id: 'leafy_drifter', name: 'Leafy Drifter', art: 'leafyDrifter', rarity: 'rare', swim: 'upright', wishes: 'calm',
     desc: 'Drifts upright among the plants, disguised by leafy little fronds.',
     price: { coins: 900, pearls: 10 }, unlockLevel: 22,
     speed: 24, growthMin: 16, adultSize: 1.2,
@@ -154,7 +154,7 @@ export const SPECIES = [
     treasure: { kind: 'shell', everyMin: 7, count: 2 }, sellBase: 230,
   },
   {
-    id: 'curly_seahorse', name: 'Curly Seahorse', art: 'curlySeahorse', rarity: 'uncommon', swim: 'upright',
+    id: 'curly_seahorse', name: 'Curly Seahorse', art: 'curlySeahorse', rarity: 'uncommon', swim: 'upright', wishes: 'calm',
     desc: "Bobs upright with its tail curled, fluttering a tiny see-through fin.",
     price: { coins: 240 }, unlockLevel: 9,
     speed: 26, growthMin: 11, adultSize: 1.0,
@@ -210,7 +210,7 @@ export const SPECIES = [
     treasure: { kind: 'gem', everyMin: 7, count: 2 }, sellBase: 1150,
   },
   {
-    id: 'lantern_angler', name: 'Lantern Angler', art: 'lanternAngler', rarity: 'rare', nocturnal: true,
+    id: 'lantern_angler', name: 'Lantern Angler', art: 'lanternAngler', rarity: 'rare', nocturnal: true, wishes: 'fewNeighbours',
     desc: "A grinning deep-sea angler with its own glowing lantern. Brightest at night.",
     price: { coins: 1100, pearls: 8 }, unlockLevel: 26,
     speed: 30, growthMin: 16, adultSize: 1.05,
@@ -218,7 +218,7 @@ export const SPECIES = [
     treasure: { kind: 'glowstone', everyMin: 5, count: 3 }, sellBase: 1300,
   },
   {
-    id: 'speckled_moray', name: 'Speckled Moray', art: 'speckledMoray', rarity: 'rare', swim: 'cave',
+    id: 'speckled_moray', name: 'Speckled Moray', art: 'speckledMoray', rarity: 'rare', swim: 'cave', wishes: 'fewNeighbours',
     desc: "A long speckled eel that loves lurking low and peeking out of hiding spots.",
     price: { coins: 1300, pearls: 10 }, unlockLevel: 29,
     speed: 40, growthMin: 16, adultSize: 1.0,
@@ -250,12 +250,83 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 15 }, sellBase: 2600,
   },
   {
-    id: 'velvet_manta', name: 'Velvet Manta', art: 'velvetManta', rarity: 'rare', swim: 'glide',
+    id: 'velvet_manta', name: 'Velvet Manta', art: 'velvetManta', rarity: 'rare', swim: 'glide', wishes: 'partner',
     desc: "Glides through the tank on wide velvet wings. The grandest fish in the shop.",
     price: { coins: 2800, pearls: 25 }, unlockLevel: 46,
     speed: 48, growthMin: 18, adultSize: 1.6,
     eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
     treasure: { kind: 'pearl', everyMin: 12 }, sellBase: 3200,
+  },
+
+  // Fish with special homes (v31). They come after the first 50 in the Fishdex.
+  //   picky    never found in the pond, as a visitor or as a gift
+  //   hunts    { upTo: eats fish smaller than this part of its own size, pack: this many together eat any size }
+  //   harms    { kind, reach, damage (health points), every (seconds) }, never kills
+  //   friends  species it never eats, shocks or poisons (its own kind is always safe)
+  //   needs    { maxFish } slowly dies when this isn't met
+  //   wishes   changes happiness only (see wishParts in sim/company.js)
+  {
+    id: 'razor_piranha', name: 'Razor Piranha', art: 'razorPiranha', rarity: 'rare', picky: true,
+    hunts: { upTo: 1, pack: 3 }, friends: ['pebble_goby', 'spotted_boxfish', 'paddle_turtle'],
+    desc: "Small, round and always hungry. Alone it picks on smaller fish, but three of them fear nobody.",
+    price: { coins: 650 }, unlockLevel: 16,
+    speed: 76, growthMin: 12, adultSize: 0.95,
+    eggs: [1, 2], hatchMin: 6, cooldownH: 1.2,
+    treasure: { kind: 'gem', everyMin: 14, count: 3 }, sellBase: 760,
+  },
+  {
+    id: 'volt_eel', name: 'Volt Eel', art: 'voltEel', rarity: 'rare', picky: true, swim: 'eel',
+    harms: { kind: 'shock', reach: 330, damage: 7, every: 9 }, friends: ['ribbon_eel', 'speckled_moray', 'lantern_angler'],
+    desc: "Crackles when it is excited, which is nearly always. Only eels and anglers don't mind the sparks.",
+    price: { coins: 900, pearls: 8 }, unlockLevel: 22,
+    speed: 46, growthMin: 13, adultSize: 1.4,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 7, count: 2 }, sellBase: 1050,
+  },
+  {
+    id: 'ghost_glassfish', name: 'Ghost Glassfish', art: 'ghostGlassfish', rarity: 'rare', picky: true,
+    needs: { maxFish: 6 },
+    desc: "So clear that you can see its heart beat. Noise and crowds make it fade away.",
+    price: { coins: 1000, pearls: 6 }, unlockLevel: 24,
+    speed: 44, growthMin: 14, adultSize: 0.95,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 10, count: 3 }, sellBase: 1170,
+  },
+  {
+    id: 'silver_barracuda', name: 'Silver Barracuda', art: 'silverBarracuda', rarity: 'rare', picky: true,
+    hunts: { upTo: 0.65 }, friends: ['ember_wrasse', 'sapphire_tang', 'hammer_pup'],
+    desc: "A silver arrow with a toothy grin. Small fish look like snacks to it.",
+    price: { coins: 1150, pearls: 8 }, unlockLevel: 26,
+    speed: 92, growthMin: 15, adultSize: 1.5,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 9, count: 3 }, sellBase: 1340,
+  },
+  {
+    id: 'stone_stinger', name: 'Stone Stinger', art: 'stoneStinger', rarity: 'rare', picky: true, swim: 'bottom',
+    harms: { kind: 'poison', reach: 210, damage: 0.8, every: 1 }, friends: ['pebble_goby', 'thorny_lionet', 'paintbox_dragonet'],
+    desc: "Looks like a mossy rock and would like to be left alone like one. Its spines leak poison.",
+    price: { coins: 1250, pearls: 10 }, unlockLevel: 28,
+    speed: 28, growthMin: 15, adultSize: 1.05,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 8, count: 3 }, sellBase: 1460,
+  },
+  {
+    id: 'reef_shark', name: 'Reef Shark', art: 'reefShark', rarity: 'rare', picky: true,
+    hunts: { upTo: 1 }, friends: ['ember_wrasse', 'hammer_pup', 'paddle_turtle', 'velvet_manta'],
+    desc: "The boss of the reef. Friendly to you, but anything smaller than itself is lunch.",
+    price: { coins: 1700, pearls: 14 }, unlockLevel: 34,
+    speed: 80, growthMin: 17, adultSize: 1.75,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'pearl', everyMin: 18 }, sellBase: 1980,
+  },
+  {
+    id: 'emperor_arowana', name: 'Emperor Arowana', art: 'emperorArowana', rarity: 'rare', picky: true,
+    wishes: 'alone',
+    desc: "A golden emperor that shares its palace with nobody. Alone, it leaves double treasure.",
+    price: { coins: 2000, pearls: 16 }, unlockLevel: 38,
+    speed: 50, growthMin: 18, adultSize: 1.6,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'pearl', everyMin: 16 }, sellBase: 2330,
   },
 
   // Breeding-only rare fish. `breed` holds the recipe (see sim/rareRules.js).
@@ -276,7 +347,7 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 22, count: 2 }, sellBase: 2200,
   },
   {
-    id: 'rainbow_fanfin', name: 'Rainbow Fanfin', art: 'fanfinBetta', palette: 'rainbow', rarity: 'legendary', breedingOnly: true,
+    id: 'rainbow_fanfin', name: 'Rainbow Fanfin', art: 'fanfinBetta', palette: 'rainbow', rarity: 'legendary', breedingOnly: true, wishes: 'noRivals',
     breed: { parents: ['fanfin_betta'], when: { decorCount: 10 } },
     desc: 'Fins that ripple through every colour of the rainbow.',
     speed: 44, growthMin: 18, adultSize: 1.1,
@@ -357,7 +428,7 @@ export const SPECIES = [
   },
   // mythic
   {
-    id: 'abyss_king', name: 'Abyss King', art: 'lanternAngler', palette: 'abyss', rarity: 'mythic', crown: true, nocturnal: true, breedingOnly: true,
+    id: 'abyss_king', name: 'Abyss King', art: 'lanternAngler', palette: 'abyss', rarity: 'mythic', crown: true, nocturnal: true, breedingOnly: true, wishes: 'fewNeighbours',
     breed: { parents: ['lantern_angler'], when: { theme: 'twilight', moon: 'new', night: true } },
     desc: 'Ruler of the darkest waters. Its lantern burns an eerie blue.',
     speed: 32, growthMin: 20, adultSize: 1.25,
@@ -381,7 +452,7 @@ export const SPECIES = [
     treasure: { kind: 'goldNugget', everyMin: 4, count: 2 }, sellBase: 4800,
   },
   {
-    id: 'deep_leviathan', name: 'Deep Leviathan', art: 'speckledMoray', palette: 'leviathan', rarity: 'mythic', swim: 'cave', breedingOnly: true,
+    id: 'deep_leviathan', name: 'Deep Leviathan', art: 'speckledMoray', palette: 'leviathan', rarity: 'mythic', swim: 'cave', breedingOnly: true, wishes: 'fewNeighbours',
     breed: { hybrid: ['ribbon_eel', 'speckled_moray'], when: { theme: 'sunken', decor: ['shipwreck'] } },
     desc: 'A legend of the sunken city: dark as the deep, dotted with glowing lights.',
     speed: 44, growthMin: 20, adultSize: 1.3,

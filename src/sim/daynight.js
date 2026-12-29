@@ -26,10 +26,10 @@ export function lightAt(date) {
 }
 
 /** Fish that glow in the dark (night fish and naturally glowing ones). */
-export const GLOWS = new Set(['lanternTetra', 'crystalFinling', 'lanternAngler', 'jellyBell']);
+export const GLOWS = new Set(['lanternTetra', 'crystalFinling', 'lanternAngler', 'jellyBell', 'voltEel', 'ghostGlassfish']);
 export const glowsAtNight = (sp) => sp.nocturnal || GLOWS.has(sp.art);
 
-const GLOW_COLOR = { lanternTetra: '220,255,140', crystalFinling: '190,245,255', lanternAngler: '255,245,150', jellyBell: '255,190,240' };
+const GLOW_COLOR = { lanternTetra: '220,255,140', crystalFinling: '190,245,255', lanternAngler: '255,245,150', jellyBell: '255,190,240', voltEel: '255,235,120', ghostGlassfish: '215,225,255' };
 
 export class DayNight {
   constructor(game) {

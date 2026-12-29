@@ -133,7 +133,7 @@ Every helper has tiers and an on/off switch. Helpers only act while the game is 
   - Mood lamp: a +5 comfort aura.
   - Egg alarm: a gentle toast when an egg is about to hatch.
 
-### Fish roster: 50 in total (#001–#050)
+### Fish roster: #001–#050 (later fish: see v31)
 - **18 new shop fish** (30 in the shop), unlocked across levels 2–46, each with its own silhouette and swim style:
   - **New swim styles:** bottom-hop, jelly-pulse, upright, glide, hide-in-cave.
   - **The fish:**
@@ -447,3 +447,16 @@ The plan is in `docs/v30-plan.md`.
 - The portrait and name at the top and the **action buttons at the bottom stay put**; only the information between them scrolls.
 - Two rows of small icon buttons: Pet, Partner, Train, Show off / Lesson, Treat, Move, Sell. A sick fish has Medicine in place of Show off.
 - A button that can't be used now keeps its place, looks dimmed, and says why when tapped. Lesson (level 16), Treat (level 12), Move (two tanks) and Sell (not for Bella) are hidden until they make sense.
+
+## Hunters, dangerous neighbours and company (December 2026, v31)
+The plan for v31 and v32 is in `docs/v31-v32-plan.md`.
+- **Seven new fish** follow #050 in the Fishdex, so older numbers stay: Razor Piranha (L16), Volt Eel (L22), Ghost Glassfish (L24), Silver Barracuda (L26), Stone Stinger (L28), Reef Shark (L34), Emperor Arowana (L38). They are never pond catches, visitors or gifts.
+- **Hunters** attack about 5 seconds after they meet a fish they can eat, then about every 20 seconds. Being well fed doesn't stop them. Piranhas and sharks eat fish smaller than themselves, barracudas fish under 65% of their size, and three or more piranhas together eat any size.
+- **Always safe:** the hunter's own kind, its friend species, starred fish, Bella and eggs. Colour variants and rare cousins with the same art count as the same species.
+- **When:** only in the tank on screen, never during games, decorating or open dialogs, and not in the first 20 seconds after opening the game or switching tanks.
+- **Volt Eel and Stone Stinger** shock or poison tankmates, never below 30% health.
+- **Ghost Glassfish** needs a tank with at most 6 fish. In a busier one it goes from full health to dead in 30 minutes of play, with warnings, and gives no treasure, growth or eggs. Starring doesn't protect against this.
+- **Emperor Arowana** alone in a tank gives double treasure; with company it is unhappy, never in danger.
+- **Wishes** (happiness only, at most ±8) for ten older species: Fanfin Bettas, Moray, Angler, Abyss King, Leviathan, Moon Disc, Leafy Drifter, Curly Seahorse and Velvet Manta.
+- **Warnings** before buying or moving name the fish in danger and offer another tank, a new tank or cancel. The fish panel has a "Home" line; shop cards and the Fishdex say who eats whom and who gets along.
+- Rules live in `src/sim/company.js`.

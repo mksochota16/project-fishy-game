@@ -25,6 +25,7 @@ export function hookUpSound(game, sound) {
   ev.on('achievement:claimed', play('goal'));
   ev.on('decor:moved', play('tick'));
   ev.on('fish:died', play('sad'));
+  ev.on('fish:eaten', play('sad'));
   ev.on('fish:starving', play('warn'));
   ev.on('fish:selected', play('tick'));
   ev.on('minigame:tick', play('tick'));

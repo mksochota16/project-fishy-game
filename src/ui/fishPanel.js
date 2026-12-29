@@ -18,6 +18,8 @@ import { TRICK_LEVEL } from '../data/traits.js';
 import { RARITY } from '../data/species.js';
 import { fishSaleValue, TREASURES } from '../data/economy.js';
 import { canProduce } from '../sim/treasures.js';
+import { homeLines } from '../sim/company.js';
+import { moveWithCare } from './homeDialog.js';
 import { confirmDialog, detailsList, choiceDialog } from './dialogs.js';
 import { breedStatus, partnerReport } from '../sim/breeding.js';
 import { tankCount, activeIndex, tankUsed, tankFishCap } from '../sim/tanks.js';
@@ -48,6 +50,7 @@ export class FishPanel {
         </div>
       </div>
       <div class="fp-rows">
+        <div class="fp-home" hidden><span>Home</span><div></div></div>
         <div class="fp-row"><span>Age</span><b class="fp-age"></b></div>
         <div class="fp-row"><span>Stage</span><b class="fp-stage"></b></div>
         <div class="fp-row"><span>Size</span><b class="fp-size"></b></div>
@@ -177,7 +180,7 @@ export class FishPanel {
     choices.push({ label: 'Cancel', value: null });
     const v = await choiceDialog({ title: `Move ${f.name}`, body: 'Pick a tank. Fish keep everything: friendship, tricks and records.', choices });
     if (typeof v === 'string') this.game.toasts.show(`${st.tanks[Number(v.slice(4))].name} is full.`, { icon: 'warn', tone: 'warn' });
-    else if (typeof v === 'number' && this.game.fishById(f.id)) this.game.moveFish(f, v);
+    else if (typeof v === 'number' && this.game.fishById(f.id)) moveWithCare(this.game, f, v);
   }
 
   async sell() {
@@ -274,6 +277,14 @@ export class FishPanel {
       const html = parts.map((q) => `<span class="why ${q.value > 0 ? 'up' : 'down'}">${q.label} ${q.value > 0 ? '+' : '−'}${Math.abs(q.value)}</span>`).join('');
       if (why.innerHTML !== html) why.innerHTML = html;
     }
+    const home = homeLines(f, this.game.state), homeEl = this.$('.fp-home'), homeHtml = home.map(() => '<b></b>').join('');
+    homeEl.hidden = !home.length;
+    const hk = JSON.stringify(home);
+    if (homeEl.dataset.key !== hk) {
+      homeEl.dataset.key = hk;
+      homeEl.lastElementChild.innerHTML = homeHtml;
+      home.forEach((l, i) => { const b = homeEl.lastElementChild.children[i]; b.textContent = l.text; b.className = `home-${l.tone}`; });
+    }
     const p = PERSONALITIES[f.personality];
     this.$('.fp-pers').textContent = p ? p.label : '—';
     this.$('.fp-likes').textContent = (f.likes || []).map((l) =>
@@ -354,6 +365,7 @@ export class FishPanel {
     if (next !== null) {
       gNote = `${stage === 'baby' ? 'Juvenile' : 'Adult'} in ${formatDuration(next)}`;
       if (f.health < 50) gNote = 'Paused (unwell)';
+      if (f.m?.badHome) gNote = 'Paused (wrong home)';
     }
     this.$('.fp-growth-note').textContent = gNote;
 
@@ -371,6 +383,7 @@ export class FishPanel {
     const tr = TREASURES[sp.treasure.kind];
     let tText;
     if (f.growth < 1) tText = `${tr.name}s when grown`;
+    else if (f.m?.badHome) tText = 'Paused: wrong home';
     else if (!canProduce(f)) tText = 'Paused until healthy';
     else {
       const ms = Math.max(0, (f.nextTreasureAt || 0) - Date.now());

@@ -1023,3 +1023,16 @@ body.camera canvas { cursor: crosshair; }
 .fp-pet, .fp-pair { background: #ffe1ec; color: #c22f66; box-shadow: 0 2px 0 #f0a0bd; }
 .fp-treat { background: #fff1ec; color: #c2452d; box-shadow: 0 2px 0 #f0a088, 0 0 0 2px #ff9a7a; }
 .fp-badge { position: absolute; top: -4px; right: -2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e23d74; color: #fff; font-style: normal; font-size: 11px; line-height: 17px; font-weight: 900; text-align: center; }
+
+/* fish with special homes (v31) */
+.fp-home { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.fp-home[hidden] { display: none; }
+.fp-home > span { color: #4b6f82; font-weight: 700; }
+.fp-home > div { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; }
+.fp-home b { font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 10px; }
+.home-good { background: #e3f7d9; color: #3d7f2b; }
+.home-warn { background: #fff4e2; color: #a85b12; }
+.home-bad { background: #ffe6e0; color: #b4472f; }
+.tile-section { grid-column: 1 / -1; margin-top: 6px; }
+.tile-section h3 { margin: 0; font-size: 16px; }
+.tile-section p { margin: 2px 0 0; font-size: 12.5px; font-weight: 700; color: #4b6f82; }

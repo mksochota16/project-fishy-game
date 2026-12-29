@@ -12,6 +12,7 @@ import { SAND_Y } from '../render/background.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { treasureValue, treasureCapTotal, treasureCapFish } from '../data/economy.js';
 import { newId } from './fish.js';
+import { doubleTreasure, wrongHome } from './company.js';
 import { treasureIntervalFactor, treasureUpgradeChance } from './happiness.js';
 import { friendLevel } from '../data/traits.js';
 
@@ -20,8 +21,8 @@ const UPGRADE = { coin: 'shell', shell: 'glowstone', glowstone: 'gem', gem: 'gol
 
 const intervalMs = (sp, f) => sp.treasure.everyMin * 60000 * (f ? treasureIntervalFactor(f) : 1);
 
-export function canProduce(f) {
-  return f.growth >= 1 && f.health >= 70 && f.hunger < 100 && f.illness?.id !== 'hiccups';
+export function canProduce(f, state = null) {
+  return !(state && wrongHome(f, state)) && f.growth >= 1 && f.health >= 70 && f.hunger < 100 && f.illness?.id !== 'hiccups';
 }
 
 function restY() { return SAND_Y + rand(6, 46); }
@@ -67,9 +68,10 @@ export function catchUpTreasures(state, now = Date.now()) {
     const sp = SPECIES_BY_ID[f.speciesId];
     const iv = intervalMs(sp, f);
     if (!f.nextTreasureAt || f.nextTreasureAt - now > iv * 2) f.nextTreasureAt = now + iv * rand(0.5, 1); // unset or clock went back
-    if (!canProduce(f)) continue;
+    if (!canProduce(f, state)) continue;
     let mine = countFor(state, f.id);
-    const capF = treasureCapFish(sp), capT = treasureCapTotal(state), n = sp.treasure.count || 1;
+    const twice = doubleTreasure(f, state) ? 2 : 1;
+    const capF = treasureCapFish(sp) * twice, capT = treasureCapTotal(state), n = (sp.treasure.count || 1) * twice;
     while (f.nextTreasureAt <= now && mine < capF && state.treasures.length < capT) {
       const xf = rand(0.05, 0.95);
       for (let k = 0; k < n && state.treasures.length < capT; k++) {
@@ -166,12 +168,13 @@ export class TreasureSystem {
         const sp = SPECIES_BY_ID[f.speciesId];
         const iv = intervalMs(sp, f);
         if (!f.nextTreasureAt || f.nextTreasureAt - now > iv * 2) f.nextTreasureAt = now + iv * rand(0.5, 1);
-        if (now < f.nextTreasureAt || !canProduce(f)) continue;
-        if (countFor(state, f.id) >= treasureCapFish(sp) || state.treasures.length >= treasureCapTotal(state)) {
+        if (now < f.nextTreasureAt || !canProduce(f, state)) continue;
+        const twice = doubleTreasure(f, state) ? 2 : 1;
+        if (countFor(state, f.id) >= treasureCapFish(sp) * twice || state.treasures.length >= treasureCapTotal(state)) {
           f.nextTreasureAt = now + iv * 0.5;
           continue;
         }
-        const n = sp.treasure.count || 1;
+        const n = (sp.treasure.count || 1) * twice;
         let t;
         for (let k = 0; k < n; k++) {
           t = makeTreasure(f, sp, (f.m.x + (k - (n - 1) / 2) * 22) / worldW, f.m.y - k * 6, false);

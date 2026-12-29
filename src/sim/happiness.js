@@ -11,6 +11,7 @@ import { DECOR_BY_TYPE } from '../data/decor.js';
 import { fishCapacity, decorCapacity } from '../data/economy.js';
 import { HIDING_DECOR, PERSONALITIES, friendLevel, FRIEND_NAMES } from '../data/traits.js';
 import { HUNGRY_AT } from './fish.js';
+import { companyFacts, wishParts } from './company.js';
 import { clamp, approach } from '../core/util.js';
 
 export const HAPPY = 70;        // treasures faster, playful behaviour
@@ -38,6 +39,7 @@ export function tankContext(state, now = Date.now()) {
     types,
     hiding: [...types].some((t) => HIDING_DECOR.has(t)),
     counts,
+    company: companyFacts(state.fish),
     cleanliness: state.cleanliness ?? 100,
     curious: (state.curiousUntil || 0) > now,
     comfortBonus: state.comfortBonus || 0,   // gadgets (mood lamp) add to this
@@ -78,6 +80,7 @@ export function happinessParts(f, ctx) {
     if (n >= 3) add('With its school', 10);
     else if (n === 1) add('Lonely without its school', -10);
   }
+  for (const w of wishParts(f, ctx)) add(w.label, w.value);
   if (p === 'social') add('Enjoys the company', Math.min(10, ctx.fishCount - 1));
   if (p === 'shy') add(ctx.hiding ? 'Has a hiding spot' : 'Nowhere to hide', ctx.hiding ? 8 : -4);
   if (p === 'curious' && ctx.curious) add('Exploring something new', 8);

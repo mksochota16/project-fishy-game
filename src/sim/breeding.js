@@ -10,6 +10,7 @@
  * Offspring: usually the parents' species; small chance of a rare shiny
  * colour variant; looks and stats are inherited from both (genes.js); certain pairs can hatch a breeding-only legendary.
  */
+import { babyEaters, nameList } from './company.js';
 import { UNHAPPY, VERY_HAPPY } from './happiness.js';
 import { rand, randInt, chance } from '../core/rng.js';
 import { TAU } from '../core/util.js';
@@ -48,6 +49,7 @@ export function breedStatus(f, now = Date.now()) {
   if (SPECIES_BY_ID[f.speciesId]?.noBreed) return { ready: false, reason: `${f.name} doesn't lay eggs` };
   if (f.m?.goalBy === 'court') return { ready: false, reason: 'Busy courting' };
   if (f.growth < 1) return { ready: false, reason: 'Needs to grow up first' };
+  if (f.m?.badHome) return { ready: false, reason: 'This tank makes it ill: find it a better home' };
   if (f.health < BREED_MIN_HEALTH) return { ready: false, reason: 'Needs to be healthy' };
   if (f.hunger >= BREED_MAX_HUNGER) return { ready: false, reason: 'Too hungry: feed first' };
   if ((f.happiness ?? 60) < UNHAPPY) return { ready: false, reason: 'Too unhappy: play with them first' };
@@ -195,6 +197,8 @@ export class BreedingSystem {
     this.game.closePanels();
     this.game.setTool(null);
     this.banner.querySelector('.pb-text').textContent = `Choose a partner for ${f.name}: tap a glowing fish (${partners.length} ready). The numbers show what their babies may be like.`;
+    const eaters = babyEaters(this.game.state, f);
+    if (eaters.length) this.banner.querySelector('.pb-text').textContent += ` Careful: ${nameList(eaters)} will eat the babies!`;
     this.banner.classList.add('show');
     this.game.events.emit('breed:choosing', f);
   }

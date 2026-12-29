@@ -151,6 +151,7 @@ export class Renderer {
       t,
       sad: opts.dead ? 0 : dis,
       puff: m.puff || 0,
+      gape: m.gape || 0,
       happy: (fish.happiness ?? 60) >= 70,
     }, fish, (1 - 0.5 * youth) * (1 - 0.5 * (opts.dead ? 1 : dis)));
     ctx.restore();
@@ -183,8 +184,8 @@ export class Renderer {
     const weak = fish.health < 40 || !!fish.illness;
     const hungry = fish.hunger >= HUNGRY_AT;
     const sad = (fish.happiness ?? 60) < 35;
-    if (!weak && !hungry && !sad) return;
     const m = fish.m;
+    if (!weak && !hungry && !sad && !m.badHome) return;
     const b = FISH_BOUNDS[speciesOfFish(fish).art] || { ry: 35 };
     const x = m.x + m.facing * 8;
     const y = m.y - b.ry * m.size * 0.9 - 26 + Math.sin(t * 3 + m.bobPhase) * 3;
@@ -198,7 +199,13 @@ export class Renderer {
     ctx.arc(-6, 18, 4, 0, TAU);
     ctx.arc(-9, 25, 2.4, 0, TAU);
     ctx.fill();
-    if (weak) {
+    if (m.badHome) {
+      // the wrong home: a little red house
+      ctx.fillStyle = '#ff5d5d';
+      ctx.beginPath(); ctx.moveTo(-9.5, -0.5); ctx.lineTo(0, -9.5); ctx.lineTo(9.5, -0.5); ctx.closePath(); ctx.fill();
+      ctx.fillRect(-6.5, -1, 13, 9);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-2, 2.5, 4, 5.5);
+    } else if (weak) {
       ctx.fillStyle = '#ff5d5d';
       ctx.fillRect(-2.5, -9, 5, 11);
       ctx.beginPath();

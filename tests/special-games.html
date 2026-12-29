@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Special fish in the games</title>
+<style>body{margin:4px;background:#223;color:#fff;font:12px system-ui}canvas{width:266px;height:123px;margin:1px}</style>
+<!-- Every fish with a special home, a few seconds into every game outside the tank (the others need the real tank). -->
+<pre id="stats"></pre><div id="grid"></div>
+<script type="module">
+import { start, step, now, W } from './sim/gameHarness.js';
+import { ALL_GAMES } from '../src/minigames/index.js';
+import { SPECIES } from '../src/data/species.js';
+const err = []; let n = 0;
+for (const G of ALL_GAMES.filter((x) => x.scene)) for (const sp of SPECIES.filter((s) => s.picky)) {
+  try {
+    const g = step(start(G, sp.id), null, 4), c = document.createElement('canvas'); c.width = W * 0.273; c.height = 246; const x = c.getContext('2d'); x.scale(0.273, 0.273); g.draw(x, now()); n++;
+    document.getElementById('grid').append(c);
+  } catch (e) { err.push(`${G.id} ${sp.id}: ${e.message}`); }
+}
+document.getElementById('stats').textContent = `${n} pictures. ${err.join('; ') || 'ok'}`;
+</script>

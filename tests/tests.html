@@ -109,6 +109,12 @@ import { EARN } from '../src/data/economy.js';
 import { MinigameManager } from '../src/minigames/manager.js';
 import { SAND_Y } from '../src/render/background.js';
 
+import { CompanySystem, canEat as canEats, wrongHome, wishParts, joinRisks, betterTank, babyEaters, homeLabel, homeLines } from '../src/sim/company.js';
+import { buyWithCare, moveWithCare } from '../src/ui/homeDialog.js';
+import { createMotion, updateMotion } from '../src/sim/behaviour.js';
+import { fishSize, drawSize } from '../src/sim/fish.js';
+import { canProduce } from '../src/sim/treasures.js';
+
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
 const queue = [];
@@ -752,8 +758,8 @@ test('illness: no risk in a clean fed tank, never kills, medicine cures', () => 
 });
 
 
-test('fishdex: numbered 1–50, records, badges, hint stages', () => {
-  assert(DEX_ORDER.length === 50 && new Set(DEX_ORDER.map((s) => s.id)).size === 50, '50 unique entries');
+test('fishdex: numbered, old numbers first, records, badges, hint stages', () => {
+  assert(DEX_ORDER.length === SPECIES.length && new Set(DEX_ORDER.map((s) => s.id)).size === SPECIES.length && DEX_ORDER.slice(0, 50).every((s) => !s.picky), 'unique entries, the first 50 as before');
   assert(DEX_NO.sunny_dotfish === 1 && DEX_ORDER[49].breedingOnly, 'shop fish first, rare fish last');
   const st = newGameState();
   const back = normalize(migrate(serialize(st))).state;
@@ -813,7 +819,7 @@ test('contests: scoring, rivals, entry rules', () => {
 
 test('economy: pricier shop fish earn more and pay back in 0.8-4 h', () => {
   const shop = SPECIES.filter((s) => !s.breedingOnly).sort((a, b) => a.price.coins - b.price.coins);
-  assert(shop.length === 30, `30 shop fish, got ${shop.length}`);
+  assert(shop.length === 37, `37 shop fish, got ${shop.length}`);
   for (const sp of shop) {
     const inc = incomePerHour(sp), pay = sp.price.coins / inc;
     assert(pay >= 0.8 && pay <= 4, `${sp.id} pays back in ${pay.toFixed(2)} h`);
@@ -1993,6 +1999,185 @@ test('Abyss Expedition: the kraken does not wake through its floor', () => {
 test('tanks: any level can buy one', () => {
   const st = newGameState();
   assert(st.player.level === 1 && !nextTankOffer(st).level, 'no level needed');
+});
+
+// ---------- version 31: hunters, dangerous neighbours and company ----------
+
+/** A tank where the fish really swim, hunt and get tired. */
+function companyGame(fish, more = {}) {
+  const st = newGameState(); st.fish = fish; st.upgrades.fishCap = 4; Object.assign(st, more);
+  const g = fakeGame(st), eaten = [], said = [];
+  g.drawBehindFish = []; g.drawAboveFish = []; g.particles = { spawnBubble() {} };
+  g.toasts = { show: (t) => said.push(t) };
+  g.events = new Events(); g.events.on('fish:eaten', (p, h) => eaten.push([p, h]));
+  g.fishById = (id) => st.fish.find((f) => f.id === id);
+  g.removeFish = (f) => { const i = st.fish.indexOf(f); if (i >= 0) st.fish.splice(i, 1); return i >= 0; };
+  const place = (f) => { f.m = createMotion(1600, drawSize(f)); };
+  fish.forEach(place);
+  const cs = new CompanySystem(g);
+  const run = (sec, dt = 0.05) => {
+    for (let t = 0; t < sec; t += dt) {
+      for (const f of st.fish) { f.m.size = drawSize(f); updateMotion(f.m, SPECIES_BY_ID[f.speciesId], dt, { worldW: 1600, t, override: f.m.goal || null }); }
+      cs.update(dt, dt, t);
+    }
+  };
+  return { st, g, cs, run, eaten, said, place };
+}
+const grown = (id, o = {}) => { const f = createFish(id, { growth: 1, ...o }); f.genes = null; return f; };
+const PICKY = SPECIES.filter((s) => s.picky), OLD50 = SPECIES.filter((s) => !s.picky);
+
+test('company: who eats whom, at every size', () => {
+  for (const h of PICKY.filter((s) => s.hunts)) for (const hg of [0, 0.3, 0.6, 1]) for (const p of [...SPECIES, ...SECRET_SPECIES]) for (const pg of [0, 0.5, 1]) {
+    const a = grown(h.id, { growth: hg }), b = grown(p.id, { growth: pg }), list = [a, b];
+    const friend = p.art === h.art || h.friends.some((id) => SPECIES_BY_ID[id].art === p.art);
+    const want = !friend && !p.secret && fishSize(b) < fishSize(a) * h.hunts.upTo;
+    assert(canEats(a, b, list) === want, `${h.id} ${hg} eats ${p.id} ${pg}`);
+    b.starred = true; assert(!canEats(a, b, list), 'starred');
+  }
+  const shark = grown('reef_shark'), pir = grown('razor_piranha'), cuda = grown('silver_barracuda');
+  assert(canEats(shark, pir, [shark, pir]) && canEats(shark, grown('sunny_dotfish'), []) && !canEats(cuda, grown('moon_disc', { growth: 1 }), []) && canEats(cuda, grown('cherry_guppy'), []), 'as planned');
+  for (const p of SPECIES) assert(!canEats(grown(p.id), shark, []) || p.hunts, 'only hunters hunt');
+});
+
+test('company: three piranhas eat any size, but never friends', () => {
+  const two = [0, 1].map(() => grown('razor_piranha')), three = [...two, grown('razor_piranha')], big = grown('giant_sunfloat');
+  assert(!canEats(two[0], big, [...two, big]) && canEats(three[0], big, [...three, big]), 'a group of three');
+  for (const id of ['pebble_goby', 'spotted_boxfish', 'paddle_turtle', 'razor_piranha']) for (const growth of [0, 1]) { const f = grown(id, { growth }); assert(!canEats(three[0], f, [...three, f]), id); }
+  const pearl = SPECIES.find((s) => s.art === 'paddleTurtle' && s.breedingOnly); assert(pearl && !canEats(three[0], grown(pearl.id, { growth: 0 }), three), 'rare turtle');
+  big.starred = true; assert(!canEats(three[0], big, [...three, big]) && !canEats(three[0], grown('bella'), three), 'starred, Bella');
+});
+
+test('company: a hunt starts soon, ends with a meal, and the next comes about 20 seconds later', () => {
+  for (const id of ['razor_piranha', 'silver_barracuda', 'reef_shark']) {
+    const { st, cs, run, eaten } = companyGame([grown(id), ...Array.from({ length: 5 }, () => grown('cherry_guppy', { growth: 0.2 }))]);
+    st.fish[0].hunger = 0;
+    run(19); assert(!eaten.length, `${id}: 20 seconds of peace`);
+    run(24); assert(eaten.length >= 1 && eaten.length <= 2, `${id}: ate ${eaten.length} in the first 24 s`);
+    run(170); assert(eaten.length === 5 && st.fish.length === 1 && st.stats.eaten === 5, `${id}: ate ${eaten.length} in the end`);
+    assert(!cs.game.state.fish[0].m.goalBy, 'calm again');
+  }
+});
+
+test('company: friends, own kind, starred fish, Bella and eggs live safely with three piranhas and a shark', () => {
+  const safe = [...['pebble_goby', 'spotted_boxfish', 'paddle_turtle'].map((id) => grown(id, { growth: 0 })), grown('bella', { growth: 0 }), grown('sunny_dotfish', { growth: 0, starred: true })];
+  safe[4].starred = true;
+  const { st, run, eaten } = companyGame([...safe, ...[0, 1, 2].map(() => grown('razor_piranha')), grown('razor_piranha', { growth: 0 })]);
+  st.eggs = [{ id: 'e', speciesId: 'sunny_dotfish' }];
+  run(120); assert(!eaten.length && st.eggs.length === 1, 'piranhas');
+  const b = companyGame([grown('reef_shark'), ...['ember_wrasse', 'hammer_pup', 'paddle_turtle', 'velvet_manta', 'reef_shark', 'bella'].map((id) => grown(id, { growth: 0 }))]);
+  b.run(120); assert(!b.eaten.length, 'shark');
+});
+
+test('company: nobody hunts during games, decorating or open dialogs, and a stopped hunt starts again', () => {
+  const { g, cs, run, eaten } = companyGame([grown('reef_shark'), grown('giant_sunfloat', { growth: 0 }), grown('moon_disc')]);
+  g.minigames = { running: true }; run(90); g.minigames.running = false;
+  g.decorate = { active: true }; run(90); g.decorate.active = false;
+  const o = document.createElement('div'); o.className = 'overlay'; document.body.appendChild(o); run(90); o.remove();
+  assert(!eaten.length, 'no hunting');
+  run(60); assert(eaten.length >= 1, 'hunts again');
+  cs.reset(); assert(cs.peace === 20, 'peace after a switch');
+});
+
+test('company: shocks and poison hurt, but never below 30% and never friends', () => {
+  const guests = { volt_eel: ['ribbon_eel', 'speckled_moray', 'lantern_angler', 'abyss_king'], stone_stinger: ['pebble_goby', 'thorny_lionet', 'paintbox_dragonet'] };
+  for (const [id, friends] of Object.entries(guests)) {
+    const others = [grown('moon_disc'), grown('sunny_dotfish')], pals = [...friends, id, 'bella'].map((x) => grown(x));
+    const { st, run } = companyGame([grown(id), ...others, ...pals]);
+    for (const f of st.fish) f.health = 100;
+    // keep everyone close together
+    for (let k = 0; k < 900; k++) { st.fish.forEach((f, i) => { f.m.x = 700 + i * 10; f.m.y = 600; }); run(1, 0.25); }
+    assert(others.every((f) => Math.abs(f.health - 30) < 1e-6), `${id}: ${others.map((f) => f.health)}`);
+    assert(pals.every((f) => f.health === 100) && st.fish.length === 3 + pals.length, `${id}: friends are fine`);
+    others[0].health = 12; run(20, 0.25); assert(others[0].health === 12, 'an already weak fish is left alone');
+  }
+});
+
+test('company: an hour with all 50 older species together, nobody is lost', () => {
+  const { st, run, eaten } = companyGame(OLD50.map((s) => grown(s.id, { growth: Math.random() })));
+  run(3600, 0.5); assert(st.fish.length === 50 && !eaten.length, 'all there');
+  assert(OLD50.every((s) => !s.hunts && !s.harms && !s.needs), 'no old species is dangerous or needy');
+});
+
+test('company: the Ghost Glassfish dies in about 30 minutes in a busy tank, recovers in a quiet one', () => {
+  const ghost = grown('ghost_glassfish'), rest = Array.from({ length: 6 }, () => grown('sunny_dotfish')), st = newGameState(); st.fish = [ghost, ...rest];
+  assert(wrongHome(ghost, st) && !wrongHome(rest[0], st), 'only the ghost minds');
+  let died = null, t = 0; const ev = { emit(n, f, cause) { if (n === 'fish:died') died = cause; } };
+  ghost.health = 100;
+  for (; !died && t < 7200; t += 5) { ghost.hunger = 20; updateNeeds(ghost, 5, ev, !!wrongHome(ghost, st)); }
+  assert(died === 'home' && t / 60 > 25 && t / 60 < 35, `${t / 60} min, ${died}`);
+  ghost.health = 40; st.fish.pop(); assert(!wrongHome(ghost, st), 'six is fine');
+  for (let k = 0; k < 400; k++) { ghost.hunger = 20; updateNeeds(ghost, 5, ev, !!wrongHome(ghost, st)); }
+  assert(ghost.health === 100, 'recovered');
+  const kid = grown('ghost_glassfish', { growth: 0.4 }); kid.health = 90; kid.hunger = 10; updateNeeds(kid, 60, ev, true); assert(kid.growth === 0.4, 'no growth');
+  assert(!canProduce(ghost, { fish: Array(9).fill(ghost) }) && canProduce(ghost, { fish: [ghost] }), 'no treasure');
+  ghost.m = { badHome: 'x' }; assert(!breedStatus(ghost).ready, 'no eggs');
+});
+
+test('company: Emperor Arowana gives double treasure alone, and dislikes company', () => {
+  const sum = (n) => { const st = newGameState(); st.fish = [grown('emperor_arowana'), ...Array.from({ length: n }, () => grown('sunny_dotfish', { growth: 0.1 }))]; Object.assign(st.fish[0], { health: 100, hunger: 0, happiness: 60, nextTreasureAt: 1000 }); st.treasures = []; catchUpTreasures(st, 1001); return st.treasures.length; };
+  assert(sum(0) === 2 && sum(1) === 1, `${sum(0)} and ${sum(1)}`);
+  const st = newGameState(), f = grown('emperor_arowana'); st.fish = [f]; const alone = happinessTarget(f, tankContext(st));
+  st.fish.push(grown('sunny_dotfish')); assert(happinessTarget(f, tankContext(st)) <= alone - 20, 'sad'); assert(!wrongHome(f, st), 'but safe');
+});
+
+test('company: wishes of older fish change happiness by at most 8', () => {
+  const part = (id, others) => { const st = newGameState(), f = grown(id); st.fish = [f, ...others.map((o) => grown(o))]; return wishParts(f, tankContext(st)).reduce((s, p) => s + p.value, 0); };
+  const many = Array(20).fill('sunny_dotfish');
+  assert(part('fanfin_betta', ['rainbow_fanfin']) === -8 && part('fanfin_betta', ['moon_disc']) === 0, 'rivals');
+  for (const id of ['speckled_moray', 'lantern_angler', 'abyss_king', 'deep_leviathan']) assert(part(id, []) === 8 && part(id, many) === -8, id);
+  for (const id of ['moon_disc', 'leafy_drifter', 'curly_seahorse']) assert(part(id, ['stripe_dart']) === -8 && part(id, ['bubble_puff']) > 0, id);
+  assert(part('velvet_manta', ['velvet_manta']) === 8 && part('velvet_manta', ['bubble_puff']) === -8, 'manta');
+  for (const s of OLD50) for (const o of [[], many, ['stripe_dart', s.id]]) assert(Math.abs(part(s.id, o)) <= 8, s.id);
+});
+
+test('company: warnings name the fish in danger, and find a better tank', () => {
+  const st = newGameState(), dot = grown('sunny_dotfish', { name: 'Dot' }); dot.name = 'Dot'; st.fish = [dot];
+  const buy = (id) => ({ speciesId: id, growth: 0 });
+  assert(/Reef Shark will eat Dot/.test(joinRisks(st, buy('reef_shark'), 0).join()), 'shark');
+  assert(/shock Dot/.test(joinRisks(st, buy('volt_eel'), 0).join()) && /poison Dot/.test(joinRisks(st, buy('stone_stinger'), 0).join()), 'harm');
+  assert(/tank to itself/.test(joinRisks(st, buy('emperor_arowana'), 0).join()), 'arowana');
+  for (const s of OLD50) assert(!joinRisks(st, buy(s.id), 0).length, `${s.id} is no trouble`);
+  dot.starred = true; assert(!joinRisks(st, buy('reef_shark'), 0).length, 'starred'); dot.starred = false;
+  assert(betterTank(st, buy('reef_shark')) === -1, 'no other tank');
+  const i = addTank(st), j = addTank(st), shark = grown('reef_shark'); shark.name = 'Rex'; st.tanks[j].fish.push(shark);
+  assert(betterTank(st, buy('reef_shark')) === j && betterTank(st, buy('volt_eel')) === i, 'with its own kind, else an empty one');
+  assert(/Rex will eat Dot/.test(joinRisks(st, dot, j).join()), 'moving a small fish to a shark');
+  st.fish = Array.from({ length: 6 }, () => grown('sunny_dotfish')); assert(/quiet tank/.test(joinRisks(st, buy('ghost_glassfish'), 0).join()), 'busy');
+  st.fish[0] = Object.assign(grown('ghost_glassfish'), { name: 'Boo' }); assert(/too busy for Boo/.test(joinRisks(st, buy('sunny_dotfish'), 0).join()), 'a seventh fish');
+  const p = [0, 1].map(() => grown('razor_piranha')), whale = Object.assign(grown('giant_sunfloat'), { name: 'Sunny' }); st.fish = [...p, whale];
+  assert(/eat Sunny/.test(joinRisks(st, buy('razor_piranha'), 0).join()), 'the third piranha');
+  assert(babyEaters(st, whale).length === 2 && !babyEaters(st, p[0]).length, 'babies');
+  for (const s of PICKY) assert(homeLabel(s) && homeLines(grown(s.id), { fish: [] }) && (!s.hunts && !s.harms || s.friends.length >= 3), s.id);
+});
+
+test('company: every choice in the warning dialog works', async () => {
+  const mk = (coins) => {
+    const st = newGameState(); st.player.level = 40; st.player.coins = coins; st.player.pearls = 99; st.fish = [grown('sunny_dotfish')]; const g = fakeGame(st);
+    g.fishById = (id) => st.fish.find((f) => f.id === id); g.cannotBuy = (sp) => (st.player.coins < sp.price.coins ? 'Not enough coins' : null);
+    g.buyFish = (id) => { if (g.cannotBuy(SPECIES_BY_ID[id])) return null; st.player.coins -= SPECIES_BY_ID[id].price.coins; const f = grown(id, { growth: 0 }); st.fish.push(f); return f; };
+    g.moveFish = (f, i) => !moveFishTo(st, f, i); return { st, g };
+  };
+  const press = (re) => { const b = [...document.querySelectorAll('.overlay .dialog-actions button')].find((x) => re.test(x.textContent)); if (!b) { document.querySelectorAll('.overlay').forEach((o) => o.remove()); throw new Error(`no button ${re}`); } b.click(); };
+  const has = (re) => [...document.querySelectorAll('.overlay .dialog-actions button')].some((x) => re.test(x.textContent));
+  const clear = () => document.querySelectorAll('.overlay').forEach((o) => o.remove());
+  let { st, g } = mk(5000), p = buyWithCare(g, 'reef_shark', null); assert(!has(/Put it in Tank/), 'no other tank yet'); press(/Cancel/); assert(await p === null && st.player.coins === 5000 && st.fish.length === 1, 'cancel'); clear();
+  p = buyWithCare(g, 'reef_shark', null); press(/new tank/); await p; clear(); assert(st.player.coins === 2300 && st.fish.length === 1 && st.tanks[1].fish[0].speciesId === 'reef_shark', 'new tank');
+  p = buyWithCare(g, 'reef_shark', null); assert(!has(/new tank/), 'too expensive now'); press(/Put it in/); await p; clear(); assert(st.tanks[1].fish.length === 2 && st.player.coins === 600, 'the other tank');
+  st.player.coins = 1700; p = buyWithCare(g, 'reef_shark', null); press(/here anyway/); await p; clear(); assert(st.fish.length === 2, 'here');
+  st.player.coins = 500; await buyWithCare(g, 'ember_wrasse', null); clear();
+  const n = st.fish.length; p = moveWithCare(g, st.fish[0], 1); press(/Cancel/); assert(await p === false && st.fish.length === n, 'move: cancel'); clear();
+  p = moveWithCare(g, st.fish[0], 1); press(/anyway/); assert(await p === true && st.fish.length === n - 1 && st.tanks[1].fish.length === 3, 'move: anyway'); clear();
+});
+
+test('company: new fish stay out of the pond, prices pay back, and the v30 save opens unchanged', async () => {
+  for (let l = 1; l <= 50; l++) assert(catchPool(l).every((s) => !s.picky), 'pond');
+  for (const s of PICKY) { const h = s.price.coins / incomePerHour(s); assert(h >= 0.8 && h <= 4, `${s.id} pays back in ${h.toFixed(1)} h`); assert(BODY[s.art] && palFor(s, 2, true), s.id); }
+  for (const name of ['25', '27', '30']) {
+    const text = await (await fetch(`fixtures/save-v${name}.json`)).text(), raw = JSON.parse(text), a = parseImport(text);
+    const all = [...raw.fish, ...(raw.tanks || []).flatMap((t) => t.fish || [])], now = allFish(a.state);
+    assert(a.ok && now.length === all.length && all.every((f) => { const n = now.find((x) => x.id === f.id); return n && n.health === f.health && n.growth === f.growth && n.happiness === f.happiness && JSON.stringify(n.kin) === JSON.stringify(f.kin); }), `v${name}`);
+    assert(a.state.player.coins === raw.player.coins && a.state.stats.eaten === 0, `v${name} wallet`);
+  }
 });
 
 // ?part=1/3 runs every third test, so the suite can be split over several pages

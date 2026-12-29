@@ -15,6 +15,7 @@ export const BABY_END = 0.3;        // growth fraction where baby -> juvenile
 
 const BASE_HUNGER_RATE = 100 / (15 * 60);  // 0 -> 100 in ~15 min for an average fish
 const STARVE_RATE = 100 / (90 * 60);       // health 100 -> 0 in ~1.5 h at full hunger
+const BAD_HOME_RATE = 100 / (30 * 60);     // 100 -> 0 in 30 min of play in the wrong tank
 const RECOVER_RATE = 100 / (20 * 60);      // full recovery in ~20 min once fed
 
 const MIN_SIZE = Math.min(...SPECIES.map((s) => s.adultSize)) * 0.45;
@@ -138,9 +139,10 @@ export function hungerLabel(h) {
 
 /**
  * Advance one fish's needs by `dt` play-seconds.
+ * `badHome`: it lives in a tank it can't stand (see company.js): it weakens and stops growing.
  * Emits: 'fish:hungry', 'fish:starving', 'fish:grew', 'fish:died'.
  */
-export function updateNeeds(f, dt, events) {
+export function updateNeeds(f, dt, events, badHome = false) {
   const sp = speciesOf(f);
   f.ageSec += dt;
 
@@ -157,12 +159,14 @@ export function updateNeeds(f, dt, events) {
 
   if (f.hunger >= 100) {
     f.health = Math.max(0, f.health - STARVE_RATE * k * dt);
-  } else if (f.hunger < HUNGRY_AT) {
+  } else if (f.hunger < HUNGRY_AT && !badHome) {
     f.health = Math.min(100, f.health + RECOVER_RATE * dt);
   }
 
+  if (badHome) f.health = Math.max(0, f.health - BAD_HOME_RATE * dt);
+
   // growth pauses while the fish is unwell
-  if (f.growth < 1 && f.health >= 50) {
+  if (f.growth < 1 && f.health >= 50 && !badHome) {
     const before = stageOf(f);
     const boost = (f.growUntil || 0) > Date.now() ? 1.5 : 1;
     f.growth = Math.min(1, f.growth + boost * dt / (sp.growthMin * 60));
@@ -177,14 +181,14 @@ export function updateNeeds(f, dt, events) {
   } else if (f.hunger < HUNGRY_AT - 20) {
     f.warnedHungry = false;
   }
-  if (f.health < 40 && !f.warnedStarving) {
+  if (f.health < 40 && f.hunger >= HUNGRY_AT && !f.warnedStarving) {
     f.warnedStarving = true;
     events?.emit('fish:starving', f);
   } else if (f.health > 60) {
     f.warnedStarving = false;
   }
 
-  if (f.health <= 0) events?.emit('fish:died', f);
+  if (f.health <= 0) events?.emit('fish:died', f, badHome && f.hunger < 100 ? 'home' : 'hunger');
 }
 
 /** Apply a food item to a fish. */

@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Fish with special homes</title>
+<style>body{margin:0;background:#2a7f9c;color:#fff;font:12px system-ui}canvas{display:block}</style>
+<!-- Every fish with a special home, large: calm, mouth open, baby, sad, small and big looks, stripes and both colour forms. ?from= &n= -->
+<canvas id="c"></canvas><pre id="stats"></pre>
+<script type="module">
+import { SPECIES } from '../src/data/species.js';
+import { createFish } from '../src/sim/fish.js';
+import { FISH_ART } from '../src/render/fishArt.js';
+import { setEyeScale } from '../src/render/fishKit.js';
+import { fishPalette, paintFish, BODY } from '../src/render/geneArt.js';
+import { normalizeGenes, GENES } from '../src/sim/genes.js';
+const q = new URLSearchParams(location.search), list = SPECIES.filter((s) => s.picky).slice(Number(q.get('from') || 0)).slice(0, Number(q.get('n') || 7));
+const c = document.getElementById('c'), CW = 205, RH = 125; c.width = CW * 9; c.height = RH * list.length; const g = c.getContext('2d');
+let err = '';
+const looks = (sp, set) => { const v = GENES.map((x) => set[x.id] ?? 0); return normalizeGenes({ a: v, b: v }, sp.id, 'x'); };
+const all = (v) => ({ eye: v, finSize: v, tailSize: v, belly: v, hue: v, fin: v });
+list.forEach((sp, r) => {
+  const plain = looks(sp, {});
+  const cells = [[{ genes: plain }, {}], [{ genes: plain }, { gape: 1, fin: 2, t: 2.2, tail: -0.3 }], [{ genes: plain, growth: 0.1 }, {}, 1.45], [{ genes: plain }, { sad: 1 }], [{ genes: looks(sp, all(-99)) }, {}], [{ genes: looks(sp, all(99)) }, {}], [{ genes: looks(sp, { mark: 4, tint: (r * 3) % 10, many: 6, reach: 10 }) }, {}], [{ genes: plain, morph: 1 }, {}], [{ genes: plain, morph: 2, shiny: true }, {}]];
+  cells.forEach(([o, anim, eyes = 1], k) => {
+    const f = Object.assign(createFish(sp.id, { growth: 1 }), { shiny: false, morph: 0 }, o);
+    g.save(); g.translate((k + 0.55) * CW, (r + 0.55) * RH); g.scale(1.15, 1.15); setEyeScale(eyes);
+    try { paintFish(g, sp, fishPalette(sp, f).pal, { tail: 0.15, fin: 0.5, blink: 0, t: 0.4, sad: 0, phase: 1, ...anim }, f); } catch (e) { err ||= `${sp.id}: ${e.message}`; }
+    setEyeScale(1);
+    if (q.has('box') && k === 0 && BODY) { const b = BODY[sp.art]; g.strokeStyle = '#f0f'; g.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); }
+    g.restore();
+  });
+  g.fillStyle = '#fff'; g.font = 'bold 13px system-ui'; g.fillText(sp.name, 6, r * RH + 15);
+});
+document.getElementById('stats').textContent = err || 'ok';
+</script>

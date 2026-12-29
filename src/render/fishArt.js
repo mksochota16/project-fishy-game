@@ -15,7 +15,10 @@ import { BELLA_ART, BELLA_PALETTES, BELLA_BOUNDS } from './bellaArt.js';
 import { TAU, mixHex } from '../core/util.js';
 import { ell, fillEll, circle, eye, smile, clipped, growTail, growFin, standing } from './fishKit.js';
 import { FISH_ART2, FISH_BOUNDS2, PALETTES2 } from './fishArt2.js';
-import { FISH_ART3, FISH_BOUNDS3, PALETTES3 } from './fishArt3.js';
+import { FISH_ART3, FISH_BOUNDS3, PALETTES3 as SHOP3 } from './fishArt3.js';
+import { FISH_ART4, FISH_BOUNDS4, PALETTES4 } from './fishArt4.js';
+
+const PALETTES3 = { ...SHOP3, ...PALETTES4 };
 
 // ---------- palettes ----------
 // Each species can have several palettes: 'base', a rare 'shiny' variant, and
@@ -277,7 +280,7 @@ function cherryGuppy(ctx, p, a) {
   eye(ctx, 22, -4, 8, a.blink, a.sad, p.body);
 }
 
-export const FISH_ART = { sunnyDotfish, bubblePuff, stripeDart, cherryGuppy, ...FISH_ART2, ...FISH_ART3, ...BELLA_ART };
+export const FISH_ART = { sunnyDotfish, bubblePuff, stripeDart, cherryGuppy, ...FISH_ART2, ...FISH_ART3, ...FISH_ART4, ...BELLA_ART };
 
 /** Hit/selection radius of the art at scale 1 (rough body ellipse). */
 export const FISH_BOUNDS = {
@@ -287,6 +290,7 @@ export const FISH_BOUNDS = {
   cherryGuppy:  { rx: 50, ry: 28 },
   ...FISH_BOUNDS2,
   ...FISH_BOUNDS3,
+  ...FISH_BOUNDS4,
   ...BELLA_BOUNDS,
 };
 

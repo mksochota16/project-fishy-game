@@ -53,6 +53,8 @@ export const BODY = {
   glassAngel: [-22, -32, 32, 32, 10], jellyBell: [-36, -34, 36, 8, -14, 1], flutterfin: [-28, -29, 32, 29, 12], paddleTurtle: [-34, -28, 32, 8, 30],
   sapphireTang: [-36, -25, 36, 25, 13], thornyLionet: [-36, -18, 40, 18, 15], lanternAngler: [-34, -30, 34, 30, 3], speckledMoray: [-100, -18, 52, 18, 30],
   paintboxDragonet: [-34, -18, 38, 17, 13], hammerPup: [-44, -14, 34, 13, 26], giantSunfloat: [-36, -38, 42, 38, 17], velvetManta: [-34, -13, 38, 11, 19],
+  razorPiranha: [-38, -31, 40, 31, 10], voltEel: [-104, -17, 67, 17, 38], ghostGlassfish: [-34, -21, 38, 20, 11], silverBarracuda: [-58, -13, 64, 12, 26],
+  stoneStinger: [-38, -27, 41, 21, 12], reefShark: [-54, -18, 57, 16, 8], emperorArowana: [-52, -15, 56, 18, 28],
 };
 const rgbOf = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 /** How different two colours look, 0 to about 1. */

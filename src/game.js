@@ -2,6 +2,7 @@
  * Game orchestrator: owns state and systems, runs the simulation step,
  * routes input, and connects simulation events to UI feedback.
  */
+import { CompanySystem, wrongHome } from './sim/company.js';
 import { Events } from './core/events.js';
 import { rand } from './core/rng.js';
 import { SAND_Y } from './render/background.js';
@@ -107,6 +108,7 @@ export class Game {
     new ToySystem(this); // sets this.toys
     new FeedTricks(this); // sets this.feedTricks
     new DayNight(this); // sets this.daynight
+    new CompanySystem(this); // sets this.company
     this.play = this.registerPanel(new PlayPanel(this));
     this.fishdex = this.registerPanel(new FishdexPanel(this));
     new DailySystem(this); // sets this.daily
@@ -361,7 +363,7 @@ export class Game {
       if (f.m) f.m.pulse = 1;
       ev.emit('save:request');
     });
-    ev.on('fish:died', (f) => this.killFish(f));
+    ev.on('fish:died', (f, cause) => this.killFish(f, cause));
     ev.on('fish:renamed', () => ev.emit('save:request'));
     ev.on('fish:ate', () => this.xp(XP.eat));
     ev.on('species:discovered', (id) => {
@@ -392,13 +394,31 @@ export class Game {
     });
   }
 
-  killFish(f) {
+  /** Tell the player when a fish suffers in this tank: at once, and at 60% and 30% health. */
+  warnHome(f, bad) {
+    const m = f.m;
+    m.badHome = bad;
+    if (!bad) { m.homeWarn = 0; return; }
+    const step = f.health < 30 ? 3 : f.health < 60 ? 2 : 1;
+    if (step <= (m.homeWarn || 0)) return;
+    m.homeWarn = step;
+    const how = ['', 'is not well in this tank', 'is getting weak in this tank', 'will die soon in this tank'][step];
+    this.toasts.show(`${f.name} ${how}. ${bad}.`, { icon: 'warn', tone: 'warn', ms: 6000 });
+  }
+
+  /** Take a fish out of the tank on screen. */
+  removeFish(f) {
     const i = this.state.fish.indexOf(f);
-    if (i < 0) return;
+    if (i < 0) return false;
     this.state.fish.splice(i, 1);
-    this.dying.push({ fish: f, t: 0 });
     if (this.selectedId === f.id) this.panel.close();
-    this.toasts.show(`${f.name} passed away after going hungry too long.`, { icon: 'sad', tone: 'sad', ms: 6000 });
+    return true;
+  }
+
+  killFish(f, cause = 'hunger') {
+    if (!this.removeFish(f)) return;
+    this.dying.push({ fish: f, t: 0 });
+    this.toasts.show(cause === 'home' ? `${f.name} passed away. This tank was the wrong home for a ${SPECIES_BY_ID[f.speciesId].name}.` : `${f.name} passed away after going hungry too long.`, { icon: 'sad', tone: 'sad', ms: 6000 });
     this.events.emit('save:request');
   }
 
@@ -499,7 +519,9 @@ export class Game {
     const foods = this.food.items;
 
     for (const f of [...this.state.fish]) {
-      updateNeeds(f, simDt, this.events);
+      const bad = wrongHome(f, this.state);
+      updateNeeds(f, simDt, this.events, !!bad);
+      if (f.m) this.warnHome(f, bad);
     }
 
     for (const f of this.state.fish) {
@@ -510,7 +532,7 @@ export class Game {
       const energy = (1 - dis * 0.6) * (f.hunger >= HUNGRY_AT ? 0.92 : 1);
 
       // --- food seeking ---
-      const courting = m.goalBy === 'court'; // a courting fish has eyes only for its partner
+      const courting = m.goalBy === 'court' || m.goalBy === 'hunt' || m.goalBy === 'flee'; // no time to eat
       let target = m.foodId ? foods.find((p) => p.id === m.foodId) : null;
       if (!wantsFood(f) || courting) target = null;
       m.scan -= dt;

@@ -4,6 +4,7 @@
  * portrait, facts, records, colour variants, and (for rare fish) recipe
  * hints that reveal step by step.
  */
+import { homeLabel, friendNames } from '../sim/company.js';
 import { speciesStats, statBarsHtml } from '../data/stats.js';
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
@@ -237,6 +238,8 @@ export class FishdexPanel extends SidePanel {
     ] : [];
     if (rows.length && sp.school) rows.push(['Likes company', 'Happiest with 3 or more of its kind']);
     if (rows.length && sp.nocturnal) rows.push(['Night fish', 'Glows and stays awake at night']);
+    if (rows.length && homeLabel(sp)) rows.push(['Home', homeLabel(sp)]);
+    if (rows.length && sp.friends) rows.push(['Gets along with', `its own kind, ${friendNames(sp).join(', ')}`]);
     if (!rows.length) facts.outerHTML = '<p class="note">Hatch this fish to learn more about it.</p>';
     else facts.innerHTML = rows.map(() => '<div><dt></dt><dd></dd></div>').join('');
     facts.querySelectorAll('div').forEach((d, i) => { d.querySelector('dt').textContent = rows[i][0]; d.querySelector('dd').textContent = rows[i][1]; });

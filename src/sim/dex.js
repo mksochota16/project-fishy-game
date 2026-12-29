@@ -11,10 +11,12 @@ import { sizeCm } from './fish.js';
 import { conditionList } from './rareRules.js';
 import { allFish } from './tanks.js';
 
-/** Dex numbering: shop fish in unlock order, then breeding-only fish. */
+const byLevel = (a, b) => a.unlockLevel - b.unlockLevel || SPECIES.indexOf(a) - SPECIES.indexOf(b);
+/** Dex numbering: shop fish in unlock order, then breeding-only fish, then the fish with special homes (added later, so older numbers stay). */
 export const DEX_ORDER = [
-  ...SPECIES.filter((s) => !s.breedingOnly).sort((a, b) => a.unlockLevel - b.unlockLevel || SPECIES.indexOf(a) - SPECIES.indexOf(b)),
+  ...SPECIES.filter((s) => !s.breedingOnly && !s.picky).sort(byLevel),
   ...SPECIES.filter((s) => s.breedingOnly),
+  ...SPECIES.filter((s) => s.picky).sort(byLevel),
 ];
 export const DEX_NO = Object.fromEntries(DEX_ORDER.map((s, i) => [s.id, i + 1]));
 export const dexNumber = (id) => (DEX_NO[id] ? `#${String(DEX_NO[id]).padStart(3, '0')}` : '???'); // secret species have no number

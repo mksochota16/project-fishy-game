@@ -41,7 +41,7 @@ const JUNK = [
 
 /** Wild fish that can bite: common and uncommon shop species near the player's level. */
 export function catchPool(level) {
-  return SPECIES.filter((s) => !s.breed && (s.rarity === 'common' || s.rarity === 'uncommon') && s.unlockLevel <= level + 2);
+  return SPECIES.filter((s) => !s.breed && !s.picky && (s.rarity === 'common' || s.rarity === 'uncommon') && s.unlockLevel <= level + 2);
 }
 
 /** Roll one catch. `r` is a random number 0..1 for the table (tests pass their own). */

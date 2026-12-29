@@ -72,7 +72,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     const lvl = st.player.level;
     const out = [];
     const cap = game.fishCapacity();
-    const undiscovered = SPECIES.filter((s) => !s.breedingOnly && s.unlockLevel <= lvl && !st.discovered.includes(s.id))
+    const undiscovered = SPECIES.filter((s) => !s.breedingOnly && !s.picky && s.unlockLevel <= lvl && !st.discovered.includes(s.id))
       .sort((a, b) => a.price.coins - b.price.coins);
     if (undiscovered.length && st.fish.length < cap) {
       const sp = undiscovered[0];
@@ -94,7 +94,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     const snail = game.helpers.nextSnail();
     if (snail) out.push({ label: 'another snail', price: snail, rich: 1.5, act: () => game.helpers.addSnail() });
     // upgrade the tank with the priciest unlocked species we can, in pairs
-    const best = SPECIES.filter((s) => !s.breedingOnly && s.unlockLevel <= lvl).sort((a, b) => b.price.coins - a.price.coins)[0];
+    const best = SPECIES.filter((s) => !s.breedingOnly && !s.picky && s.unlockLevel <= lvl).sort((a, b) => b.price.coins - a.price.coins)[0];
     const bestCount = st.fish.filter((f) => f.speciesId === best.id).length;
     if (bestCount < 2 && st.fish.length < cap) out.push({ label: `fish ${best.id}`, price: best.price, act: () => game.buyFish(best.id, bestCount ? (st.fish.find((f) => f.speciesId === best.id).sex === 'm' ? 'f' : 'm') : 'm') });
     // gear for Abyss Expedition: a treat for rich players
