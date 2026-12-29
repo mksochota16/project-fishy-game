@@ -188,7 +188,7 @@ export function renderFoodTab(panel) {
   cl.className = 'item-list';
   const li = document.createElement('li');
   li.className = 'item-row';
-  li.innerHTML = `<span class="item-icon icon-box med-icon">${MED_ICON}</span>
+  li.innerHTML = `<span class="item-icon icon-box med-icon">${ICONS.medicine}</span>
     <div class="item-info"><b></b><small class="desc"></small><small class="own"></small></div>
     <div class="item-actions item-actions-col"></div>`;
   li.querySelector('b').textContent = `${MEDICINE.name} (${MEDICINE.pack} doses)`;
@@ -220,7 +220,6 @@ export function renderFoodTab(panel) {
   panel.body.appendChild(care);
 }
 
-const MED_ICON = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="5" rx="2" fill="#ff5d8f"/><path d="M9 10h14v16a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3z" fill="#bfeaf5"/><path d="M9 14h14v8H9z" fill="#ffffff"/><rect x="14.5" y="15" width="3" height="6" fill="#ff5d8f"/><rect x="13" y="16.5" width="6" height="3" fill="#ff5d8f"/><rect x="12" y="8" width="8" height="3" fill="#8fc9db"/></svg>`;
 
 // ---------- tank ----------
 

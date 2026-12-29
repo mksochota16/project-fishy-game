@@ -1,5 +1,6 @@
 /**
  * Fish information panel: opens when a fish is tapped. Live-updates while open.
+ * The head and the action buttons stay put; only the information in between scrolls.
  */
 import { LESSON, TREAT, lessonPrice, treatPrice, lessonBlocked, treatBlocked, giveLesson, giveTreat } from '../data/care.js';
 import { priceHtml } from './shopTabs.js';
@@ -18,6 +19,7 @@ import { RARITY } from '../data/species.js';
 import { fishSaleValue, TREASURES } from '../data/economy.js';
 import { canProduce } from '../sim/treasures.js';
 import { confirmDialog, detailsList, choiceDialog } from './dialogs.js';
+import { breedStatus, partnerReport } from '../sim/breeding.js';
 import { tankCount, activeIndex, tankUsed, tankFishCap } from '../sim/tanks.js';
 import { FISH_ART, morphName } from '../render/fishArt.js';
 import {
@@ -71,26 +73,15 @@ export class FishPanel {
         <div class="fp-row"><span>Likes</span><b class="fp-likes"></b></div>
         <div class="fp-ill" hidden>
           <div class="fp-ill-text"><b class="fp-ill-name"></b><small class="fp-ill-why"></small></div>
-          <button class="btn btn-primary btn-small fp-treat">Treat</button>
         </div>
         <div class="fp-row fp-friend-row"><span>Friendship</span><b class="fp-friend"></b></div>
         <div class="fp-row"><span>Tricks</span><b class="fp-tricks"></b></div>
         <div class="fp-stats"></div>
-        <div class="fp-train">
-          <button class="btn btn-ghost btn-small fp-hoops">${ICONS.play} Train</button>
-          <button class="btn btn-ghost btn-small fp-show">${ICONS.sparkle} Show off</button>
-        </div>
-        <div class="fp-care">
-          <button class="btn btn-ghost btn-small fp-lesson"></button>
-          <button class="btn btn-ghost btn-small fp-gift"></button>
-        </div>
         <div class="fp-row fp-treasure-row"><span>Treasure</span><b class="fp-treasure"></b></div>
         <div class="fp-extra"></div>
-        <button class="btn btn-ghost btn-small fp-move" hidden>${ICONS.tank} Move to another tank</button>
       </div>
       <div class="fp-actions">
-        <button class="btn btn-love fp-pet">${ICONS.heart} Pet</button>
-        <button class="btn btn-ghost fp-sell"></button>
+        ${['pet', 'pair', 'hoops', 'show', 'treat', 'lesson', 'gift', 'move', 'sell'].map((id) => `<button class="fp-act fp-${id}"></button>`).join('')}
       </div>`;
     document.body.appendChild(this.el);
     this.$ = (sel) => this.el.querySelector(sel);
@@ -109,6 +100,7 @@ export class FishPanel {
       this.game.events.emit('save:request');
       this.refreshMood(f);
     });
+    this.$('.fp-pair').addEventListener('click', () => { if (this.fish) this.game.breeding.startPairing(this.fish); });
     this.$('.fp-hoops').addEventListener('click', () => {
       const f = this.fish;
       if (!f) return;
@@ -135,7 +127,9 @@ export class FishPanel {
     });
     this.$('.fp-show').addEventListener('click', () => {
       const f = this.fish;
-      if (f && !this.game.tricks.showOff(f)) this.game.toasts.show(`${f.name} needs a short rest between tricks.`, { icon: 'sparkle', ms: 2200 });
+      if (!f) return;
+      if (!f.tricks?.length) this.game.toasts.show(`${f.name} doesn't know a trick yet. Tap Train to teach one (from friendship ${TRICK_LEVEL}).`, { icon: 'sparkle', ms: 3200 });
+      else if (!this.game.tricks.showOff(f)) this.game.toasts.show(`${f.name} needs a short rest between tricks.`, { icon: 'sparkle', ms: 2200 });
     });
     this.$('.fp-pers').addEventListener('click', () => {
       const p = PERSONALITIES[this.fish?.personality];
@@ -151,6 +145,7 @@ export class FishPanel {
     this.fish = fish;
     this.lastStage = null;
     this.statKey = null;
+    this.$('.fp-rows').scrollTop = 0;
     this.el.classList.add('open');
     this.game.syncPanels();
     this.refresh();
@@ -304,19 +299,32 @@ export class FishPanel {
     const slots = trickSlots(f);
     const known = (f.tricks || []).map((id) => TRICK_BY_ID[id]?.name).filter(Boolean);
     this.$('.fp-tricks').textContent = slots === 0 ? `From friendship ${TRICK_LEVEL}` : known.length ? `${known.join(', ')} (${known.length}/${slots})` : `None yet (0/${slots})`;
-    this.$('.fp-show').hidden = !known.length;
-    const st = this.game.state;
-    const lb = this.$('.fp-lesson'), gb = this.$('.fp-gift');
-    lb.hidden = st.player.level < LESSON.level || slots === 0 || !canLearn(f);
-    lb.innerHTML = `Trick lesson ${priceHtml({ coins: lessonPrice(f) })}`;
-    lb.classList.toggle('dim', !!lessonBlocked(st, f));
-    gb.hidden = st.player.level < TREAT.level || friendLevel(f.friendship || 0) >= 5;
-    gb.innerHTML = `${ICONS.heart} Treat ${priceHtml({ coins: treatPrice(f) })}`;
-    gb.classList.toggle('dim', !!treatBlocked(st, f));
+    this.refreshActions(f);
+  }
+
+  /** Fill one action button. `dim`: can't be used now, a tap says why. */
+  act(id, { icon, label, sub = '', dim = false, hidden = false, badge = 0 }) {
+    const b = this.$(`.fp-${id}`);
+    b.hidden = hidden;
+    b.classList.toggle('dim', dim);
+    const html = `${icon}<span>${label}</span>${sub && `<small>${sub}</small>`}${badge ? `<i class="fp-badge">${badge}</i>` : ''}`;
+    if (b.dataset.html !== html) { b.dataset.html = html; b.innerHTML = html; }
+  }
+
+  refreshActions(f) {
+    const st = this.game.state, lvl = st.player.level, sick = !!f.illness;
     const cd = f.m?.petAt ? Math.max(0, 90 - (performance.now() / 1000 - f.m.petAt)) : 0;
-    const pet = this.$('.fp-pet');
-    pet.disabled = cd > 0;
-    pet.innerHTML = cd > 0 ? `${ICONS.heart} Pet (${Math.ceil(cd)}s)` : `${ICONS.heart} Pet`;
+    this.act('pet', { icon: ICONS.heart, label: cd > 0 ? `${Math.ceil(cd)}s` : 'Pet', dim: cd > 0 });
+    const n = breedStatus(f).ready ? partnerReport(st, f).ready.length : 0;
+    this.act('pair', { icon: ICONS.partner, label: 'Partner', dim: !n, badge: n });
+    this.act('hoops', { icon: ICONS.play, label: 'Train', dim: lvl < 2 });
+    // a sick fish needs medicine more than applause
+    this.act('show', { icon: ICONS.sparkle, label: 'Show off', dim: !f.tricks?.length, hidden: sick });
+    this.act('treat', { icon: ICONS.medicine, label: 'Medicine', dim: !st.medicine, hidden: !sick });
+    this.act('lesson', { icon: ICONS.lesson, label: 'Lesson', sub: priceHtml({ coins: lessonPrice(f) }), dim: !!lessonBlocked(st, f), hidden: lvl < LESSON.level });
+    this.act('gift', { icon: ICONS.gift, label: 'Treat', sub: priceHtml({ coins: treatPrice(f) }), dim: !!treatBlocked(st, f), hidden: lvl < TREAT.level });
+    this.act('move', { icon: ICONS.tank, label: 'Move', hidden: tankCount(st) < 2 });
+    this.act('sell', { icon: ICONS.sell, label: 'Sell', sub: priceHtml(fishSaleValue(f)), hidden: !!speciesOf(f).noSell });
   }
 
   refresh() {
@@ -372,11 +380,5 @@ export class FishPanel {
 
     const extra = this.$('.fp-extra');
     for (const fn of this.extraRows) fn(f, extra);
-
-    this.$('.fp-move').hidden = tankCount(this.game.state) < 2;
-    this.$('.fp-sell').hidden = !!sp.noSell;
-    const v = fishSaleValue(f);
-    this.$('.fp-sell').innerHTML = `Sell for <span class="price">${ICONS.coin}<b>${v.coins}</b></span>` +
-      (v.pearls ? ` <span class="price">${ICONS.pearl}<b>${v.pearls}</b></span>` : '');
   }
 }

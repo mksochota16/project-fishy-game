@@ -166,9 +166,8 @@ export class Tutorial {
         check: (f) => { if (f === a || f === b) { first = f; return true; } return false; },
       },
       {
-        text: () => 'Their card has a Breeding row. Press “Find a partner”.',
+        text: () => 'Now press “Partner” at the bottom of the card.',
         glow: () => document.querySelector('.fp-pair'),
-        enter: () => setTimeout(() => document.querySelector('.fp-pair')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250),
         until: 'breed:choosing',
       },
       {

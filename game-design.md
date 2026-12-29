@@ -441,3 +441,9 @@ The plan is in `docs/v29-plan.md`.
 - **Visible work:** snails head for the nearest algae, and it disappears where they are. They rest on clean glass.
 - **Glass cleaning** needs green glass, so with snails it is available less often; switching them off brings it back.
 - The **Cleaner shrimp** is now the **Playful shrimp**, because it adds fun and doesn't clean.
+
+## Fish panel with fixed buttons (December 2026, v30)
+The plan is in `docs/v30-plan.md`.
+- The portrait and name at the top and the **action buttons at the bottom stay put**; only the information between them scrolls.
+- Two rows of small icon buttons: Pet, Partner, Train, Show off / Lesson, Treat, Move, Sell. A sick fish has Medicine in place of Show off.
+- A button that can't be used now keeps its place, looks dimmed, and says why when tapped. Lesson (level 16), Treat (level 12), Move (two tanks) and Sell (not for Bella) are hidden until they make sense.

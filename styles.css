@@ -472,8 +472,6 @@ body.panel-wide-open .toasts { left: calc((100% - min(600px, 66vw)) / 2); max-wi
 .sell-all { width: 100%; display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
 
 /* fish panel actions */
-.fp-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
-.fp-actions .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 .fp-treasure { text-align: right; }
 
 /* ---------- breeding ---------- */
@@ -733,13 +731,11 @@ body.tutorial-on .collect-all { display: none; }
 .fh svg { width: 100%; height: 100%; }
 .fh-next { width: 34px; height: 6px; border-radius: 999px; background: #e3eef3; overflow: hidden; display: inline-block; }
 .fh-next i { display: block; height: 100%; background: #ff7aa8; border-radius: 999px; }
-.fp-pet:disabled { opacity: .6; }
 /* ---------- top bar mood ---------- */
 .tb-mood .tb-icon svg { width: 22px; height: 22px; }
 .tb-mood.dirty::after { content: ''; position: absolute; right: -2px; top: -2px; width: 10px; height: 10px; border-radius: 50%; background: #7bb35a; border: 2px solid #fff; }
 .tb-mood { position: relative; cursor: pointer; }
 button.tb-pill { border: 0; font: inherit; font-weight: 900; color: inherit; min-width: 64px; }
-.fp-pet svg { width: 18px; height: 18px; flex: none; }
 
 /* ---------- minigames ---------- */
 body.minigame .tools, body.minigame .nav, body.minigame .collect-all, body.minigame .corner-btn { opacity: 0; pointer-events: none; }
@@ -782,12 +778,6 @@ body.minigame .toasts { top: calc(92px + var(--safe-t)); }
 .gc-blurb { font-size: 12px; color: #4b6f82; line-height: 1.3; }
 .gc-meta { font-size: 11px; font-weight: 800; color: #d9732a; }
 .gc-meta:empty { display: none; }
-.fp-train { display: flex; gap: 6px; }
-.fp-care { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
-.fp-care .btn svg { width: 14px; height: 14px; vertical-align: -2px; }
-.fp-care .btn.dim { opacity: .55; }
-.fp-train .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-.fp-train svg { width: 18px; height: 18px; flex: none; }
 .fp-tricks { text-align: right; max-width: 65%; font-size: 13px; }
 /* helpers tab */
 .helpers-intro { margin: 0 0 6px; }
@@ -948,9 +938,6 @@ body.minigame .tutorial { opacity: 0; pointer-events: none; }
 .tb-arrow:active { background: rgba(14, 111, 140, .12); }
 .tb-tank-name { padding: 4px 6px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .text-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 18px; padding: 10px 12px; border-radius: 12px; border: 2px solid #9fd8e6; }
-.fp-move { display: flex; align-items: center; gap: 6px; margin: 10px auto 2px; }
-.fp-move[hidden] { display: none; }
-.fp-move svg { width: 22px; height: 22px; }
 
 /* ---------- toys, camera, quests, album, fishing ---------- */
 .toy-picker { flex-direction: row; }
@@ -999,3 +986,40 @@ body.camera canvas { cursor: crosshair; }
 .gc-medals i svg { width: 100%; height: 100%; display: block; }
 .gc-medals small { margin-left: 4px; line-height: 1.15; }
 .mg-medal { color: #a06a00; font-weight: 900; }
+
+/* fish panel: head and action buttons stay put, the information between them scrolls */
+.fish-panel { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 12px; }
+.fish-panel .fp-head, .fp-actions { flex: none; }
+.fish-panel { padding-top: 10px; }
+.fish-panel .fp-head { padding-right: 0; margin-bottom: 6px; }
+.fish-panel .fp-name-row { padding-right: 34px; }
+.fish-panel .fp-title { flex: 1; gap: 1px; }
+.fish-panel .fp-sub { font-size: 12.5px; line-height: 1.2; }
+.fish-panel .fp-sex { flex: none; }
+.fish-panel .fp-name { line-height: 1.3; }
+.fp-rows {
+  flex: 1; min-height: 0; align-content: start; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  margin-right: -8px; padding: 2px 8px 16px 0;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
+}
+.fp-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding-top: 5px; }
+.fp-act {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-height: 44px; padding: 2px 1px; border: 0; border-radius: 12px; cursor: pointer;
+  font: inherit; color: var(--lagoon-deep); background: #e3f6fb; box-shadow: 0 2px 0 rgba(14, 111, 140, .28); white-space: nowrap;
+}
+.fp-act > svg { width: 20px; height: 20px; }
+.fp-act span { font-size: 11px; font-weight: 900; line-height: 1.15; }
+.fp-act small { display: flex; gap: 2px; font-size: 10px; line-height: 1.1; }
+.fp-act .price { gap: 1px; font-size: 10px; }
+.fp-act .price svg { width: 10px; height: 10px; }
+/* a price with coins and pearls */
+.fp-act small:has(.price + .price) { gap: 1px; letter-spacing: -.4px; }
+.fp-act small:has(.price + .price) .price { gap: 0; font-size: 9.5px; }
+.fp-act small:has(.price + .price) svg { width: 8px; height: 8px; }
+.fp-act:active { transform: translateY(2px); box-shadow: none; }
+.fp-act:focus-visible { outline: 3px solid var(--orange); outline-offset: 1px; }
+.fp-act.dim > :not(.fp-badge) { opacity: .45; }
+.fp-pet, .fp-pair { background: #ffe1ec; color: #c22f66; box-shadow: 0 2px 0 #f0a0bd; }
+.fp-treat { background: #fff1ec; color: #c2452d; box-shadow: 0 2px 0 #f0a088, 0 0 0 2px #ff9a7a; }
+.fp-badge { position: absolute; top: -4px; right: -2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e23d74; color: #fff; font-style: normal; font-size: 11px; line-height: 17px; font-weight: 900; text-align: center; }

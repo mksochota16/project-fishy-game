@@ -52,11 +52,12 @@ import { updateIllness, illnessRisk } from '../src/sim/illness.js';
 import { morphName, paletteFor as palFor } from '../src/render/fishArt.js';
 import { HelperSystem } from '../src/sim/helpers.js';
 import { HELPERS } from '../src/data/helpers.js';
+import { FishPanel } from '../src/ui/fishPanel.js';
 import { speciesStats, fishStats } from '../src/data/stats.js';
 import { bestBuddy, BuddySystem, BUDDY_MIN } from '../src/sim/buddy.js';
 import { FoodSystem, ROT_DIRT } from '../src/sim/food.js';
 import { Tutorial } from '../src/ui/tutorial.js';
-import { allFish, swapTank, addTank, moveFishTo, tankCount, tankFishCap, splitIntoTanks } from '../src/sim/tanks.js';
+import { emptyTank, allFish, swapTank, addTank, moveFishTo, tankCount, tankFishCap, splitIntoTanks } from '../src/sim/tanks.js';
 import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from '../src/data/economy.js';
 import { recordPearl, payout } from '../src/minigames/manager.js';
 import { nextTankOffer } from '../src/sim/tanks.js';
@@ -1894,6 +1895,39 @@ test('snails: buying up to three, old saves, and the Playful shrimp', async () =
   for (const [count, want] of [[undefined, 1], [0, 1], [99, 3], ['x', 1]]) { const bad = serialize(st); bad.helpers.snail = { tier: 1, on: true, opts: {}, count }; bad.checksum = checksum(bad); const n = load(bad).helpers.snail.count; assert(n === want, `${count} → ${n}`); }
   const raw = JSON.parse(await (await fetch('fixtures/save-v27.json')).text()); raw.helpers = { snail: { tier: 2, on: true, opts: {} } }; raw.checksum = checksum(raw);
   assert(load(raw).helpers.snail.count === 1 && load(raw).helpers.snail.tier === 2, 'older save');
+});
+
+test('fish panel: the buttons stay outside the scrolling part, work, and explain themselves', () => {
+  const st = newGameState(), said = [], did = [];
+  st.player.level = 50; st.player.coins = 5000; st.tanks = [{ id: 't1', name: 'A' }, emptyTank(1)];
+  const a = st.fish[0], b = createFish(a.speciesId, { growth: 1, sex: a.sex === 'm' ? 'f' : 'm' });
+  st.fish.push(b);
+  for (const f of st.fish) Object.assign(f, { growth: 1, health: 100, hunger: 0, happiness: 90, breedReadyAt: 0, m: { x: 0, y: 0, size: 1 } });
+  const g = Object.assign(fakeGame(st), {
+    fishById: (id) => st.fish.find((f) => f.id === id), syncPanels() {}, toasts: { show: (t) => said.push(t) },
+    wellbeing: { ctx: null, pet: () => did.push('pet') }, breeding: { startPairing: () => did.push('pair') },
+    hospital: { treat: () => did.push('treat') }, tricks: { showOff: () => did.push('show') },
+    minigames: { start: (id) => did.push(id) },
+  });
+  const p = new FishPanel(g), btn = (id) => p.$(`.fp-${id}`), shown = () => [...p.el.querySelectorAll('.fp-act')].filter((x) => !x.hidden).map((x) => x.className.match(/fp-act fp-(\w+)/)[1]).join();
+  p.move = () => did.push('move'); p.sell = () => did.push('sell');
+  try {
+    p.open(a);
+    assert(shown() === 'pet,pair,hoops,show,lesson,gift,move,sell', shown());
+    assert(!p.el.querySelector('.fp-rows button') && p.$('.fp-actions').parentNode === p.el, 'no action scrolls away');
+    assert(btn('pair').querySelector('.fp-badge')?.textContent === '1' && document.querySelector('.fp-pair') === btn('pair'), 'partner badge, and the guide finds it');
+    btn('show').click(); btn('lesson').click();
+    assert(btn('show').classList.contains('dim') && /trick/.test(said[0]) && /friendship 3/.test(said[1]) && !did.length, `reasons: ${said}`);
+    a.tricks = ['spin'];
+    for (const id of ['pet', 'pair', 'hoops', 'show', 'move', 'sell']) btn(id).click();
+    assert(did.join() === 'pet,pair,hoops,show,move,sell', did.join());
+    const coins = st.player.coins; btn('gift').click(); assert(st.player.coins < coins, 'treat bought');
+    a.illness = { id: 'finrot', since: 0 }; p.refresh(); btn('treat').click();
+    assert(shown() === 'pet,pair,hoops,treat,lesson,gift,move,sell' && did.at(-1) === 'treat', `sick: ${shown()}`);
+    a.illness = null; st.player.level = 5; st.tanks.length = 1; p.refresh(); assert(shown() === 'pet,pair,hoops,show,sell', `level 5: ${shown()}`);
+    const bella = Object.assign(createFish('bella', { growth: 1 }), { m: { size: 1 } }); st.fish.push(bella); p.open(bella);
+    assert(btn('sell').hidden, 'Bella is not for sale');
+  } finally { p.onPanelClosed = null; p.close(); p.el.remove(); }
 });
 
 test('auto-feeder: starts early, hungriest first, quiet when full or off', () => {

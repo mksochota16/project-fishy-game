@@ -224,7 +224,7 @@ export class BreedingSystem {
       const ul = document.createElement('ul');
       for (const w of rep.elsewhere) { const li = document.createElement('li'); li.textContent = `${w.fish.name} is in ${w.tank}`; ul.appendChild(li); }
       body.appendChild(ul);
-      p('Bring one here with “Move to another tank” on its card.', 'note');
+      p('Bring one here with “Move” on its card.', 'note');
     }
     if (!rep.waiting.length && !rep.elsewhere.length) p(`You don't have a ${want} yet. Buy one in the Shop, or hatch one from eggs.`, 'note');
     else if (rep.waiting.length) p('Feed, play with and wait for them, then try again.', 'note');
@@ -593,30 +593,22 @@ export class BreedingSystem {
     if (!row) {
       row = document.createElement('div');
       row.className = 'fp-breed';
-      row.innerHTML = `<div class="fp-row"><span>Breeding</span><b class="fp-breed-status"></b></div>
-        <button class="btn btn-love fp-pair">Find a partner</button><small class="fp-partners"></small>`;
-      row.querySelector('.fp-pair').addEventListener('click', () => {
-        const fish = this.game.panel.fish;
-        if (fish) this.startPairing(fish);
-      });
+      row.innerHTML = '<div class="fp-row"><span>Breeding</span><b class="fp-breed-status"></b></div><small class="fp-partners"></small>';
       el.appendChild(row);
     }
     const s = breedStatus(f);
     row.querySelector('.fp-breed-status').textContent = s.ready ? 'Ready!' : s.reason;
-    const btn = row.querySelector('.fp-pair'), info = row.querySelector('.fp-partners');
-    btn.hidden = !s.ready;
+    const info = row.querySelector('.fp-partners');
     info.hidden = !s.ready;
     if (!s.ready) return;
     const rep = partnerReport(this.game.state, f);
     const n = rep.ready.length;
-    btn.textContent = n ? `Find a partner (${n} ready)` : 'Find a partner';
-    btn.classList.toggle('fp-pair-none', !n);
     const sp = SPECIES_BY_ID[f.speciesId];
     info.textContent = n ? ''
       : rep.waiting.length ? `No partner ready: ${rep.waiting[0].fish.name} is ${shortReason(rep.waiting[0].reason)}${rep.waiting.length > 1 ? ` (+${rep.waiting.length - 1} more)` : ''}`
         : rep.elsewhere.length ? `No partner here: ${rep.elsewhere[0].fish.name} is in ${rep.elsewhere[0].tank}`
           : `Needs a ${f.sex === 'm' ? 'female' : 'male'} ${sp.name}`;
-    info.hidden = !n ? false : true;
+    info.hidden = !!n;
   }
 }
 
