@@ -50,7 +50,7 @@ export class Tips {
     if (this.game.minigames?.running) { setTimeout(() => this.show(id, 0), 4000); return; }
     st.flags.tips ||= {};
     st.flags.tips[id] = 1;
-    setTimeout(() => this.game.toasts.show(TIPS[id], { icon: 'star', ms: 6500 }), delay);
+    setTimeout(() => this.game.toasts.show(TIPS[id], { icon: 'star' }), delay);
     this.game.events.emit('save:request');
   }
 

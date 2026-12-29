@@ -101,7 +101,7 @@ export class DailySystem {
     if (st.daily && st.daily.day === dayKey()) return;
     st.daily = rollTasks(st, this.game);
     if (announce && st.daily.tasks.length && !this.game.tutorial?.active) {
-      this.game.toasts.show('New daily tasks are ready in Play.', { icon: 'star', ms: 3500 });
+      this.game.toasts.show('New daily tasks are ready in Play.', { icon: 'star', topic: 'dailyNew' });
     }
     this.syncBadge();
     this.game.events.emit('save:request');
@@ -119,7 +119,7 @@ export class DailySystem {
       t.have = Math.min(t.n, t.have + add);
       changed = true;
       if (taskDone(t)) {
-        this.game.toasts.show(`Daily task done: ${taskText(t, this.game)}. Claim it in Play.`, { icon: 'star', tone: 'good', ms: 3500 });
+        this.game.toasts.show(`Daily task done: ${taskText(t, this.game)}. Claim it in Play.`, { icon: 'star', tone: 'good', topic: 'daily', ref: t.kind });
         this.game.events.emit('daily:done', t);
       }
     }
@@ -138,7 +138,7 @@ export class DailySystem {
     if (!st.daily.bonus && st.daily.tasks.every((x) => x.claimed)) {
       st.daily.bonus = true;
       st.player.pearls += ALL_DONE_BONUS.pearls;
-      this.game.toasts.show(`All of today's tasks done! Bonus: ${ALL_DONE_BONUS.pearls} pearls.`, { icon: 'pearl', tone: 'good', ms: 4000 });
+      this.game.toasts.show(`All of today's tasks done! Bonus: ${ALL_DONE_BONUS.pearls} pearls.`, { icon: 'pearl', tone: 'good', go: 'play:daily' });
     }
     this.game.events.emit('daily:claimed', t);
     this.game.events.emit('save:request');

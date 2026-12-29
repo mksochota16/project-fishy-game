@@ -159,7 +159,7 @@ export class FishdexPanel extends SidePanel {
     if (completionPct(st) < c.pct || st.dexRewards.claimed.includes(c.pct)) return;
     st.dexRewards.claimed.push(c.pct);
     this.pay(c.reward);
-    this.game.toasts.show(`Fishdex ${c.pct}% reward claimed!`, { icon: 'trophy', tone: 'good' });
+    this.game.toasts.show(`Fishdex ${c.pct}% reward claimed!`, { icon: 'trophy', tone: 'good', kind: 'quiet' });
     this.game.events.emit('dex:reward', c.pct);
     this.game.events.emit('save:request');
     this.render();
@@ -284,7 +284,7 @@ export class FishdexPanel extends SidePanel {
       b.addEventListener('click', () => {
         st.dexRewards.badges.push(sp.id);
         this.pay(BADGE_REWARD);
-        this.game.toasts.show(`Colour badge for ${sp.name}!`, { icon: 'trophy', tone: 'good' });
+        this.game.toasts.show(`Colour badge for ${sp.name}!`, { icon: 'trophy', tone: 'good', kind: 'quiet' });
         this.game.events.emit('dex:badge', sp.id);
         this.game.events.emit('save:request');
         this.render();

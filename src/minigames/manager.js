@@ -100,7 +100,7 @@ export class MinigameManager {
     if (!Cls || this.running) return;
     const game = this.game;
     const why = this.whyNot(Cls);
-    if (why) { game.toasts.show(why, { icon: 'warn' }); return; }
+    if (why) { game.toasts.show(why, { icon: 'warn', kind: 'answer' }); return; }
     this.phase = 'intro';
     this.showing = false;
     game.closePanels();

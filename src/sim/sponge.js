@@ -125,7 +125,7 @@ export class SpongeTool {
   sparkle() {
     const st = this.state;
     st.stats.cleaned = (st.stats.cleaned || 0) + 1;
-    this.game.toasts.show('Sparkling clean! Your fish are delighted.', { icon: 'star', tone: 'good' });
+    this.game.toasts.show('Sparkling clean! Your fish are delighted.', { icon: 'star', tone: 'good', kind: 'quiet' });
     this.game.events.emit('glass:clean');
     this.putAway();
   }

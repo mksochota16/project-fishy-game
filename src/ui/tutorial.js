@@ -134,7 +134,7 @@ export class Tutorial {
   replayBreeding() {
     const pair = Tutorial.readyPair(this.game.state);
     if (pair) this.startBreeding(pair);
-    else this.game.toasts.show('The breeding guide starts when a grown-up male and female of the same species are healthy, fed, happy and rested.', { icon: 'heart', ms: 6000 });
+    else this.game.toasts.show('The breeding guide starts when a grown-up male and female of the same species are healthy, fed, happy and rested.', { icon: 'heart', ms: 6000, kind: 'answer' });
   }
 
   /** A ready male and female of one species on screen, or null. */
@@ -242,7 +242,7 @@ export class Tutorial {
       st.flags[this.flag] = true;
       this.game.events.emit('save:request');
     }
-    if (skipped) this.game.toasts.show(this.flag === 'tutorialDone' ? 'Tutorial skipped. You can replay it any time from Settings.' : 'You can replay the breeding guide from Settings.', { icon: 'star' });
+    if (skipped) this.game.toasts.show(this.flag === 'tutorialDone' ? 'Tutorial skipped. You can replay it any time from Settings.' : 'You can replay the breeding guide from Settings.', { icon: 'star', kind: 'answer' });
     this.game.events.emit(this.flag === 'tutorialDone' ? 'tutorial:done' : 'breedguide:done', skipped);
   }
 

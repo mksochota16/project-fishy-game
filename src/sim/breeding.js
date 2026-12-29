@@ -180,7 +180,7 @@ export class BreedingSystem {
       const rested = game.state.fish.filter((f) => f.breedReadyAt && f.breedReadyAt <= now && f.breedReadyAt > now - s.ms).length;
       s.rested = rested;
       if (rested > 0 && s.ms > 60000) {
-        setTimeout(() => !s.summarized && game.toasts.show(`${rested} fish ${rested === 1 ? 'is' : 'are'} rested and ready to breed again.`, { icon: 'heart', tone: 'good', ms: 5000 }), 1200);
+        setTimeout(() => !s.summarized && game.toasts.show(`${rested} fish ${rested === 1 ? 'is' : 'are'} rested and ready to breed again.`, { icon: 'heart', tone: 'good', topic: 'rested' }), 1200);
       }
     });
     game.panel.extraRows.push((f, el) => this.panelRow(f, el));
@@ -190,7 +190,7 @@ export class BreedingSystem {
 
   startPairing(f) {
     const st = breedStatus(f);
-    if (!st.ready) { this.game.toasts.show(`${f.name}: ${st.reason.toLowerCase()}`, { icon: 'heart' }); return; }
+    if (!st.ready) { this.game.toasts.show(`${f.name}: ${st.reason.toLowerCase()}`, { icon: 'heart', kind: 'answer' }); return; }
     const rep = partnerReport(this.game.state, f);
     const partners = rep.ready;
     if (!partners.length) { this.noPartnerDialog(f, rep); return; }
@@ -240,9 +240,9 @@ export class BreedingSystem {
     if (!this.pairing) return false;
     const a = this.game.fishById(this.pairing.fishId);
     if (!a) { this.cancelPairing(); return false; }
-    if (f === a) { this.game.toasts.show(`Tap a partner for ${a.name}, or press Cancel`, { icon: 'heart' }); return true; }
+    if (f === a) { this.game.toasts.show(`Tap a partner for ${a.name}, or press Cancel`, { icon: 'heart', kind: 'answer' }); return true; }
     const why = canPair(a, f);
-    if (why) { this.game.toasts.show(why, { icon: 'heart' }); return true; }
+    if (why) { this.game.toasts.show(why, { icon: 'heart', kind: 'answer' }); return true; }
     this.cancelPairing();
     this.beginCourtship(a, f);
     return true;
@@ -257,7 +257,7 @@ export class BreedingSystem {
     const msg = e.progress >= 1
       ? `This egg is ready to hatch, but the tank is full. Make room for the baby!`
       : `${e.special ? 'A glimmering egg: something rare is inside! ' : `${sp.name} egg: `}Hatches in about ${formatDuration(left / (this.game.helpers?.eggSpeed() || 1))} of play`;
-    this.game.toasts.show(msg, { icon: 'sprout' });
+    this.game.toasts.show(msg, { icon: 'sprout', kind: 'answer' });
     return true;
   }
 
@@ -270,7 +270,7 @@ export class BreedingSystem {
     this.courtships.push({ a, b, t: 0, meet, phase: 'approach', pt: 0, spin: 0 });
     a.m.goalBy = 'court'; b.m.goalBy = 'court';
     this.game.events.emit('breed:courting', a, b);
-    this.game.toasts.show(`${a.name} is swimming over to meet ${b.name}…`, { icon: 'heart', tone: 'good' });
+    this.game.toasts.show(`${a.name} is swimming over to meet ${b.name}…`, { icon: 'heart', tone: 'good', kind: 'quiet' });
   }
 
   layEggs(c) {
@@ -317,11 +317,11 @@ export class BreedingSystem {
     for (const f of [a, b]) f.breedReadyAt = now + SPECIES_BY_ID[f.speciesId].cooldownH * 3600e3 * ((f.loveUntil || 0) > now ? 0.5 : 1);
     if (potion) {
       st.colorPotion--;
-      game.toasts.show('The colour potion worked! These eggs will hatch in a new colour.', { icon: 'sparkle', tone: 'good', ms: 4000 });
+      game.toasts.show('The colour potion worked! These eggs will hatch in a new colour.', { icon: 'sparkle', tone: 'good' });
     }
     st.stats.bred++;
     game.xp(XP_BREED);
-    game.toasts.show(`${a.name} and ${b.name} laid ${n} egg${n === 1 ? '' : 's'}!`, { icon: 'heart', tone: 'good' });
+    game.toasts.show(`${a.name} and ${b.name} laid ${n} egg${n === 1 ? '' : 's'}!`, { icon: 'heart', tone: 'good', topic: 'eggs' });
     game.events.emit('fish:bred', a, b, n);
     game.events.emit('save:request');
   }
@@ -351,7 +351,7 @@ export class BreedingSystem {
         if (st.fish.length >= fishCapacity(st)) {
           if (!e.warnedFull) {
             e.warnedFull = true;
-            game.toasts.show('An egg is ready to hatch, but your tank is full. Sell a fish or upgrade the tank.', { icon: 'warn', tone: 'warn', ms: 6000 });
+            game.toasts.show('An egg is ready to hatch, but your tank is full. Sell a fish or upgrade the tank.', { icon: 'warn', tone: 'warn', topic: 'eggFull' });
           }
           continue;
         }
@@ -382,14 +382,14 @@ export class BreedingSystem {
     const rare = sp.rarity === 'legendary' || sp.rarity === 'mythic';
     game.xp(sp.rarity === 'mythic' ? XP_LEGENDARY * 2 : rare ? XP_LEGENDARY : XP_HATCH);
     if (rare) {
-      game.toasts.show(`${sp.rarity === 'mythic' ? 'Incredible! A MYTHIC' : 'Amazing! A legendary'} ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', ms: 9000 });
+      game.toasts.show(`${sp.rarity === 'mythic' ? 'Incredible! A MYTHIC' : 'Amazing! A legendary'} ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', fish: f });
     } else if (e.shiny) {
-      game.toasts.show(`A rare shiny ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', ms: 7000 });
+      game.toasts.show(`A rare shiny ${sp.name} hatched! Meet ${f.name}.`, { icon: 'star', tone: 'good', fish: f });
     } else {
-      game.toasts.show(`A baby ${sp.name} hatched! Meet ${f.name}.`, { icon: 'sprout', tone: 'good' });
+      game.toasts.show(`A baby ${sp.name} hatched! Meet ${f.name}.`, { icon: 'sprout', tone: 'good', topic: 'baby', fish: f });
     }
     const [p, q] = (e.parents || []).map((id) => relative(st, id)?.fish), note = birthNote(f, p, q);
-    if (note) setTimeout(() => game.toasts.show(note, { icon: 'sparkle', tone: 'good', ms: 6000 }), 900);
+    if (note) setTimeout(() => game.toasts.show(note, { icon: 'sparkle', tone: 'good', topic: 'special', fish: f }), 900);
     st.stats.hatched++;
     if (e.shiny) {
       st.stats.shiny++;
@@ -418,7 +418,7 @@ export class BreedingSystem {
       b.m.goal = { x: c.meet.x + side * gap, y: c.meet.y, speed };
       if (d < gap * 2 + 70) {
         c.phase = 'dance'; c.pt = 0;
-        this.game.toasts.show(`${a.name} and ${b.name} are in love!`, { icon: 'heart', tone: 'good' });
+        this.game.toasts.show(`${a.name} and ${b.name} are in love!`, { icon: 'heart', tone: 'good', kind: 'quiet' });
       }
       return false;
     }

@@ -57,7 +57,7 @@ export class QuestSystem {
       st.quests.have[q.id] = Math.min(q.n, (st.quests.have[q.id] || 0) + add);
       changed = true;
       if (questDone(st, q)) {
-        this.game.toasts.show(`Quest done: ${q.text}. Claim your sticker in Play → Quests.`, { icon: 'star', tone: 'good', ms: 3500 });
+        this.game.toasts.show(`Quest done: ${q.text}. Claim your sticker in Play → Quests.`, { icon: 'star', tone: 'good', topic: 'quest', ref: q.id });
       }
     }
     if (changed) this.syncBadge();
@@ -80,7 +80,7 @@ export class QuestSystem {
     if (!st.quests.sheet && this.allClaimed()) {
       st.quests.sheet = true;
       st.player.pearls += SHEET_REWARD.pearls;
-      this.game.toasts.show(`Sticker sheet complete! +${SHEET_REWARD.pearls} pearls`, { icon: 'pearl', tone: 'good', ms: 4000 });
+      this.game.toasts.show(`Sticker sheet complete! +${SHEET_REWARD.pearls} pearls`, { icon: 'pearl', tone: 'good' });
     }
     this.game.events.emit('quest:claimed', id);
     this.game.events.emit('save:request');

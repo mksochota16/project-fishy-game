@@ -25,7 +25,6 @@ export class WellbeingSystem {
     this.sparkles = [];
     this.algae = new AlgaeLayer();
     this.filter = 1;          // machines (filter) lower this
-    this.pendingSad = [];
     game.systems.push(this);
     game.drawAboveFish.push((ctx, t) => this.drawSparkles(ctx, t));
     game.drawOnGlass.push((ctx) => this.drawAlgae(ctx));
@@ -35,10 +34,10 @@ export class WellbeingSystem {
     ev.on('decor:changed', curious);
     ev.on('theme:bought', curious);
     ev.on('state:loaded', () => { this.ctx = null; this.algae.count = -1; });
-    ev.on('fish:unhappy', (f) => this.queueSad(f));
+    ev.on('fish:unhappy', (f) => game.toasts.show(`${f.name} is feeling down. Feed, play, clean or decorate to cheer them up.`, { icon: 'sad', topic: 'sad', fish: f }));
     ev.on('fish:friendship', (f, lvl, name) => {
       const extra = lvl === TRICK_LEVEL ? ' They can now learn tricks.' : lvl === 5 ? ' Best friends drop extra-valuable treasures.' : '';
-      game.toasts.show(`${f.name} is now your ${name.toLowerCase()}!${extra}`, { icon: 'heart', tone: 'good', ms: 5000 });
+      game.toasts.show(`${f.name} is now your ${name.toLowerCase()}!${extra}`, { icon: 'heart', tone: 'good', topic: 'friend', fish: f });
       ev.emit('save:request');
     });
     ev.on('fish:ate', (f, food) => {
@@ -51,22 +50,11 @@ export class WellbeingSystem {
 
   get state() { return this.game.state; }
 
-  queueSad(f) {
-    this.pendingSad.push(f.name);
-    if (this.pendingSad.length > 1) return;
-    setTimeout(() => {
-      const names = this.pendingSad;
-      this.pendingSad = [];
-      const who = names.length === 1 ? `${names[0]} is` : names.length === 2 ? `${names[0]} and ${names[1]} are` : `${names.length} fish are`;
-      this.game.toasts.show(`${who} feeling down. Feed, play, clean or decorate to cheer them up.`, { icon: 'sad', ms: 5500 });
-    }, 2000);
-  }
-
   /** Tap "Pet" in the info panel: a little fun and friendship, with a cooldown. */
   pet(f) {
     const now = performance.now() / 1000;
     if (f.m.petAt && now - f.m.petAt < PET_COOLDOWN) {
-      this.game.toasts.show(`${f.name} just had a cuddle. Try again in a moment.`, { icon: 'heart', ms: 2200 });
+      this.game.toasts.show(`${f.name} just had a cuddle. Try again in a moment.`, { icon: 'heart', ms: 2200, kind: 'answer' });
       return false;
     }
     f.m.petAt = now;
@@ -86,7 +74,7 @@ export class WellbeingSystem {
     st.player.coins += BELLA_PET_COINS;
     st.stats.earned = (st.stats.earned || 0) + BELLA_PET_COINS;
     this.game.treasures?.floaters.push({ text: `+${BELLA_PET_COINS}`, x: f.m.x, y: f.m.y - 40 * (f.m.size || 1), t: 0, kind: 'coin' });
-    this.game.toasts.show(`Woof! ${f.name} gives you ${BELLA_PET_COINS} coins`, { icon: 'coin', tone: 'good' });
+    this.game.toasts.show(`Woof! ${f.name} gives you ${BELLA_PET_COINS} coins`, { icon: 'coin', tone: 'good', kind: 'quiet' });
     this.game.events.emit('bella:woof', f);
     this.game.events.emit('save:request');
   }
@@ -119,7 +107,7 @@ export class WellbeingSystem {
     const warned = st.flags.algaeWarned;
     if (c < 50 && !warned[id]) {
       warned[id] = true;
-      this.game.toasts.show('The glass is turning green. Take the sponge from your Bag and rub it off!', { icon: 'brush', ms: 5500 });
+      this.game.toasts.show('The glass is turning green. Take the sponge from your Bag and rub it off!', { icon: 'brush', topic: 'algae' });
     } else if (c > 75) delete warned[id];
   }
 

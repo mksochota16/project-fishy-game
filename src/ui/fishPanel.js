@@ -101,7 +101,7 @@ export class FishPanel {
       const f = this.fish;
       if (!f) return;
       f.starred = !f.starred;
-      this.game.toasts.show(f.starred ? `${f.name} is starred. The octopus can be told to pair only starred fish.` : `${f.name} is no longer starred.`, { icon: 'star', ms: 2600 });
+      this.game.toasts.show(f.starred ? `${f.name} is starred. The octopus can be told to pair only starred fish.` : `${f.name} is no longer starred.`, { icon: 'star', kind: 'quiet' });
       this.game.events.emit('save:request');
       this.refreshMood(f);
     });
@@ -109,7 +109,7 @@ export class FishPanel {
     this.$('.fp-hoops').addEventListener('click', () => {
       const f = this.fish;
       if (!f) return;
-      if (this.game.state.player.level < 2) { this.game.toasts.show('Splash Show unlocks at level 2.', { icon: 'play' }); return; }
+      if (this.game.state.player.level < 2) { this.game.toasts.show('Splash Show unlocks at level 2.', { icon: 'play', kind: 'answer' }); return; }
       this.game.minigames.trainee = f;
       this.game.minigames.start('hoops');
     });
@@ -117,28 +117,28 @@ export class FishPanel {
       const f = this.fish;
       if (!f) return;
       const why = lessonBlocked(this.game.state, f);
-      if (why) { this.game.toasts.show(why, { icon: 'warn', ms: 2500 }); return; }
+      if (why) { this.game.toasts.show(why, { icon: 'warn', ms: 2500, kind: 'answer' }); return; }
       const n = f.tricks.length;
-      if (giveLesson(this.game, f)) this.game.toasts.show(`${f.name} learned a new trick: ${TRICK_BY_ID[f.tricks[n]]?.name || 'trick'}!`, { icon: 'sparkle', tone: 'good' });
+      if (giveLesson(this.game, f)) this.game.toasts.show(`${f.name} learned a new trick: ${TRICK_BY_ID[f.tricks[n]]?.name || 'trick'}!`, { icon: 'sparkle', tone: 'good', fish: f });
       this.refreshMood(f);
     });
     this.$('.fp-gift').addEventListener('click', () => {
       const f = this.fish;
       if (!f) return;
       const why = treatBlocked(this.game.state, f);
-      if (why) { this.game.toasts.show(why, { icon: 'warn', ms: 2500 }); return; }
-      if (giveTreat(this.game, f)) this.game.toasts.show(`${f.name} loved the treat!`, { icon: 'heart', tone: 'good', ms: 2200 });
+      if (why) { this.game.toasts.show(why, { icon: 'warn', ms: 2500, kind: 'answer' }); return; }
+      if (giveTreat(this.game, f)) this.game.toasts.show(`${f.name} loved the treat!`, { icon: 'heart', tone: 'good', kind: 'quiet' });
       this.refreshMood(f);
     });
     this.$('.fp-show').addEventListener('click', () => {
       const f = this.fish;
       if (!f) return;
-      if (!f.tricks?.length) this.game.toasts.show(`${f.name} doesn't know a trick yet. Tap Train to teach one (from friendship ${TRICK_LEVEL}).`, { icon: 'sparkle', ms: 3200 });
-      else if (!this.game.tricks.showOff(f)) this.game.toasts.show(`${f.name} needs a short rest between tricks.`, { icon: 'sparkle', ms: 2200 });
+      if (!f.tricks?.length) this.game.toasts.show(`${f.name} doesn't know a trick yet. Tap Train to teach one (from friendship ${TRICK_LEVEL}).`, { icon: 'sparkle', ms: 3200, kind: 'answer' });
+      else if (!this.game.tricks.showOff(f)) this.game.toasts.show(`${f.name} needs a short rest between tricks.`, { icon: 'sparkle', ms: 2200, kind: 'answer' });
     });
     this.$('.fp-pers').addEventListener('click', () => {
       const p = PERSONALITIES[this.fish?.personality];
-      if (p) this.game.toasts.show(`${p.label}: ${p.desc}`, { icon: 'smile', ms: 4500 });
+      if (p) this.game.toasts.show(`${p.label}: ${p.desc}`, { icon: 'smile', ms: 4500, kind: 'answer' });
     });
     this.extraRows = []; // other modules (breeding) add rows: (fish, container) => void
     // taps on the panel must not reach the aquarium
@@ -181,7 +181,7 @@ export class FishPanel {
     }
     choices.push({ label: 'Cancel', value: null });
     const v = await choiceDialog({ title: `Move ${f.name}`, body: 'Pick a tank. Fish keep everything: friendship, tricks and records.', choices });
-    if (typeof v === 'string') this.game.toasts.show(`${st.tanks[Number(v.slice(4))].name} is full.`, { icon: 'warn', tone: 'warn' });
+    if (typeof v === 'string') this.game.toasts.show(`${st.tanks[Number(v.slice(4))].name} is full.`, { icon: 'warn', tone: 'warn', kind: 'answer' });
     else if (typeof v === 'number' && this.game.fishById(f.id)) moveWithCare(this.game, f, v);
   }
 

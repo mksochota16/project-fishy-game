@@ -190,7 +190,7 @@ export class SettingsPanel {
     this.game.state.meta.lastExportAt = Date.now();
     this.game.events.emit('save:request');
     this.refreshStatus();
-    this.game.toasts.show('Save file exported', { icon: 'star', tone: 'good' });
+    this.game.toasts.show('Save file exported', { icon: 'star', tone: 'good', kind: 'answer' });
   }
 
   async doImport() {
@@ -215,7 +215,7 @@ export class SettingsPanel {
     });
     if (!ok) return;
     await this.replaceState(res.state, 'Before import');
-    this.game.toasts.show('Save loaded', { icon: 'star', tone: 'good' });
+    this.game.toasts.show('Save loaded', { icon: 'star', tone: 'good', kind: 'answer' });
   }
 
   async doRestore(backup) {
@@ -233,7 +233,7 @@ export class SettingsPanel {
     try {
       const { state } = normalize(migrate(backup.data));
       await this.replaceState(state, 'Before restore');
-      this.game.toasts.show('Backup restored', { icon: 'star', tone: 'good' });
+      this.game.toasts.show('Backup restored', { icon: 'star', tone: 'good', kind: 'answer' });
     } catch (e) {
       await alertDialog('Restore failed', e.message);
     }
@@ -248,7 +248,7 @@ export class SettingsPanel {
     });
     if (!ok) return;
     await this.replaceState(newGameState(), 'Before new aquarium');
-    this.game.toasts.show('A fresh lagoon is ready!', { icon: 'star', tone: 'good' });
+    this.game.toasts.show('A fresh lagoon is ready!', { icon: 'star', tone: 'good', kind: 'quiet' });
   }
 
   /** Back up the current state, swap in `state`, and save immediately. */

@@ -2,7 +2,7 @@
  * Where the on-screen buttons cover the tank, in world coordinates. Fish avoid
  * these places (see behaviour.js), so they are easier to tap.
  */
-const PARTS = '.topbar, .settings-btn, .tools, .nav';
+const PARTS = '.topbar, .settings-btn, .news-btn, .tools, .nav';
 const MARGIN = 8;
 const HIDDEN = ['minigame', 'decorating', 'sponging']; // body classes that hide the buttons
 

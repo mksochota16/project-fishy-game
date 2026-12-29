@@ -182,7 +182,7 @@ export class ShopPanel extends SidePanel {
         const f = await buyWithCare(g, sp.id, this.sex);
         if (f) {
           this.close();
-          g.toasts.show(`Welcome to the lagoon, ${f.name}!`, { icon: 'star', tone: 'good' });
+          g.toasts.show(`Welcome to the lagoon, ${f.name}!`, { icon: 'star', tone: 'good', kind: 'quiet' });
           setTimeout(() => { if (g.fishById(f.id)) g.select(f); }, 700);
         }
       });

@@ -100,7 +100,7 @@ export class HelperSystem {
     r.on = true;
     this.game.xp(XP_HELPER);
     const first = r.tier === 1;
-    this.game.toasts.show(first ? `${h.name} joined ${activeName(st)}! ${h.desc}` : `${h.name} upgraded: ${next.effect.toLowerCase()}.`, { icon: 'star', tone: 'good', ms: 5000 });
+    this.game.toasts.show(first ? `${h.name} joined ${activeName(st)}! ${h.desc}` : `${h.name} upgraded: ${next.effect.toLowerCase()}.`, { icon: 'star', tone: 'good', kind: 'quiet' });
     if (id === 'snail' && first) this.placeSnail(this.snails[0]);
     this.game.events.emit('helper:bought', id, r.tier);
     this.game.events.emit('upgrade:bought', id);
@@ -271,7 +271,7 @@ export class HelperSystem {
     r.on = true;
     this.game.xp(XP_HELPER);
     this.placeSnail(this.snails[r.count - 1]);
-    this.game.toasts.show(`Another snail joined! You now have ${r.count} snails cleaning the glass.`, { icon: 'star', tone: 'good', ms: 5000 });
+    this.game.toasts.show(`Another snail joined! You now have ${r.count} snails cleaning the glass.`, { icon: 'star', tone: 'good', kind: 'quiet' });
     this.game.events.emit('upgrade:bought', 'snail');
     this.game.events.emit('save:request');
     return true;
@@ -364,7 +364,7 @@ export class HelperSystem {
       const b = pick(partners);
       o.wave = 1;
       br.beginCourtship(a, b);
-      game.toasts.show(`The octopus introduced ${a.name} and ${b.name}.`, { icon: 'heart', ms: 3500 });
+      game.toasts.show(`The octopus introduced ${a.name} and ${b.name}.`, { icon: 'heart', topic: 'love' });
       st.stats.matched = (st.stats.matched || 0) + 1;
       return;
     }
@@ -426,7 +426,7 @@ export class HelperSystem {
       if (left <= 25) {
         e.alarmed = true;
         const sp = SPECIES_BY_ID[e.parentSpecies];
-        this.game.toasts.show(`Egg alarm: a ${sp?.name || 'baby fish'} egg is about to hatch!`, { icon: 'sprout', ms: 4000 });
+        this.game.toasts.show(`Egg alarm: a ${sp?.name || 'baby fish'} egg is about to hatch!`, { icon: 'sprout', topic: 'eggSoon' });
         this.game.events.emit('helper:alarm');
       }
     }

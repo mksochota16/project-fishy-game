@@ -39,7 +39,7 @@ export class FeedTricks {
       const flags = game.state?.flags;
       if (tool === 'feed' && flags && flags.feedHint && !flags.leapTip) {
         flags.leapTip = true;
-        setTimeout(() => game.toasts.show('Trick: hold your finger still just above a fish and it will leap up for the food!', { icon: 'food', ms: 5000 }), 2500);
+        setTimeout(() => game.toasts.show('Trick: hold your finger still just above a fish and it will leap up for the food!', { icon: 'food' }), 2500);
       }
     });
   }
@@ -71,10 +71,10 @@ export class FeedTricks {
     const today = dayKey();
     if (st.flags.leapDay !== today) { st.flags.leapDay = today; st.flags.leapCombos = 0; }
     game.events.emit('leap:combo', this.chain);
-    if (st.flags.leapCombos >= COMBOS_PER_DAY) { game.toasts.show(`Combo ×${this.chain}!`, { icon: 'star', ms: 1500 }); return; }
+    if (st.flags.leapCombos >= COMBOS_PER_DAY) { game.toasts.show(`Combo ×${this.chain}!`, { icon: 'star', kind: 'quiet' }); return; }
     st.flags.leapCombos++;
     st.player.coins += pay;
     st.stats.earned += pay;
-    game.toasts.show(`Leap combo ×${this.chain}! +${pay} coins`, { icon: 'coin', tone: 'good', ms: 2000 });
+    game.toasts.show(`Leap combo ×${this.chain}! +${pay} coins`, { icon: 'coin', tone: 'good', kind: 'quiet' });
   }
 }

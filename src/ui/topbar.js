@@ -52,7 +52,7 @@ export class TopBar {
     if (!p) return;
     const msg = p.level >= MAX_LEVEL ? `Level ${p.level}: the highest level!`
       : `Level ${p.level}: ${p.xp} / ${xpToNext(p.level)} XP to level ${p.level + 1}`;
-    this.game.toasts.show(msg, { icon: 'star' });
+    this.game.toasts.show(msg, { icon: 'star', kind: 'answer' });
   }
 
   showMoodInfo() {
@@ -62,7 +62,7 @@ export class TopBar {
     const clean = Math.round(st.cleanliness ?? 100);
     const mood = h === null ? 'Your tank is empty.' : `Your fish are ${moodWord(h).toLowerCase()} on average (${Math.round(h)}%).`;
     const glass = clean >= 80 ? 'The glass is sparkling clean.' : clean >= 50 ? `The glass is ${clean}% clean.` : `The glass is getting green (${clean}% clean).`;
-    this.game.toasts.show(`${mood} ${glass} Tap a fish to see what makes it happy.`, { icon: 'smile', ms: 5500 });
+    this.game.toasts.show(`${mood} ${glass} Tap a fish to see what makes it happy.`, { icon: 'smile', ms: 5500, kind: 'answer' });
   }
 
   stepTank(d) {

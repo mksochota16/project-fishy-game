@@ -98,10 +98,10 @@ async function give(game, o, f) {
   if (!await confirmDialog({ title: `Give ${f.name} to ${who.name}?`, body, confirm: `Give ${f.name}`, tone: 'primary' }) || game.state !== st) return;
   if (tankOfFish(st, f) < 0) { game.play.render(); return; }
   const res = game.orders.deliver(o.id, f);
-  if (!res) { game.toasts.show(`${f.name} can't be handed over right now.`, { icon: 'warn', tone: 'warn' }); game.play.render(); return; }
-  game.toasts.show(`${who.name} is delighted! +${res.pay.coins.toLocaleString('en')} coins${res.pay.pearls ? ` and ${res.pay.pearls} pearls` : ''}`, { icon: 'coin', tone: 'good', ms: 4000 });
-  if (res.gift) game.toasts.show(`${who.name} gives you a present: ${DECOR_BY_TYPE[res.gift].name}! Find it in Decorate, under Stored.`, { icon: 'gift', tone: 'good', ms: 8000 });
-  else if (res.more) game.toasts.show(`${who.name} likes you more: ${res.hearts} of 5 hearts. Orders get harder and pay better.`, { icon: 'heart', tone: 'good', ms: 5000 });
+  if (!res) { game.toasts.show(`${f.name} can't be handed over right now.`, { icon: 'warn', tone: 'warn', kind: 'answer' }); game.play.render(); return; }
+  game.toasts.show(`${who.name} is delighted! +${res.pay.coins.toLocaleString('en')} coins${res.pay.pearls ? ` and ${res.pay.pearls} pearls` : ''}`, { icon: 'coin', tone: 'good', kind: 'quiet' });
+  if (res.gift) game.toasts.show(`${who.name} gives you a present: ${DECOR_BY_TYPE[res.gift].name}! Find it in Decorate, under Stored.`, { icon: 'gift', tone: 'good', go: 'decorate' });
+  else if (res.more) game.toasts.show(`${who.name} likes you more: ${res.hearts} of 5 hearts. Orders get harder and pay better.`, { icon: 'heart', tone: 'good', go: 'play:orders' });
   if (game.play.isOpen) game.play.render();
 }
 

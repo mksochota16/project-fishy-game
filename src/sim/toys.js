@@ -98,7 +98,7 @@ export class ToySystem {
     const st = this.game.state;
     st.stats.toys = (st.stats.toys || 0) + 1;
     this.game.events.emit('toy:dropped', id);
-    this.game.toasts.show(`${TOYS.find((t) => t.id === id).name} in the tank! Watch your fish play.`, { icon: 'smile', ms: 2500 });
+    this.game.toasts.show(`${TOYS.find((t) => t.id === id).name} in the tank! Watch your fish play.`, { icon: 'smile', kind: 'quiet' });
     return toy;
   }
 

@@ -43,7 +43,7 @@ export class DecorateMode {
       const name = DECOR_BY_TYPE[this.selected.type]?.name || 'Decoration';
       this.game.tank.storeDecor(this.selected);
       this.select(null);
-      this.game.toasts.show(`${name} moved to storage. Place it again from Add.`, { icon: 'chest', ms: 3500 });
+      this.game.toasts.show(`${name} moved to storage. Place it again from Add.`, { icon: 'chest', kind: 'quiet' });
     });
     document.body.appendChild(this.actions);
 
@@ -72,7 +72,7 @@ export class DecorateMode {
     if (g.flags.decorNew) { g.flags.decorNew = false; g.hud.syncBadges(); }
     if (!g.flags.decorHint) {
       g.flags.decorHint = true;
-      g.toasts.show('Drag a decoration left or right. Drag up or down to move it further back or nearer.', { icon: 'star', ms: 6000 });
+      g.toasts.show('Drag a decoration left or right. Drag up or down to move it further back or nearer.', { icon: 'star', ms: 6000, kind: 'answer' });
     }
     g.events.emit('decorate:entered');
   }

@@ -576,3 +576,10 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **Messages come one at a time** (`src/ui/toasts.js`), each for at least 1.8 seconds. An answer to a tap comes at once. During a game they wait until the results card is closed, except those marked `now` (fish in danger, news from the game itself). Then similar ones are joined and at most three are shown, warnings first.
 - **Joystick options** in Settings, with a place to try them: under the thumb or fixed in the corner, left or right side, three sizes, three sensitivities (`state.settings.stick`, `src/data/controls.js`). On the right side, the games' buttons and texts change sides too. No option makes a fish faster.
 - **Vibration** (`src/audio/haptics.js`) for bumps, bites, records, three stars and the loss of a fish. It can be switched off. Browsers on iPhones don't support it.
+
+## The bell, and slower growing (December 2026, v44)
+- **A bell next to the settings wheel** (`src/ui/news.js`, `src/sim/news.js`) lists everything that happens by itself: hungry, grown or sick fish, babies, quests, visitors, tips and so on. A number shows how many are unread, and it is red when a fish is in danger.
+- **Every message has a kind** (`toasts.show(text, { kind })`): `news` goes only to the bell and is the default, `danger` also pops up (starving, getting weak in a wrong tank, eaten, died), `answer` is a short pop-up when a tap didn't work or asked for information, and `quiet` shows nowhere. During games only danger pops up. This replaces the waiting line of v43.
+- **Topics** (`TOPICS`) put similar news on one line ("3 fish are getting hungry") and remove what is solved: a fish has eaten, a quest is claimed, a visitor has left.
+- **Tapping news** leads to the fish, asking first if it lives in another tank, or to the right panel. The newest 40 messages of the last 3 days are saved in `state.news`.
+- **Growing up takes 1.3 times longer** in both steps: 7.8 to 31.2 minutes of play. Young fish keep their progress.

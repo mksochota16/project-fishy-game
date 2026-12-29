@@ -35,7 +35,7 @@ export class BuddySystem {
     if (!b || st.flags.buddyId === b.id) return;
     const first = !st.flags.buddyId;
     st.flags.buddyId = b.id;
-    this.game.toasts.show(first ? `${b.name} is your best buddy now! They get a ribbon and extra friendship from games.` : `${b.name} is your new best buddy!`, { icon: 'heart', tone: 'good', ms: 5000 });
+    this.game.toasts.show(first ? `${b.name} is your best buddy now! They get a ribbon and extra friendship from games.` : `${b.name} is your new best buddy!`, { icon: 'heart', tone: 'good', fish: b });
     this.game.events.emit('buddy:changed', b);
   }
 

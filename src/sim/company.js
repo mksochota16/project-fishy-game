@@ -332,7 +332,7 @@ export class CompanySystem {
     for (let i = 0; i < 14; i++) g.particles.spawnBubble(p.x + rand(-28, 28), p.y + rand(-18, 18), rand(3, 9), i * 0.03);
     g.removeFish(prey);
     st.stats.eaten = (st.stats.eaten || 0) + 1;
-    g.toasts.show(`${h.name} the ${spOf(h).name} ate ${prey.name}!${st.stats.eaten === 1 ? ' Move one of them to another tank, or star a fish to protect it.' : ''}`, { icon: 'sad', tone: 'sad', ms: 6000 });
+    g.toasts.show(`${h.name} the ${spOf(h).name} ate ${prey.name}!${st.stats.eaten === 1 ? ' Move one of them to another tank, or star a fish to protect it.' : ''}`, { icon: 'sad', tone: 'sad', ms: 6000, kind: 'danger' });
     g.events.emit('fish:eaten', prey, h);
     g.events.emit('save:request');
   }

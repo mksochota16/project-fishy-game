@@ -41,7 +41,7 @@ export class Tank {
   }
 
   fail(reason) {
-    this.game.toasts.show(reason, { icon: 'warn', tone: 'warn' });
+    this.game.toasts.show(reason, { icon: 'warn', tone: 'warn', kind: 'answer' });
     return false;
   }
 
@@ -92,7 +92,7 @@ export class Tank {
     let item = null;
     if (this.decorFull()) {
       this.state.decorStore[type] = (this.state.decorStore[type] || 0) + 1;
-      this.game.toasts.show(`${def.name} went into storage: your tank has no free decoration space.`, { icon: 'chest', ms: 5000 });
+      this.game.toasts.show(`${def.name} went into storage: your tank has no free decoration space.`, { icon: 'chest', go: 'decorate' });
       this.game.events.emit('save:request');
     } else {
       item = this.placeNew(type);
@@ -155,7 +155,7 @@ export class Tank {
     this.pay({ coins: g.price });
     st.env.gear.push(id);
     this.game.xp(XP_UPGRADE);
-    this.game.toasts.show(`${g.name} installed in this tank!`, { icon: 'star', tone: 'good' });
+    this.game.toasts.show(`${g.name} installed in this tank!`, { icon: 'star', tone: 'good', kind: 'quiet' });
     this.game.events.emit('gear:bought', id);
     this.game.events.emit('save:request');
     return true;
@@ -196,7 +196,7 @@ export class Tank {
     this.pay(offer);
     const i = addTank(this.state);
     this.game.xp(XP_TANK);
-    this.game.toasts.show(`New tank! Tap the tank name at the top to switch.`, { icon: 'tank', tone: 'good', ms: 5000 });
+    this.game.toasts.show(`New tank! Tap the tank name at the top to switch.`, { icon: 'tank', tone: 'good' });
     this.game.events.emit('tank:bought', i);
     this.game.events.emit('save:request');
     return true;
@@ -210,7 +210,7 @@ export class Tank {
     this.pay(next);
     this.state.upgrades[key] = this.capStep(key) + 1;
     this.game.xp(XP_UPGRADE);
-    this.game.toasts.show(`Upgraded! Room for ${next.to} ${CAP_UPGRADES[key].unit} now.`, { icon: 'star', tone: 'good' });
+    this.game.toasts.show(`Upgraded! Room for ${next.to} ${CAP_UPGRADES[key].unit} now.`, { icon: 'star', tone: 'good', kind: 'quiet' });
     this.game.events.emit('upgrade:bought', key);
     this.game.events.emit('save:request');
     return true;
@@ -235,7 +235,7 @@ export class Tank {
     if (!this.state.themesOwned.includes(id)) return;
     this.state.theme = id;
     this.game.renderer.setTheme(id);
-    this.game.toasts.show(`Theme changed to ${THEME_BY_ID[id].name}`, { icon: 'star', ms: 2200 });
+    this.game.toasts.show(`Theme changed to ${THEME_BY_ID[id].name}`, { icon: 'star', kind: 'quiet' });
     this.game.events.emit('save:request');
   }
 
@@ -247,7 +247,7 @@ export class Tank {
     if (why) return this.fail(why);
     this.pay(pf.price);
     this.state.foods[id] = (this.state.foods[id] || 0) + pf.pack;
-    this.game.toasts.show(`Bought ${pf.pack} portions of ${pf.name.toLowerCase()}. Pick them from the Food button.`, { icon: 'food', tone: 'good', ms: 4500 });
+    this.game.toasts.show(`Bought ${pf.pack} portions of ${pf.name.toLowerCase()}. Pick them from the Food button.`, { icon: 'food', tone: 'good', kind: 'quiet' });
     this.game.events.emit('food:bought', id);
     this.game.events.emit('save:request');
     return true;

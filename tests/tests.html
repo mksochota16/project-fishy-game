@@ -138,7 +138,9 @@ import { tankLight } from '../src/render/envArt.js';
 import { createMotion, updateMotion, separate } from '../src/sim/behaviour.js';
 import { Hospital } from '../src/sim/illness.js';
 import { FISH_BOUNDS } from '../src/render/fishArt.js';
-import { Toasts, joinSimilar } from '../src/ui/toasts.js';
+import { Toasts } from '../src/ui/toasts.js';
+import { NewsPanel } from '../src/ui/news.js';
+import { TOPICS, PLACES as NEWS_PLACES, MAX_NEWS, NEWS_AGE, addNews, sweepNews, newsText, newsTarget, unreadNews, normalizeNews } from '../src/sim/news.js';
 import { STICK_OPTIONS, normalizeStick, sided } from '../src/data/controls.js';
 import { hookUpHaptics } from '../src/audio/haptics.js';
 import { fishSize, drawSize } from '../src/sim/fish.js';
@@ -879,7 +881,7 @@ test('economy: pricier shop fish earn more and pay back in 0.8-4 h', () => {
 
 test('pace: adults in at most 20 min of play, eggs in 1-4 min, rest 20-60 min', () => {
   for (const sp of SPECIES) {
-    assert(sp.growthMin >= 6 && sp.growthMin <= 24, `${sp.id} grows in ${sp.growthMin} min`);
+    assert(sp.growthMin >= 7.8 && sp.growthMin <= 31.2, `${sp.id} grows in ${sp.growthMin} min`);
     assert(sp.hatchMin >= 3 && sp.hatchMin <= 6, `${sp.id} hatches in ${sp.hatchMin} min`);
     assert(sp.cooldownH * 60 >= 19.9 && sp.cooldownH * 60 <= 90.1, `${sp.id} rests ${sp.cooldownH * 60} min`);
   }
@@ -2815,24 +2817,70 @@ test('care: hunger, illness and a wrong home wait during full-screen games, grow
   const mm = Object.create(MinigameManager.prototype); for (const G of ALL_GAMES) { mm.active = { constructor: G }; assert(mm.hidesTank === !['chase', 'bubbles', 'says'].includes(G.id), `${G.id} hides ${mm.hidesTank}`); } mm.active = null; assert(!mm.hidesTank, 'no game');
 });
 
-const toastLine = () => { const o = { busy: false }, T = new Toasts(() => o.busy); clearInterval(T.timer); return Object.assign(o, { T, now: () => T.current?.text || '', run(ms) { const seen = []; for (let t = 0; t < ms; t += 100) { T.tick(100); if (T.current && seen.at(-1) !== T.current.text) seen.push(T.current.text); } return seen; } }); };
+const toastLine = () => {
+  const o = { busy: false, news: [] }, T = new Toasts({ busy: () => o.busy, news: (text, opts) => { o.news.push({ text, ...opts }); return addNews(o.st, text, opts); } }); clearInterval(T.timer); o.st = newGameState();
+  return Object.assign(o, { T, now: () => T.current?.text || '', run(ms) { const seen = []; for (let t = 0; t < ms; t += 100) { T.tick(100); if (T.current && seen.at(-1) !== T.current.text) seen.push(T.current.text); } return seen; } });
+};
 
-test('messages: one at a time, in order, each long enough', () => {
-  const o = toastLine(), { T } = o; T.show('one'); T.show('two'); T.show('two'); T.show('three', { ms: 9000 });
-  assert(o.now() === 'one' && T.queue.length === 2 && T.el.querySelectorAll('.toast:not(.out)').length === 1, 'one on screen');
-  o.run(1700); assert(o.now() === 'one', 'at least 1.8 s'); assert(o.run(4000).join() === 'two,three', 'in order'); o.run(6000); assert(o.now() === 'three', 'full time when nothing waits'); o.run(1500); assert(!T.current, 'and gone');
-  for (let i = 0; i < 40; i++) T.show(`info ${i}`, { tone: i === 5 ? 'warn' : 'info' }); assert(T.queue.length <= 8 && T.queue.some((m) => m.text === 'info 5'), 'a short line that keeps warnings');
-  T.clear(); assert(!T.current && !T.queue.length, 'emptied'); T.show('a'); T.show('b'); T.onTap(); T.show('answer', { icon: 'warn' }); assert(o.now() === 'answer', 'an answer to a tap comes at once'); assert(o.run(4000).join() === 'answer,a,b', 'the others come back'); T.destroy();
+test('messages: only danger and answers pop up', () => {
+  const o = toastLine(), { T } = o; T.show('plain'); T.show('nice', { tone: 'good', icon: 'star' }); T.show('looks bad', { tone: 'warn' }); assert(!T.current && !T.queue.length && o.st.news.length === 3, 'without a kind: only in the list');
+  T.show('sold', { kind: 'quiet' }); assert(!T.current && o.st.news.length === 3, 'quiet is nowhere');
+  T.show('full', { kind: 'answer' }); assert(o.now() === 'full' && o.st.news.length === 3, 'an answer is not news'); T.show('no coins', { kind: 'answer' }); assert(o.now() === 'no coins' && !T.queue.length, 'the next answer replaces it'); o.run(3100); assert(!T.current, 'and it is short');
+  T.show('help!', { kind: 'danger' }); T.show('locked', { kind: 'answer' }); T.show('locked 2', { kind: 'answer' }); T.show('help 2!', { kind: 'danger' }); assert(o.now() === 'help!' && o.run(14000).join() === 'help!,help 2!,locked 2', 'danger first'); assert(o.st.news.filter((m) => m.danger).length === 2, 'and in the list');
+  o.busy = true; T.show('answer', { kind: 'answer' }); T.show('news'); assert(!T.current, 'quiet in games'); T.show('danger', { kind: 'danger' }); assert(o.now() === 'danger', 'except danger'); T.clear(); o.busy = false;
+  const fish = [grown('stripe_dart', { name: 'Ann' }), grown('stripe_dart', { name: 'Bob' }), grown('stripe_dart', { name: 'Cat' })]; for (const f of fish) T.show(`${f.name} is starving! Please feed them soon.`, { kind: 'danger', topic: 'starving', fish: f });
+  assert(o.now().startsWith('3 fish are starving') && !T.queue.length && T.current.node.textContent.includes('3 fish'), `one pop-up for the same trouble: ${o.now()}`); T.destroy();
 });
 
-test('messages: wait during games, then joined, warnings first', () => {
-  const o = toastLine(), { T } = o; o.busy = true; T.tick(100);
-  for (const t of ['Ann is getting hungry', 'Bob and Cat are getting hungry', 'Ann grew into a teen!', 'Ann is all grown up!', 'Dan grew into a teen!', 'A baby Moon Disc hatched! Meet Eve.', 'A baby Moon Disc hatched! Meet Flo.']) T.show(t);
-  T.onTap(); T.show('Quest done: x. Claim your sticker in Play → Quests.'); T.show('Gil is fading', { tone: 'sad' }); assert(!T.current, 'quiet during the game'); T.show('In danger!', { tone: 'warn', now: true }); assert(o.now() === 'In danger!', 'danger at once'); o.run(8000); assert(!T.current, 'quiet again');
-  o.busy = false; const seen = o.run(9000); assert(seen.join('|') === 'Gil is fading|3 fish are getting hungry|2 fish have grown', seen.join('|'));
-  o.busy = true; T.tick(100); T.show('old news'); T.show('old warning', { tone: 'warn' }); o.run(130e3); T.show('fresh news'); o.busy = false; assert(o.run(9000).join() === 'old warning,fresh news', 'old news is dropped');
-  T.show('before'); o.busy = true; T.tick(100); assert(!T.current, 'put back when a game starts'); o.busy = false; T.tick(100); assert(o.now() === 'before', 'and shown after it'); T.destroy();
-  const j = joinSimilar([{ text: 'Al is getting hungry', at: 0 }, { text: '4 fish are getting hungry', at: 1 }, { text: 'Ann and Bob laid 3 eggs!', at: 0 }, { text: 'Cat and Dan laid 1 egg!', at: 0 }]); assert(j[0].text === '5 fish are getting hungry' && j[1].text === '2 pairs laid eggs!', j.map((m) => m.text).join());
+test('messages: every one in the game has a sensible kind', async () => {
+  const files = ['game', 'main', 'sim/breeding', 'sim/company', 'sim/daily', 'sim/helpers', 'sim/illness', 'sim/orders', 'sim/quests', 'sim/visitors', 'sim/wellbeing', 'sim/tank', 'sim/buddy', 'sim/photos', 'sim/waterLife', 'ui/tips', 'ui/collection', 'ui/shopTabs', 'ui/fishPanel', 'ui/fishManager', 'ui/ordersTab', 'minigames/hoops', 'minigames/fishing'];
+  let n = 0, danger = 0;
+  for (const p of files) for (const line of (await (await fetch(`../src/${p}.js`)).text()).split('\n')) {
+    if (!line.includes('toasts.show(')) continue; n++;
+    if (/starving!|passed away|\} ate \$|could not be read/.test(line)) { assert(line.includes("kind: 'danger'"), `${p}: ${line.trim().slice(0, 90)}`); danger++; }
+    else if (/kind: 'danger'/.test(line) && !/danger \? 'danger'/.test(line)) assert(false, `${p} is not dangerous: ${line.trim().slice(0, 90)}`);
+    const t = /topic: '(\w+)'/.exec(line), go = /go: '([\w:]+)'/.exec(line); assert(!t || TOPICS[t[1]], `topic ${t?.[1]}`); assert(!go || NEWS_PLACES.includes(go[1]), `place ${go?.[1]}`); assert(!/now: true/.test(line), 'old option');
+  }
+  assert(n > 90 && danger === 4, `${n} messages, ${danger} dangers`);
+});
+
+test('news: similar ones share a line, solved ones disappear', () => {
+  const st = newGameState(), [a, b, c] = ['Ann', 'Bob', 'Cat'].map((name) => grown('stripe_dart', { name })); st.fish = [a, b, c]; for (const f of st.fish) f.hunger = 95;
+  const hungry = (f) => addNews(st, `${f.name} is getting hungry`, { topic: 'hungry', fish: f }); hungry(a); assert(newsText(st.news[0]) === 'Ann is getting hungry', 'one'); assert(newsTarget(st, st.news[0]).fish === a, 'leads to the fish');
+  hungry(b); st.news[0].read = true; hungry(c); hungry(a); assert(st.news.length === 1 && newsText(st.news[0]) === '3 fish are getting hungry' && !st.news[0].read, 'joined, counted once and unread again'); assert(newsTarget(st, st.news[0]).place === 'fish', 'leads to My fish');
+  a.hunger = 5; c.hunger = 5; assert(sweepNews(st) && newsText(st.news[0]) === 'Bob is getting hungry', 'two have eaten'); b.hunger = 0; sweepNews(st); assert(!st.news.length, 'nobody is hungry');
+  hungry(a); addNews(st, 'Ann looks unwell', { topic: 'ill', fish: a }); a.hunger = 95; a.illness = { id: 'hiccups' }; sweepNews(st); assert(st.news.length === 2, 'both matter'); a.illness = null; sweepNews(st); assert(st.news.length === 1, 'cured'); st.fish = [b, c]; sweepNews(st); assert(!st.news.length, 'the fish is gone');
+  const grew = (f) => addNews(st, `${f.name} is all grown up!`, { topic: 'grown', fish: f }); grew(b); st.news[0].read = true; grew(c); assert(st.news.length === 2, 'what was read is over: a new line'); st.news = [];
+  addNews(st, 'visitor', { topic: 'visitor' }); sweepNews(st, { visitors: { active: {} } }); assert(st.news.length === 1, 'still here'); sweepNews(st, { visitors: { active: null } }); assert(!st.news.length, 'gone');
+  const q = QUESTS[0]; st.quests = { have: { [q.id]: q.n }, claimed: [] }; addNews(st, 'Quest done', { topic: 'quest', ref: q.id }); sweepNews(st); assert(st.news.length === 1 && newsTarget(st, st.news[0]).place === 'play:quests', 'to claim'); st.quests.claimed.push(q.id); sweepNews(st); assert(!st.news.length, 'claimed');
+  const g = grown('ghost_glassfish'); st.fish = Array.from({ length: 9 }, () => grown('stripe_dart')).concat(g); addNews(st, 'home', { topic: 'home', fish: g, danger: true }); sweepNews(st); assert(st.news.length === 1 && st.news[0].danger, 'too crowded for it'); st.fish = [g]; st.env = envFor(envNeeds(SPECIES_BY_ID.ghost_glassfish)).env; sweepNews(st); assert(!st.news.length, 'fixed');
+});
+
+test('news: limits, saving, damaged lists and older saves', () => {
+  const st = newGameState(), t0 = Date.now(); for (let i = 0; i < 90; i++) addNews(st, `n${i}`, {}, t0); assert(st.news.length === MAX_NEWS && newsText(st.news[0]) === 'n89' && unreadNews(st).length === MAX_NEWS, 'the newest 40'); addNews(st, 'n89'); assert(st.news.length === MAX_NEWS, 'not twice');
+  sweepNews(st, {}, t0 + NEWS_AGE - 5000); assert(st.news.length > 0, 'kept'); sweepNews(st, {}, t0 + NEWS_AGE + 5000); assert(!st.news.length, 'three days');
+  const f = grown('stripe_dart', { name: 'Ann' }); f.hunger = 95; st.fish = [f]; addNews(st, 'Ann is getting hungry', { topic: 'hungry', fish: f, icon: 'hunger' }); addNews(st, 'Tip', {}); st.news[0].read = true;
+  const load = (d) => normalize(migrate(JSON.parse(JSON.stringify(d)))).state, back = load(serialize(st)); assert(back.news.length === 2 && back.news[0].read && !back.news[1].read && newsText(back.news[1]) === 'Ann is getting hungry' && newsTarget(back, back.news[1]).fish.id === f.id, 'saved'); const m = addNews(back, 'x'); assert(back.news.filter((x) => x.id === m.id).length === 1, 'ids stay unique');
+  const old = serialize(newGameState()); delete old.news; delete old.newsId; assert(load(old).news.length === 0, 'older save');
+  assert(normalizeNews([null, 5, {}, { at: t0, parts: [] }, { at: t0, parts: [{ text: 7 }] }, { at: NaN, parts: [{ text: 'a' }] }, { at: t0, topic: 'constructor', go: 'javascript:x', icon: '<b>', parts: [{ text: 'ok', ref: {} }] }]).map((x) => `${x.topic} ${x.go} ${x.icon} ${x.parts[0].ref}`).join() === 'null null star null', 'damaged'); for (const bad of [null, 5, 'x', {}]) assert(normalizeNews(bad).length === 0, 'not a list');
+});
+
+test('news: the bell counts, and every line leads to the right place', async () => {
+  const st = newGameState(), opened = []; st.tanks.push({ ...emptyTank(1), name: 'Deep' }); const here = grown('stripe_dart', { name: 'Ann' }), there = grown('stripe_dart', { name: 'Bob' }); st.fish = [here]; st.tanks[1].fish = [there]; here.hunger = there.hunger = 95;
+  const panel = (n) => ({ open: (t) => opened.push(t ? `${n}:${t}` : n) }), g = { state: st, events: new Events(), systems: [], closePanels() {}, syncPanels() {}, shop: panel('shop'), play: panel('play'), collection: panel('goals'), fishdex: panel('fishdex'), manager: panel('fish'), inventory: panel('bag'), decorate: { enter: () => opened.push('decorate') },
+    fishById: (id) => st.fish.find((f) => f.id === id), select: (f) => opened.push(f.name), switchTank(i) { swapTank(st, i); opened.push('switch'); return true; } };
+  const N = new NewsPanel(g), count = N.button.querySelector('.news-count'); assert(count.hidden, 'no number'); N.add('a'); N.add('b', { danger: true }); assert(!count.hidden && count.textContent === '2' && count.classList.contains('danger'), 'two, one of them danger'); for (let i = 0; i < 12; i++) N.add(`c${i}`); assert(count.textContent === '9+', '9+');
+  N.open(); assert(count.hidden && N.body.querySelectorAll('.news-line.fresh').length === 14 && !N.body.querySelector('button'), 'read, highlighted, and only to read'); N.close(); N.open(); assert(!N.body.querySelector('.fresh'), 'not new any more'); N.head.firstChild.click(); assert(!st.news.length && N.body.querySelector('.news-none'), 'cleared');
+  for (const go of NEWS_PLACES) { st.news = []; opened.length = 0; N.add('x', { go }); N.render(); N.body.querySelector('button').click(); assert(opened[0]?.startsWith(go.split(':')[0]) && (go.includes(':') ? opened[0] === go : true), `${go} opens ${opened[0]}`); }
+  st.news = []; opened.length = 0; N.add('Ann is getting hungry', { topic: 'hungry', fish: here }); N.render(); N.body.querySelector('button').click(); await 0; assert(opened.join() === 'Ann', 'fish here'); st.news = []; opened.length = 0; N.add('Bob is getting hungry', { topic: 'hungry', fish: there }); N.render(); assert(N.body.querySelector('button'), 'fish in another tank');
+  N.body.querySelector('button').click(); const yes = [...document.querySelectorAll('.overlay button')].find((b) => b.textContent === 'Go there'); assert(yes && !opened.length, 'asks first'); yes.click(); await new Promise((r) => setTimeout(r, 60)); assert(opened.join() === 'switch,Bob', opened.join());
+  st.fish = []; st.news = []; N.add('Zed is all grown up!', { topic: 'grown', fish: grown('stripe_dart') }); N.render(); assert(!N.body.querySelector('button'), 'a fish that is gone leads nowhere'); N.close(); N.el.remove(); N.button.remove();
+});
+
+test('growing: 1.3 times as long as before, in both steps, and progress is kept', () => {
+  const mins = SPECIES.map((s) => s.growthMin); near(Math.min(...mins), 7.8, 1e-9, 'fastest'); near(Math.max(...mins), 31.2, 1e-9, 'slowest'); for (const m of mins) near(m / 1.3 * 10, Math.round(m / 1.3 * 10), 1e-6, `${m} is 1.3 times an old value`);
+  const kid = grown('sunny_dotfish', { growth: 0 }), sp = SPECIES_BY_ID.sunny_dotfish; let t = 0, young = 0; while (kid.growth < 1 && t < 5000) { kid.hunger = 10; updateNeeds(kid, 1); t++; if (!young && stageOf(kid) === 'juvenile') young = t; } near(t, sp.growthMin * 60, 3, 'to adult'); near(young, sp.growthMin * 60 * 0.3, 3, 'to juvenile');
+  const st = newGameState(); st.fish = [grown('sunny_dotfish', { growth: 0.5 })]; assert(normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state.fish[0].growth === 0.5, 'half-grown stays half-grown');
 });
 
 test('joystick settings: every choice steers fully, and wrong ones become the default', () => {

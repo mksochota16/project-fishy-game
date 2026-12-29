@@ -45,7 +45,7 @@ export class CollectionPanel extends SidePanel {
     const tb = this.head.querySelector('[data-tab="goals"] .badge');
     tb.hidden = ready === 0;
     if (ready > (this.lastReady || 0) && this.lastReady !== undefined) {
-      this.game.toasts.show('Goal reached! Claim your reward in Goals.', { icon: 'star', tone: 'good', ms: 4500 });
+      this.game.toasts.show('Goal reached! Claim your reward in Goals.', { icon: 'star', tone: 'good', topic: 'goal' });
     }
     this.lastReady = ready;
   }
@@ -125,7 +125,7 @@ export class CollectionPanel extends SidePanel {
     const parts = [];
     if (a.reward.coins) parts.push(`${a.reward.coins} coins`);
     if (a.reward.pearls) parts.push(`${a.reward.pearls} pearls`);
-    g.toasts.show(`${a.name}: you got ${parts.join(' and ')}!`, { icon: 'trophy', tone: 'good' });
+    g.toasts.show(`${a.name}: you got ${parts.join(' and ')}!`, { icon: 'trophy', tone: 'good', kind: 'quiet' });
     g.xp(15);
     g.events.emit('achievement:claimed', a);
     g.events.emit('save:request');

@@ -59,7 +59,7 @@ export class InventoryPanel extends SidePanel {
       all.addEventListener('click', () => {
         let coins = 0;
         for (const k of kinds) coins += this.game.sellItem(k, st.inventory[k] || 0);
-        this.game.toasts.show(`Sold your treasures for ${coins} coins`, { icon: 'coin', tone: 'good' });
+        this.game.toasts.show(`Sold your treasures for ${coins} coins`, { icon: 'coin', tone: 'good', kind: 'quiet' });
         this.render();
       });
       sec.appendChild(all);
@@ -70,7 +70,7 @@ export class InventoryPanel extends SidePanel {
 
   sell(kind, n) {
     const coins = this.game.sellItem(kind, n);
-    if (coins) this.game.toasts.show(`Sold for ${coins} coins`, { icon: 'coin', tone: 'good', ms: 1800 });
+    if (coins) this.game.toasts.show(`Sold for ${coins} coins`, { icon: 'coin', tone: 'good', kind: 'quiet' });
     this.render();
   }
 

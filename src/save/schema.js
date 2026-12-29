@@ -4,6 +4,7 @@
  *
  * Bump SAVE_VERSION when the shape changes and add a step in migrate.js.
  */
+import { normalizeNews } from '../sim/news.js';
 import { normalizeStick } from '../data/controls.js';
 import { defaultEnv, normalizeEnv, WATERS } from '../data/environment.js';
 import { normalizeGenes } from '../sim/genes.js';
@@ -88,6 +89,8 @@ export function newGameState(now = Date.now()) {
     abyss: null,
     pond: null,
     wreck: null,
+    news: [],
+    newsId: 0,
     coral: null,
     kelp: null,
     grotto: null,
@@ -365,6 +368,7 @@ export function normalize(data) {
   if (data.theme && !THEME_BY_ID[data.theme]) warnings.push('Unknown tank theme was reset.');
 
   const player = data.player || {};
+  const news = normalizeNews(data.news);
   const state = {
     createdAt: num(data.createdAt, Date.now(), 0),
     savedAt: num(data.savedAt, Date.now(), 0),
@@ -410,6 +414,8 @@ export function normalize(data) {
     abyss: normalizeAbyss(data.abyss),
     pond: normalizePond(data.pond),
     wreck: normalizeWreck(data.wreck),
+    news,
+    newsId: news.length,
     coral: normalizeCoral(data.coral),
     kelp: normalizeKelp(data.kelp),
     grotto: normalizeGrotto(data.grotto),

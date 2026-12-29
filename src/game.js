@@ -3,7 +3,7 @@
  * routes input, and connects simulation events to UI feedback.
  */
 import { EnvArt } from './render/envArt.js';
-import { CompanySystem, wrongHome, holdGrace, nameList } from './sim/company.js';
+import { CompanySystem, wrongHome, holdGrace } from './sim/company.js';
 import { Events } from './core/events.js';
 import { rand } from './core/rng.js';
 import { SAND_Y } from './render/background.js';
@@ -24,6 +24,7 @@ import { BreedingSystem } from './sim/breeding.js';
 import { Tank } from './sim/tank.js';
 import { WellbeingSystem } from './sim/wellbeing.js';
 import { FOODS } from './sim/food.js';
+import { NewsPanel } from './ui/news.js';
 import { Toasts } from './ui/toasts.js';
 import { FishPanel } from './ui/fishPanel.js';
 import { Hud } from './ui/hud.js';
@@ -76,7 +77,6 @@ export class Game {
     this.dying = [];
     this.tool = null;
     this.selectedId = null;
-    this.pendingHungry = [];
     this.paused = false;
     this._decorSorted = null;
     this.panels = [];
@@ -87,11 +87,12 @@ export class Game {
     this.drawOnGlass = [];    // algae and other things on the front glass
     this.foodType = 'flakes';
 
-    this.toasts = new Toasts(() => !!this.minigames?.busy);
+    this.toasts = new Toasts({ busy: () => !!this.minigames?.busy, news: (text, opts) => this.news?.add(text, opts) });
     this.topbar = new TopBar(this);
     this.panel = this.registerPanel(new FishPanel(this));
     this.shop = this.registerPanel(new ShopPanel(this));
     this.inventory = this.registerPanel(new InventoryPanel(this));
+    this.news = this.registerPanel(new NewsPanel(this));
     this.hud = new Hud(this);
     this.breeding = new BreedingSystem(this);
     this.tank = new Tank(this);
@@ -195,7 +196,7 @@ export class Game {
   /** Put tank `i` on screen. The tank you leave pauses until you come back. */
   switchTank(i) {
     const why = this.cannotSwitchTank();
-    if (why) { this.toasts.show(why, { icon: 'warn', tone: 'warn' }); return false; }
+    if (why) { this.toasts.show(why, { icon: 'warn', tone: 'warn', kind: 'answer' }); return false; }
     if (!swapTank(this.state, i)) return false;
     const st = this.state, now = Date.now();
     this.closePanels();
@@ -209,7 +210,7 @@ export class Game {
     this.invalidateDecor();
     this.events.emit('state:loaded', st);
     this.events.emit('tank:switched', i);
-    this.toasts.show(found ? `${activeName(st)}: ${found} new treasure${found === 1 ? '' : 's'} on the sand` : activeName(st), { icon: 'tank' });
+    this.toasts.show(found ? `${activeName(st)}: ${found} new treasure${found === 1 ? '' : 's'} on the sand` : activeName(st), { icon: 'tank', kind: 'quiet' });
     this.events.emit('save:request');
     return true;
   }
@@ -224,11 +225,11 @@ export class Game {
   moveFish(f, i, { quiet = false } = {}) {
     this.settle(f);
     const err = moveFishTo(this.state, f, i);
-    if (err) { this.toasts.show(err, { icon: 'warn', tone: 'warn' }); return false; }
+    if (err) { this.toasts.show(err, { icon: 'warn', tone: 'warn', kind: 'answer' }); return false; }
     if (i === activeIndex(this.state)) f.m = createMotion(this.renderer.worldW, drawSize(f));
     if (this.selectedId === f.id) this.panel.close();
     this.selectedId = null;
-    if (!quiet) this.toasts.show(`${f.name} moved to ${this.state.tanks[i].name}`, { icon: 'tank', tone: 'good' });
+    if (!quiet) this.toasts.show(`${f.name} moved to ${this.state.tanks[i].name}`, { icon: 'tank', tone: 'good', kind: 'quiet' });
     this.events.emit('fish:moved', f, i);
     this.events.emit('save:request');
     return true;
@@ -278,7 +279,7 @@ export class Game {
     this.hud.syncTool(tool);
     if (tool === 'feed' && !this.flags.feedHint) {
       this.flags.feedHint = true;
-      this.toasts.show('Tap the water to sprinkle food. Hold and drag to sprinkle more!', { icon: 'food' });
+      this.toasts.show('Tap the water to sprinkle food. Hold and drag to sprinkle more!', { icon: 'food', kind: 'answer' });
     }
     this.events.emit('tool:changed', tool);
   }
@@ -288,7 +289,7 @@ export class Game {
   /** Compare a fish with the record holders; `tell` announces a new record. */
   records(f, tell = false) {
     const broke = checkRecords(this.state, f).filter((R) => R.id !== 'line');
-    if (tell && broke.length) this.toasts.show(`New record! ${f.name} is your ${broke.map((R) => R.name.toLowerCase()).join(' and ')} fish ever.`, { icon: 'trophy', tone: 'good', ms: 5000 });
+    if (tell && broke.length) this.toasts.show(`New record! ${f.name} is your ${broke.map((R) => R.name.toLowerCase()).join(' and ')} fish ever.`, { icon: 'trophy', tone: 'good', fish: f });
   }
 
   // ---------- economy actions ----------
@@ -309,7 +310,7 @@ export class Game {
   buyFish(speciesId, sex = null) {
     const sp = SPECIES_BY_ID[speciesId];
     const reason = this.cannotBuy(sp);
-    if (reason) { this.toasts.show(reason, { icon: 'warn', tone: 'warn' }); return null; }
+    if (reason) { this.toasts.show(reason, { icon: 'warn', tone: 'warn', kind: 'answer' }); return null; }
     const p = this.state.player;
     p.coins -= sp.price.coins || 0;
     p.pearls -= sp.price.pearls || 0;
@@ -352,7 +353,7 @@ export class Game {
     this.state.stats.earned += v.coins;
     this.xp(XP.sellFish);
     const extra = v.pearls ? ` and ${v.pearls} pearls` : '';
-    if (!quiet) this.toasts.show(`Sold ${f.name} for ${v.coins} coins${extra}`, { icon: 'coin', tone: 'good' });
+    if (!quiet) this.toasts.show(`Sold ${f.name} for ${v.coins} coins${extra}`, { icon: 'coin', tone: 'good', kind: 'quiet' });
     this.events.emit('fish:sold', f, v);
     this.events.emit('save:request');
   }
@@ -384,24 +385,11 @@ export class Game {
 
   bindEvents() {
     const ev = this.events;
-    // batch hunger warnings so several fish getting hungry together make one toast
-    ev.on('fish:hungry', (f) => {
-      this.pendingHungry.push(f.name);
-      if (this.pendingHungry.length === 1) {
-        setTimeout(() => {
-          const names = this.pendingHungry;
-          this.pendingHungry = [];
-          const msg = names.length === 1 ? `${names[0]} is getting hungry`
-            : names.length === 2 ? `${names[0]} and ${names[1]} are getting hungry`
-            : `${names.length} fish are getting hungry`;
-          this.toasts.show(msg, { icon: 'hunger' });
-        }, 1500);
-      }
-    });
-    ev.on('fish:starving', (f) => this.toasts.show(`${f.name} is starving! Please feed them soon.`, { icon: 'warn', tone: 'warn', ms: 5000, now: true }));
+    ev.on('fish:hungry', (f) => this.toasts.show(`${f.name} is getting hungry`, { icon: 'hunger', topic: 'hungry', fish: f }));
+    ev.on('fish:starving', (f) => this.toasts.show(`${f.name} is starving! Please feed them soon.`, { icon: 'warn', tone: 'warn', ms: 5000, kind: 'danger', topic: 'starving', fish: f }));
     ev.on('fish:grew', (f, stage) => {
       const msg = stage === 'adult' ? `${f.name} is all grown up!` : `${f.name} grew into a ${STAGE_LABEL[stage].toLowerCase()}!`;
-      this.toasts.show(msg, { icon: 'sprout', tone: 'good' });
+      this.toasts.show(msg, { icon: 'sprout', tone: 'good', topic: 'grown', fish: f });
       if (stage === 'adult') { this.xp(XP.adult); this.state.stats.grown++; }
       if (f.m) f.m.pulse = 1;
       ev.emit('save:request');
@@ -411,18 +399,18 @@ export class Game {
     ev.on('fish:ate', () => this.xp(XP.eat));
     ev.on('species:discovered', (id) => {
       this.xp(XP.discover);
-      if (this.state.discovered.length > 1) this.toasts.show(`New species discovered: ${SPECIES_BY_ID[id].name}!`, { icon: 'star', tone: 'good' });
+      if (this.state.discovered.length > 1) this.toasts.show(`New species discovered: ${SPECIES_BY_ID[id].name}!`, { icon: 'star', tone: 'good', topic: 'species' });
     });
     ev.on('treasure:collected', (t) => {
       this.xp(t.kind === 'coin' ? XP.collectCoin : t.kind === 'pearl' ? XP.collectPearl : XP.collectItem);
       ev.emit('save:request');
     });
     ev.on('level:up', (level, info) => {
-      this.toasts.show(`Level ${level}! You earned ${info.pearls} pearls.`, { icon: 'star', tone: 'good', ms: 5000 });
+      this.toasts.show(`Level ${level}! You earned ${info.pearls} pearls.`, { icon: 'star', tone: 'good' });
       const names = [...info.species.map((s) => s.name), ...info.other.map((o) => o.name)];
       if (names.length) {
         const list = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
-        this.toasts.show(`New in the shop: ${list}`, { icon: 'shop', tone: 'good', ms: 6000 });
+        this.toasts.show(`New in the shop: ${list}`, { icon: 'shop', tone: 'good', topic: 'shop' });
         this.flags.shopNew = true;
         this.hud.syncBadges();
       }
@@ -432,7 +420,7 @@ export class Game {
       if (s.treasures > 0 && s.ms > 60000) {
         setTimeout(() => !s.summarized && this.toasts.show(
           `While you were away your fish left ${s.treasures} treasure${s.treasures === 1 ? '' : 's'} on the sand.`,
-          { icon: 'chest', tone: 'good', ms: 6000 }), 600);
+          { icon: 'chest', tone: 'good' }), 600);
       }
     });
   }
@@ -446,27 +434,28 @@ export class Game {
     const m = f.m, waiting = bad && f.grace > 0;
     m.badHome = waiting ? null : bad;
     if (!bad) { m.homeWarn = m.graceWarn = 0; return; }
-    let how;
+    let how, danger; // it could be lost soon
     if (waiting) {
       const step = f.grace > 1800 ? 0 : f.grace > 600 ? 1 : 2;
       if (step <= (m.graceWarn || 0)) return;
       m.graceWarn = step;
+      danger = step === 2;
       how = `needs another home within ${Math.ceil(f.grace / 60)} minutes`;
     } else {
       const step = f.health < 30 ? 3 : f.health < 60 ? 2 : 1;
       if (step <= (m.homeWarn || 0)) return;
       m.homeWarn = step;
+      danger = step > 1;
       how = ['', 'is not well in this tank', 'is getting weak in this tank', 'will die soon in this tank'][step];
     }
     const key = `${how}|${bad}`;
-    if (!news.has(key)) news.set(key, { how, bad, fish: [] });
+    if (!news.has(key)) news.set(key, { how, bad, danger, fish: [] });
     news.get(key).fish.push(f);
   }
 
   tellHome(news) {
-    for (const { how, bad, fish } of news.values()) {
-      const many = fish.length > 1, verb = many ? how.replace(/^needs/, 'need').replace(/^is /, 'are ') : how;
-      this.toasts.show(`${nameList(fish)} ${verb}. ${many ? bad.replace(/^Needs/, 'They need') : bad}.`, { icon: 'warn', tone: 'warn', ms: 6000, now: true });
+    for (const { how, bad, fish, danger } of news.values()) {
+      for (const f of fish) this.toasts.show(`${f.name} ${how}. ${bad}.`, { icon: 'warn', tone: 'warn', kind: danger ? 'danger' : 'news', topic: 'home', fish: f });
     }
   }
 
@@ -483,7 +472,7 @@ export class Game {
   killFish(f, cause = 'hunger') {
     if (!this.removeFish(f)) return;
     this.dying.push({ fish: f, t: 0 });
-    this.toasts.show(cause === 'home' ? `${f.name} passed away. This tank was the wrong home for a ${SPECIES_BY_ID[f.speciesId].name}.` : `${f.name} passed away after going hungry too long.`, { icon: 'sad', tone: 'sad', ms: 6000 });
+    this.toasts.show(cause === 'home' ? `${f.name} passed away. This tank was the wrong home for a ${SPECIES_BY_ID[f.speciesId].name}.` : `${f.name} passed away after going hungry too long.`, { icon: 'sad', tone: 'sad', ms: 6000, kind: 'danger' });
     this.events.emit('save:request');
   }
 
@@ -548,7 +537,7 @@ export class Game {
     if (y > SAND_Y - 10) y = SAND_Y - 10;
     let type = this.foodType;
     if (type !== 'flakes' && !this.tank.usePortion(type)) {
-      this.toasts.show(`You are out of ${FOODS[type].name.toLowerCase()}. Back to basic flakes.`, { icon: 'food' });
+      this.toasts.show(`You are out of ${FOODS[type].name.toLowerCase()}. Back to basic flakes.`, { icon: 'food', kind: 'answer' });
       this.setFoodType('flakes');
       type = 'flakes';
     }

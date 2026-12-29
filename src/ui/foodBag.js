@@ -32,7 +32,7 @@ export function addFoodSection(game) {
         bag.close();
         game.setTool('feed');
         game.setFoodType(pf.id);
-        game.toasts.show(`Tap the water to drop ${pf.name.toLowerCase()}`, { icon: 'food', ms: 2500 });
+        game.toasts.show(`Tap the water to drop ${pf.name.toLowerCase()}`, { icon: 'food', ms: 2500, kind: 'answer' });
       });
       ul.appendChild(li);
     }

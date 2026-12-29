@@ -111,7 +111,7 @@ export function renderDecorTab(panel) {
       });
       li.querySelector('.sell').addEventListener('click', () => {
         const coins = tank.sellStored(type);
-        if (coins) g.toasts.show(`Sold ${def.name.toLowerCase()} for ${coins} coins`, { icon: 'coin', tone: 'good', ms: 2000 });
+        if (coins) g.toasts.show(`Sold ${def.name.toLowerCase()} for ${coins} coins`, { icon: 'coin', tone: 'good', kind: 'quiet' });
         panel.render();
       });
       ul.appendChild(li);
@@ -140,7 +140,7 @@ export function renderDecorTab(panel) {
         liveButton(panel, buy, () => ({ price: def.price, reason: tank.cannotAfford(def.price, def.level) }), () => {
           const res = tank.buyDecor(def.type);
           if (res && res !== true) {
-            g.toasts.show(`${def.name} placed! Drag it where you like.`, { icon: 'star', tone: 'good' });
+            g.toasts.show(`${def.name} placed! Drag it where you like.`, { icon: 'star', tone: 'good', kind: 'quiet' });
             panel.close();
             g.decorate.enter();
             g.decorate.select(res);
@@ -208,7 +208,7 @@ export function renderFoodTab(panel) {
       <div class="item-info"><b>Spa day</b><small class="desc">Every fish gets pampered: fun fills right up. Once every 22 minutes.</small></div>
       <div class="item-actions item-actions-col"></div>`;
     liveButton(panel, spa.querySelector('.item-actions'), () => ({ price: { coins: spaPrice(st) }, reason: spaBlocked(st) }), () => {
-      if (spaDay(g)) g.toasts.show('Spa day! Your fish are having a wonderful time.', { icon: 'sparkle', tone: 'good' });
+      if (spaDay(g)) g.toasts.show('Spa day! Your fish are having a wonderful time.', { icon: 'sparkle', tone: 'good', kind: 'quiet' });
     });
     cl.appendChild(spa);
   }
@@ -248,7 +248,7 @@ function envSection(panel, tanks) {
       b.setAttribute('role', 'radio');
       b.addEventListener('click', async () => {
         const need = e.gear[l];
-        if (need && !st.env.gear.includes(need)) { g.toasts.show(`Buy the ${GEAR[need].name.toLowerCase()} first.`, { icon: 'lock', ms: 2200 }); return; }
+        if (need && !st.env.gear.includes(need)) { g.toasts.show(`Buy the ${GEAR[need].name.toLowerCase()} first.`, { icon: 'lock', ms: 2200, kind: 'answer' }); return; }
         const hurt = harmedBy(st, activeIndex(st), { ...st.env, [key]: l });
         if (hurt.length && !await confirmDialog({ title: `${e.words[l][0].toUpperCase()}${e.words[l].slice(1)}?`, body: `${nameList(hurt)} can't live in that and would slowly die.`, confirm: 'Change it anyway', tone: 'danger' })) return;
         g.tank.setEnv(key, l);

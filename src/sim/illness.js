@@ -69,7 +69,7 @@ export class Hospital {
     if (why) return tank.fail(why);
     tank.pay(MEDICINE.price);
     this.state.medicine = (this.state.medicine || 0) + MEDICINE.pack;
-    this.game.toasts.show(`Bought ${MEDICINE.pack} doses of medicine. Use the Treat button on a sick fish.`, { icon: 'heart', tone: 'good' });
+    this.game.toasts.show(`Bought ${MEDICINE.pack} doses of medicine. Use the Treat button on a sick fish.`, { icon: 'heart', tone: 'good', kind: 'quiet' });
     this.game.events.emit('medicine:bought');
     this.game.events.emit('save:request');
     return true;
@@ -79,7 +79,7 @@ export class Hospital {
   treat(f, { by = 'player' } = {}) {
     if (!f?.illness) return false;
     if (!this.medicineFor()) {
-      if (by === 'player') this.game.toasts.show('No medicine left. Buy some in Shop > Food & care.', { icon: 'warn', tone: 'warn' });
+      if (by === 'player') this.game.toasts.show('No medicine left. Buy some in Shop > Food & care.', { icon: 'warn', tone: 'warn', kind: 'answer' });
       return false;
     }
     this.state.medicine--;
@@ -89,7 +89,7 @@ export class Hospital {
     f.m.pulse = 1;
     for (let k = 0; k < 6; k++) this.game.particles.spawnBubble(f.m.x + rand(-20, 20), f.m.y, rand(2, 4), k * 0.05);
     this.state.stats.treated = (this.state.stats.treated || 0) + 1;
-    this.game.toasts.show(by === 'nurse' ? `The seahorse nurse cured ${f.name}'s ${name.toLowerCase()}.` : `${f.name} is feeling better!`, { icon: 'heart', tone: 'good' });
+    this.game.toasts.show(by === 'nurse' ? `The seahorse nurse cured ${f.name}'s ${name.toLowerCase()}.` : `${f.name} is feeling better!`, { icon: 'heart', tone: 'good', kind: by === 'nurse' ? 'news' : 'quiet', fish: f });
     this.game.events.emit('fish:cured', f);
     this.game.events.emit('save:request');
     return true;
@@ -106,7 +106,7 @@ export class Hospital {
       else if (step) {
         const id = updateIllness(f, st, step);
         if (id) {
-          this.game.toasts.show(`${f.name} looks unwell: ${ILLNESSES[id].name.toLowerCase()}. Tap them to treat it.`, { icon: 'warn', tone: 'warn', ms: 5000 });
+          this.game.toasts.show(`${f.name} looks unwell: ${ILLNESSES[id].name.toLowerCase()}. Tap them to treat it.`, { icon: 'warn', tone: 'warn', topic: 'ill', fish: f });
           this.game.events.emit('fish:ill', f, id);
         }
       }

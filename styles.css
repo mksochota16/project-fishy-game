@@ -244,6 +244,28 @@ body.panel-wide-open .toasts { left: calc((100% - min(600px, 66vw)) / 2); max-wi
   z-index: 20;
 }
 .corner-btn svg { width: 100%; height: 100%; display: block; }
+/* the bell, left of the settings wheel; the tank name gives way when the top gets crowded */
+.topbar { max-width: calc(100% - 136px - var(--safe-l) - var(--safe-r)); } .topbar > * { flex: none; } .topbar > .tb-tank { flex: 0 1 auto; min-width: 0; } .tb-tank .tb-tank-name { min-width: 0; flex: 0 1 auto; } .tb-tank .tb-arrow { flex: none; }
+@media (max-width: 610px) { .topbar { gap: 4px; } }
+.news-btn { right: calc(66px + var(--safe-r)); }
+.news-count {
+  position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; border: 2px solid var(--pearl);
+  background: var(--orange); color: #fff; font-family: inherit; font-size: 12px; line-height: 16px; font-weight: 900; font-style: normal; text-align: center;
+}
+.news-count[hidden] { display: none; }
+.news-count.danger { background: #d93a3a; }
+.news-panel { width: 330px; }
+.news-line {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 46px; padding: 7px 9px; margin-bottom: 5px; border: 2px solid transparent; border-radius: 14px;
+  background: #edf6f9; color: inherit; font: inherit; text-align: left;
+}
+button.news-line { cursor: pointer; }
+.news-line.fresh { background: #fff1de; border-color: #ffd29a; }
+.news-line.news-danger { background: #ffe6e2; border-color: #f0a59a; }
+.news-icon { width: 26px; height: 26px; flex: none; } .news-icon svg { width: 100%; height: 100%; display: block; }
+.news-words { flex: 1; min-width: 0; display: grid; } .news-words b { font-size: 13.5px; line-height: 1.25; font-weight: 800; } .news-words small { font-size: 11.5px; font-weight: 700; color: #4b6f82; }
+.news-go { font-size: 22px; font-weight: 900; color: var(--lagoon-deep); }
+.news-clear[hidden] { display: none; }
 .corner-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(14, 111, 140, .45); }
 .corner-btn:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 

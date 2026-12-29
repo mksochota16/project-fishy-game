@@ -222,7 +222,7 @@ export class Fishing extends Adventure {
         st.stats.caught = (st.stats.caught || 0) + 1;
         if (c.shiny) st.stats.shiny = (st.stats.shiny || 0) + 1;
         game.events.emit('fish:caught', f);
-        game.toasts.show(`${f.name} the ${sp.name} joined your tank!`, { icon: 'heart', tone: 'good', now: true });
+        game.toasts.show(`${f.name} the ${sp.name} joined your tank!`, { icon: 'heart', tone: 'good', fish: f });
       } else { st.player.coins += n; st.stats.earned += n; }
     }
   }

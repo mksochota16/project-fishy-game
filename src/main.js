@@ -96,7 +96,7 @@ async function loadOrCreate() {
       state = normalize(migrate(raw)).state;
     } catch (e) {
       console.warn('Save could not be loaded, starting fresh', e);
-      game.toasts.show('Your save could not be read, so a new aquarium was started. You can restore a backup in Settings.', { icon: 'warn', tone: 'warn', ms: 8000 });
+      game.toasts.show('Your save could not be read, so a new aquarium was started. You can restore a backup in Settings.', { icon: 'warn', tone: 'warn', ms: 8000, kind: 'danger' });
     }
   }
   // sandbox: load a save file as if it were imported (?fresh&debug&load=tests/fixtures/x.json)
@@ -133,7 +133,7 @@ async function boot() {
     setTimeout(() => game.tutorial.start(), params.has('tutorial') ? 0 : 900);
   } else if (isNew) {
     const f = game.state.fish[0];
-    game.toasts.show(`Welcome to your lagoon! Meet ${f.name}, your first fish. Tap them to say hello.`, { icon: 'star', ms: 6000 });
+    game.toasts.show(`Welcome to your lagoon! Meet ${f.name}, your first fish. Tap them to say hello.`, { icon: 'star', fish: f });
   }
 
   devHooks();
@@ -169,7 +169,7 @@ async function boot() {
       } catch (e) { state = String(e); }
       const keys = await caches.keys();
       const n = keys.length ? (await (await caches.open(keys[0])).keys()).length : 0;
-      game.toasts.show(`SW ${state}: ${navigator.serviceWorker?.controller ? 'controlling' : 'not controlling'}, caches=${keys.join(',')}, files=${n}, online=${navigator.onLine}`, { ms: 30000 });
+      game.toasts.show(`SW ${state}: ${navigator.serviceWorker?.controller ? 'controlling' : 'not controlling'}, caches=${keys.join(',')}, files=${n}, online=${navigator.onLine}`, { ms: 30000, kind: 'answer' });
     }, 300);
   }
   renderer.render(game.sceneView(), clock.play); // show the loaded tank immediately
@@ -338,7 +338,7 @@ function devHooks() {
       window.dispatchEvent(new PointerEvent('pointermove', opt(x0 + 100, y0)));
       window.dispatchEvent(new PointerEvent('pointermove', opt(x0 + 200, y0 + 10)));
       window.dispatchEvent(new PointerEvent('pointerup', opt(x0 + 200, y0 + 10)));
-      game.toasts.show(`dragTest: x ${before.toFixed(3)} → ${item.x.toFixed(3)}, selected=${game.decorate.selected === item}`, { ms: 20000 });
+      game.toasts.show(`dragTest: x ${before.toFixed(3)} → ${item.x.toFixed(3)}, selected=${game.decorate.selected === item}`, { ms: 20000, kind: 'answer' });
     }
     if (params.has('tutTest')) {
       // walk through every tutorial step with real actions and report where it got to
@@ -357,7 +357,7 @@ function devHooks() {
         game.fishdex.open(); await wait(600); log.push(tut.i);
         game.decorate.enter(); game.events.emit('decor:moved'); await wait(600); log.push(tut.i);
         tut.next(); await wait(100); log.push(tut.i);
-        game.toasts.show(`tutTest steps: ${log.join(' → ')} done=${!!st.flags.tutorialDone}`, { ms: 30000 });
+        game.toasts.show(`tutTest steps: ${log.join(' → ')} done=${!!st.flags.tutorialDone}`, { ms: 30000, kind: 'answer' });
       })();
     }
     if (params.has('askInstall')) game.keeper.askInstall();

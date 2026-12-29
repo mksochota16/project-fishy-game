@@ -55,7 +55,7 @@ export class PhotoSystem {
     game.events.on('tool:changed', (tool) => {
       btn.classList.toggle('active', tool === 'camera');
       document.body.classList.toggle('camera', tool === 'camera');
-      if (tool === 'camera') game.toasts.show('Tap a fish to take its photo. Catch it doing something special for the album!', { icon: 'star', ms: 3000 });
+      if (tool === 'camera') game.toasts.show('Tap a fish to take its photo. Catch it doing something special for the album!', { icon: 'star', ms: 3000, kind: 'answer' });
     });
   }
 
@@ -73,7 +73,7 @@ export class PhotoSystem {
   snapAt(w) {
     const game = this.game;
     const f = game.hitFish(w.x, w.y);
-    if (!f) { game.toasts.show('Tap a fish to take its photo.', { icon: 'star', ms: 1600 }); return null; }
+    if (!f) { game.toasts.show('Tap a fish to take its photo.', { icon: 'star', ms: 1600, kind: 'answer' }); return null; }
     return this.snap(f);
   }
 
@@ -86,7 +86,7 @@ export class PhotoSystem {
     game.events.emit('photo:snap', f);
     const now = momentsFor(f, this.context()).filter((id) => !st.album[id]);
     if (!now.length) {
-      game.toasts.show(`Nice photo of ${f.name}! Catch a fish doing something new for the album.`, { icon: 'star', ms: 2200 });
+      game.toasts.show(`Nice photo of ${f.name}! Catch a fish doing something new for the album.`, { icon: 'star', kind: 'quiet' });
       return null;
     }
     // prefer the moment that is hardest to catch (later in the album)
@@ -98,7 +98,7 @@ export class PhotoSystem {
     const n = Object.keys(st.album).length;
     let pearl = '';
     if (n % PAGE === 0) { st.player.pearls += 1; pearl = ' A full album page: +1 pearl!'; }
-    game.toasts.show(`New moment: “${MOMENT_BY_ID[id].name}” +${MOMENT_COINS} coins.${pearl}`, { icon: 'star', tone: 'good', ms: 3500 });
+    game.toasts.show(`New moment: “${MOMENT_BY_ID[id].name}” +${MOMENT_COINS} coins.${pearl}`, { icon: 'star', tone: 'good', fish: f });
     game.events.emit('photo:moment', id, f);
     game.events.emit('save:request');
     return id;

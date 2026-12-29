@@ -73,7 +73,7 @@ export class WaterLife {
       if (on.includes(w)) {
         const before = dwellersIn(st, w.id);
         D[w.id] = Math.min(DWELL_MAX, s + simDt);
-        if (!before && dwellersIn(st, w.id)) { this.game.toasts.show(`${w.dweller.arrive} They look after themselves.`, { icon: 'heart', tone: 'good', ms: 5000 }); this.game.events.emit('dweller:arrived', w.id); }
+        if (!before && dwellersIn(st, w.id)) { this.game.toasts.show(`${w.dweller.arrive} They look after themselves.`, { icon: 'heart', tone: 'good' }); this.game.events.emit('dweller:arrived', w.id); }
       } else if (s) { D[w.id] = s - simDt * 2; if (D[w.id] <= 0) delete D[w.id]; }
     }
     if (!this.placed) this.place();
@@ -110,7 +110,7 @@ export const isWaterEvent = (id) => WATER_EVENTS.includes(id);
 export function startWaterEvent(id, game) {
   const W = game.renderer.worldW, a = { id, t: 0, items: [], made: 0, next: 1 };
   if (id === 'deep') Object.assign(a, { x: -420, y: rand(230, 330), sang: false });
-  game.toasts.show(TEXT[id], { icon: 'sparkle', ms: 4500 });
+  game.toasts.show(TEXT[id], { icon: 'sparkle', topic: 'visitor' });
   if (id === 'fast') { const sp = SPECIES_BY_ID.river_racer; a.make = () => { const f = { speciesId: sp.id, species: sp, growth: 1, health: 100, morph: Math.floor(rand(0, 3)), shiny: false }; f.m = createMotion(W, drawSize(f)); const x = rand(W * 0.35, W + 60); Object.assign(f.m, { x, y: SAND_Y - 60, facing: -1, face: -1 }); return { fish: f, x, y: SAND_Y - 60, vx: -rand(190, 260), vy: -rand(560, 680), r: 46 }; }; }
   else if (id !== 'deep') a.make = () => ({ x: rand(60, W - 60), y: id === 'warm' ? SAND_Y : id === 'dark' ? rand(150, 560) : 60, vx: id === 'dark' ? rand(-16, 16) : 0, vy: id === 'warm' ? -rand(36, 54) : id === 'dark' ? rand(-6, 6) : rand(40, 58), r: 22, ph: rand(0, TAU), hue: Math.floor(rand(0, 6)) });
   return a;

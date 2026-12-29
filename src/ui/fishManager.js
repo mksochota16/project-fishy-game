@@ -194,7 +194,7 @@ export class FishManager extends SidePanel {
     tick();
     b.addEventListener('click', () => {
       if (!this.mode) { this.goTo(f); return; }
-      if (locked) { this.game.toasts.show(`${f.name} ${x.locked} and can't be sold here.`, { icon: 'star', ms: 2200 }); return; }
+      if (locked) { this.game.toasts.show(`${f.name} ${x.locked} and can't be sold here.`, { icon: 'star', ms: 2200, kind: 'answer' }); return; }
       if (!this.ticked.delete(f.id)) this.ticked.add(f.id);
       tick(); this.renderFoot();
     });
@@ -254,7 +254,7 @@ export class FishManager extends SidePanel {
     // the tanks kept running while the question was open
     const now = bestBuddy(st)?.id, still = group.filter((f) => tankOfFish(st, f) >= 0 && !bulkLocked(f, now)), got = total(still);
     for (const f of still) g.sellFish(f, { quiet: true });
-    g.toasts.show(`Sold ${still.length} fish for ${got.coins.toLocaleString('en')} coins${got.pearls ? ` and ${got.pearls} pearls` : ''}`, { icon: 'coin', tone: 'good' });
+    g.toasts.show(`Sold ${still.length} fish for ${got.coins.toLocaleString('en')} coins${got.pearls ? ` and ${got.pearls} pearls` : ''}`, { icon: 'coin', tone: 'good', kind: 'quiet' });
     this.setMode(null);
   }
 
@@ -267,7 +267,7 @@ export class FishManager extends SidePanel {
     choices.push({ label: 'Cancel', value: null });
     const to = await choiceDialog({ title: `Move ${group.length === 1 ? group[0].name : `${group.length} fish`}`, body: 'Pick a tank. The paler ones have too little room.', choices });
     if (to === null || g.state !== st) return;
-    if (typeof to === 'string') { g.toasts.show(`${st.tanks[Number(to.slice(4))].name} has too little room for all of them.`, { icon: 'warn', tone: 'warn' }); return; }
+    if (typeof to === 'string') { g.toasts.show(`${st.tanks[Number(to.slice(4))].name} has too little room for all of them.`, { icon: 'warn', tone: 'warn', kind: 'answer' }); return; }
     const risks = groupRisks(st, group, to);
     if (risks.length) {
       const body = document.createElement('div');
@@ -276,7 +276,7 @@ export class FishManager extends SidePanel {
     }
     let n = 0;
     for (const f of group) if (tankOfFish(st, f) >= 0 && tankOfFish(st, f) !== to && g.moveFish(f, to, { quiet: true })) n++;
-    if (n) g.toasts.show(`${n} fish moved to ${st.tanks[to].name}`, { icon: 'tank', tone: 'good' });
+    if (n) g.toasts.show(`${n} fish moved to ${st.tanks[to].name}`, { icon: 'tank', tone: 'good', kind: 'quiet' });
     this.setMode(null);
   }
 

@@ -179,7 +179,7 @@ export class OrderSystem {
   constructor(game) {
     this.game = game; game.orders = this; game.systems.push(this);
     this.t = 0; this.told = null;
-    for (const e of ['state:loaded', 'level:up']) game.events.on(e, () => { this.told = null; if (fillBoard(this.state) && e === 'level:up' && this.state.player.level === ORDER_LEVEL) game.toasts.show('Customers are asking for special fish! See Play → Orders.', { icon: 'heart', tone: 'good', ms: 6000 }); this.badge(); });
+    for (const e of ['state:loaded', 'level:up']) game.events.on(e, () => { this.told = null; if (fillBoard(this.state) && e === 'level:up' && this.state.player.level === ORDER_LEVEL) game.toasts.show('Customers are asking for special fish! See Play → Orders.', { icon: 'heart', tone: 'good', go: 'play:orders' }); this.badge(); });
     for (const e of ['fish:grew', 'fish:moved', 'fish:sold', 'fish:cured']) game.events.on(e, () => { this.t = Math.max(this.t, 9); });
   }
   get state() { return this.game.state; }
@@ -200,11 +200,11 @@ export class OrderSystem {
     this.on = letters > 0 || ready.length > 0;
     this.game.play?.setTabBadge('orders', this.on);
     this.game.quests?.syncBadge();
-    if (letters && letters > (this.letters || 0)) this.game.toasts.show(`A letter from ${CUSTOMER_BY_ID[this.unread().at(-1).who].name}! See Play → Orders.`, { icon: 'heart', ms: 4000 });
+    if (letters && letters > (this.letters || 0)) this.game.toasts.show(`A letter from ${CUSTOMER_BY_ID[this.unread().at(-1).who].name}! See Play → Orders.`, { icon: 'heart', topic: 'letter' });
     this.letters = letters;
     // tell once when a dream order can be fulfilled
     const d = this.board.dream;
-    if (d && ready.includes(d) && this.told !== d.id) { this.told = d.id; this.game.toasts.show('You have bred a dream fish! Someone is waiting for it in Play → Orders.', { icon: 'star', tone: 'good', ms: 6000 }); }
+    if (d && ready.includes(d) && this.told !== d.id) { this.told = d.id; this.game.toasts.show('You have bred a dream fish! Someone is waiting for it in Play → Orders.', { icon: 'star', tone: 'good', topic: 'dream' }); }
   }
 
   swapLeft(now = Date.now()) { return Math.max(0, Math.min(SWAP_MS, (this.board.swapAt || 0) - now)); }

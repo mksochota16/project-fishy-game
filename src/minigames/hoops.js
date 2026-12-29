@@ -386,7 +386,7 @@ export class HoopTraining extends Adventure {
     const t = learnNext(this.fish);
     if (!t) return;
     this.learned = t;
-    this.game.toasts.show(`${this.fish.name} learned a new trick: ${t.name}!`, { icon: 'star', tone: 'good', ms: 5000, now: true });
+    this.game.toasts.show(`${this.fish.name} learned a new trick: ${t.name}!`, { icon: 'star', tone: 'good', fish: this.fish });
     this.state.stats.tricks = (this.state.stats.tricks || 0) + 1;
     this.game.events.emit('trick:learned', this.fish, t);
     setTimeout(() => this.game.tricks?.perform(this.fish, t.id), 600);
