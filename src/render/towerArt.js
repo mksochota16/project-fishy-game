@@ -78,7 +78,72 @@ const PLATFORM = {
     if (sq > 0) { eye(ctx, -12, -4, 8, 0); eye(ctx, 14, -4, 8, 0); } else { smile(ctx, -12, -8, 7); smile(ctx, 14, -8, 7); }
     smile(ctx, 1, 8, 8);
   },
+  crater(ctx, w) {
+    ctx.fillStyle = '#c9c6b4'; ctx.beginPath(); ctx.moveTo(-w / 2, 6); ctx.lineTo(w / 2, 6); ctx.quadraticCurveTo(w * 0.4, 50, 0, 56); ctx.quadraticCurveTo(-w * 0.4, 50, -w / 2, 6); ctx.fill();
+    fillEll(ctx, '#f1efe0', 0, 6, w / 2, 11); fillEll(ctx, '#d3cfbb', w * 0.2, 6, 24, 5); fillEll(ctx, '#d3cfbb', -w * 0.22, 8, 16, 4);
+    // a little flag
+    ctx.strokeStyle = '#9aa0b5'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-w * 0.38, 4); ctx.lineTo(-w * 0.38, -44); ctx.stroke(); ctx.fillStyle = '#ff7a5c'; ctx.beginPath(); ctx.moveTo(-w * 0.38, -44); ctx.lineTo(-w * 0.38 + 30, -34); ctx.lineTo(-w * 0.38, -24); ctx.fill();
+  },
+  lander(ctx, w, t, p) {
+    const sq = p.squash || 0;
+    ctx.strokeStyle = '#9fb0c4'; ctx.lineWidth = 7; ctx.lineCap = 'round'; for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(k * 22, 44 - sq * 14); ctx.lineTo(k * 54, 78); ctx.lineTo(k * 66, 78); ctx.stroke(); }
+    ctx.scale(1, 1 - sq * 0.25); ctx.fillStyle = '#ffd87a'; ctx.beginPath(); ctx.moveTo(-w * 0.42, 6); ctx.lineTo(w * 0.42, 6); ctx.lineTo(w * 0.3, 54); ctx.lineTo(-w * 0.3, 54); ctx.fill();
+    ctx.fillStyle = '#fff2c4'; ctx.fillRect(-w * 0.44, 0, w * 0.88, 10); circle(ctx, '#4fb3e8', 0, 30, 13); circle(ctx, '#d6f3ff', -4, 26, 5);
+  },
+  planet(ctx, w, t, p) {
+    const c = ['#ff8fb0', '#7fd6c4', '#ffb45c', '#9b8cff'][Math.abs(Math.round(p.y / 37)) % 4], r = w * 0.3;
+    circle(ctx, c, 0, r + 4, r); fillEll(ctx, 'rgba(255,255,255,0.28)', -r * 0.3, r * 0.6, r * 0.42, r * 0.2, -0.4); fillEll(ctx, 'rgba(30,10,60,0.16)', r * 0.1, r * 1.5, r * 0.7, r * 0.22);
+    ctx.strokeStyle = '#ffe9b8'; ctx.lineWidth = 11; ctx.beginPath(); ctx.ellipse(0, 8, w / 2, 11, 0, 0, TAU); ctx.stroke();
+    eye(ctx, -r * 0.28, r + 2, 9, 0); eye(ctx, r * 0.32, r + 2, 9, 0); smile(ctx, 2, r + 14, 8);
+  },
+  sun(ctx, w, t, p) {
+    const r = w * 0.36, sq = p.squash || 0;
+    ctx.translate(0, r); ctx.scale(1 + sq * 0.2, 1 - sq * 0.3); ctx.save(); ctx.rotate(t * 0.6);
+    ctx.fillStyle = '#ffb02e'; ctx.beginPath(); for (let i = 0; i < 24; i++) { const a = i * TAU / 24, q = i % 2 ? r * 0.95 : r * 1.35; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.fill(); ctx.restore();
+    circle(ctx, '#ffe26b', 0, 0, r); eye(ctx, -13, -4, 9, 0); eye(ctx, 15, -4, 9, 0); smile(ctx, 1, 8, 11);
+  },
+  comet(ctx, w, t) {
+    for (let i = 0; i < 8; i++) { const k = i / 7; circle(ctx, `rgba(${150 + k * 90},${220 + k * 30},255,${0.25 + k * 0.7})`, -w / 2 + 14 + k * (w - 40), 11 + Math.sin(t * 4 + i) * 3, 7 + k * 11); }
+  },
+  alien(ctx, w, t, p) {
+    if (p.vx < 0) ctx.scale(-1, 1);
+    ctx.fillStyle = 'rgba(190,240,255,0.55)'; ctx.beginPath(); ctx.arc(0, 26, 34, Math.PI, 0); ctx.fill();
+    circle(ctx, '#8fe07a', 0, 20, 19); circle(ctx, '#ffffff', 4, 15, 9); circle(ctx, '#1f2a3a', 7, 16, 5); smile(ctx, 5, 26, 6);
+    fillEll(ctx, '#8f7ae0', 0, 32, w / 2, 17); fillEll(ctx, '#c3b5ff', 0, 28, w * 0.42, 9); for (let i = 0; i < 5; i++) circle(ctx, (Math.floor(t * 5) + i) % 5 ? '#ffe26b' : '#ffffff', (i - 2) * w * 0.17, 36, 6);
+    ctx.fillStyle = '#c3b5ff'; ctx.fillRect(-w * 0.4, 0, w * 0.8, 7);
+  },
 };
+
+/** A flying saucer: `on` shows its beam lifting something below. */
+export function drawUfo(ctx, x, y, s, t, on) {
+  ctx.save(); ctx.translate(x, y + Math.sin(t * 3) * 5); ctx.scale(s, s);
+  ctx.fillStyle = `rgba(170,255,200,${on ? 0.45 : 0.2})`; ctx.beginPath(); ctx.moveTo(-22, 12); ctx.lineTo(22, 12); ctx.lineTo(on ? 70 : 44, on ? 190 : 80); ctx.lineTo(on ? -70 : -44, on ? 190 : 80); ctx.fill();
+  ctx.fillStyle = 'rgba(200,245,255,0.85)'; ctx.beginPath(); ctx.arc(0, -4, 27, Math.PI, 0); ctx.fill(); circle(ctx, '#8fe07a', 0, -10, 12); circle(ctx, '#1f2a3a', -4, -12, 3); circle(ctx, '#1f2a3a', 5, -12, 3);
+  fillEll(ctx, '#7f8cff', 0, 4, 58, 16); fillEll(ctx, '#c9d0ff', 0, 0, 46, 9); for (let i = 0; i < 5; i++) circle(ctx, (Math.floor(t * 6) + i) % 2 ? '#ffe26b' : '#ff7aa8', (i - 2) * 21, 8, 5);
+  ctx.restore();
+}
+
+export function drawAsteroid(ctx, x, y, a) {
+  ctx.save(); ctx.translate(x, y + 16); ctx.rotate(a * 0.8);
+  ctx.fillStyle = '#8a6f63'; ctx.beginPath(); for (let i = 0; i < 11; i++) { const q = i * TAU / 11, r = 56 + ((i * 7) % 5) * 5; ctx.lineTo(Math.cos(q) * r, Math.sin(q) * r); } ctx.fill();
+  circle(ctx, '#a78a7a', -10, -12, 36); circle(ctx, '#75594e', 20, 16, 13); circle(ctx, '#75594e', -28, 14, 9); circle(ctx, '#75594e', 10, -30, 8);
+  ctx.restore();
+}
+
+export function drawBlackHole(ctx, x, y, t) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 7; i++) { ctx.strokeStyle = ['#7a4be0', '#c77dff', '#ff8fd0'][i % 3]; ctx.globalAlpha = 0.75 - i * 0.09; ctx.lineWidth = 13 - i; const r = 56 + i * 17, a = -t * (2.4 - i * 0.2) + i * 1.3; ctx.beginPath(); ctx.arc(0, 0, r, a, a + 2.1); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r, a + 3.14, a + 5); ctx.stroke(); }
+  ctx.globalAlpha = 1; circle(ctx, '#120624', 0, 0, 48); ctx.strokeStyle = '#ffe9ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, 49, 0, TAU); ctx.stroke();
+  ctx.restore();
+}
+
+export function drawGlider(ctx, x, y, s, face, t) {
+  ctx.save(); ctx.translate(x, y + Math.sin(t * 3) * 3); ctx.scale(face * s, s);
+  ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-30, 4); ctx.lineTo(0, 46); ctx.lineTo(30, 4); ctx.stroke();
+  ['#ff7a5c', '#ffd34d', '#4fb3e8', '#7bd567'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(6, -24); ctx.lineTo(-84 + i * 42, 10); ctx.quadraticCurveTo(-63 + i * 42, -4, -42 + i * 42, 10); ctx.fill(); });
+  ctx.restore();
+}
 
 export function drawTowerPlatform(ctx, p, t) {
   const art = PLATFORM[p.kind];
@@ -152,7 +217,7 @@ export function drawBonusStar(ctx, x, y, t) {
   ctx.restore();
 }
 
-const SKY = [[40, '#bfeaff', '#e8f9ff'], [80, '#5bb4f2', '#aee0ff'], [118, '#2c55ad', '#6f9be8'], [140, '#0c1238', '#24306f'], [400, '#050720', '#1a1546']];
+const SKY = [[40, '#bfeaff', '#e8f9ff'], [80, '#5bb4f2', '#aee0ff'], [118, '#2c55ad', '#6f9be8'], [140, '#0c1238', '#24306f'], [200, '#0a0c2c', '#2a2f5c'], [290, '#0a0826', '#2a1c58'], [330, '#1c0a40', '#5a2378'], [600, '#120632', '#7a2a6e']];
 function skyAt(m) {
   for (let i = 1; i < SKY.length; i++) if (m < SKY[i][0]) {
     const a = SKY[i - 1], b = SKY[i], k = clamp((m - a[0]) / (b[0] - a[0]), 0, 1);
@@ -173,8 +238,26 @@ export function drawTowerBack(ctx, W, cam, surface, pxPerM, t) {
     if (night > 0) {
       ctx.globalAlpha = night; ctx.fillStyle = '#ffffff';
       for (let i = 0; i < 90; i++) { const y = ((hash(i, 1) * 1200 - cam * 0.06) % 1000 + 1000) % 1000 - 50; ctx.beginPath(); ctx.arc(hash(i) * W, y, 1.5 + hash(i, 2) * 3 * (0.7 + 0.3 * Math.sin(t * 3 + i)), 0, TAU); ctx.fill(); }
+      // near the Moon its grey hills fill the bottom of the view, and the Earth hangs in the sky
+      const moon = clamp((mid - 185) / 18, 0, 1) * clamp((312 - mid) / 18, 0, 1);
+      if (moon > 0) {
+        ctx.globalAlpha = moon; circle(ctx, '#4f9be0', W * 0.22, 330, 96); circle(ctx, '#7bd08a', W * 0.2, 305, 34); circle(ctx, '#7bd08a', W * 0.245, 362, 26); fillEll(ctx, 'rgba(255,255,255,0.75)', W * 0.22, 262, 52, 13);
+        ctx.fillStyle = '#6f6d80'; ctx.beginPath(); ctx.moveTo(-5, WORLD_H + 5); for (let x = 0; x <= W + 60; x += 60) ctx.lineTo(x, 760 + Math.sin(x * 0.006) * 50 + Math.sin(x * 0.017) * 22); ctx.lineTo(W + 5, WORLD_H + 5); ctx.fill();
+        for (let i = 0; i < 6; i++) fillEll(ctx, '#5c5a6d', W * (i + 0.5) / 6, 850 + (i % 2) * 22, 54, 13);
+      }
+      // the Galaxy: a slow spiral of light
+      const gal = clamp((mid - 292) / 24, 0, 1);
+      if (gal > 0) {
+        ctx.save(); ctx.translate(W * 0.52, 430); ctx.rotate(t * 0.03); ctx.scale(1, 0.62);
+        for (let i = 0; i < 150; i++) { const arm = i % 3, k = i / 150, a = arm * TAU / 3 + k * 5.4, r = 60 + k * W * 0.46; ctx.globalAlpha = gal * (0.55 - k * 0.35); circle(ctx, ['#ffb8e8', '#b9a4ff', '#8fd6ff'][arm], Math.cos(a) * r + hash(i) * 50, Math.sin(a) * r + hash(i, 1) * 50, 10 + hash(i, 2) * 26); }
+        ctx.globalAlpha = gal * 0.8; circle(ctx, '#fff0d8', 0, 0, 62); ctx.restore();
+      }
+      ctx.globalAlpha = night;
       const my = 200 - (cam + 6200) * 0.1;
+      // the Moon in the sky, until the fish gets there
+      ctx.globalAlpha = night * clamp((198 - mid) / 18, 0, 1);
       circle(ctx, '#e9e6d2', W * 0.8, my, 120); circle(ctx, '#d2cdb4', W * 0.77, my - 30, 25); circle(ctx, '#d2cdb4', W * 0.83, my + 36, 33);
+      ctx.globalAlpha = night;
       const py = -300 - (cam + 6200) * 0.12;
       circle(ctx, '#e88f6b', W * 0.16, py, 80); ctx.strokeStyle = '#ffd9a8'; ctx.lineWidth = 13; ctx.beginPath(); ctx.ellipse(W * 0.16, py, 140, 26, -0.3, 0, TAU); ctx.stroke();
       ctx.globalAlpha = 1;

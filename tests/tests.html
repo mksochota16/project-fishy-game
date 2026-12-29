@@ -1386,7 +1386,7 @@ test('Current rush: a ride soaks up a bump, then hearts go', () => {
 });
 
 test('Swim tower: places by height', () => {
-  for (const [m, name] of [[0, 'Deep sea'], [39, 'Deep sea'], [40, 'Harbour'], [80, 'Sky'], [130, 'Space'], [999, 'Space']]) assert(towerPlace(m).name === name, `${m} m`);
+  for (const [m, name] of [[0, 'Deep sea'], [39, 'Deep sea'], [40, 'Harbour'], [80, 'Sky'], [130, 'Space'], [199, 'Space'], [200, 'The Moon'], [999, 'The Galaxy']]) assert(towerPlace(m).name === name, `${m} m`);
   const g = startGame(SwimTower);
   g.knock('x'); assert(!g.finished, 'a knock never ends the climb');
 });
@@ -1559,8 +1559,8 @@ test('every game: autopilot plays it to the end', () => {
 test('Sea to Stars: nobody gets trapped without a way up', () => {
   for (const sp of ['stripe_dart', 'pearlback_grouper']) for (let i = 0; i < 25; i++) {
     const g = startGame(SwimTower, sp); let top = 0, at = 0;
-    stepGame(g, () => { if (g.best > top) { top = g.best; at = g.time; } return g.time - at > 60; }, 400);
-    assert(g.time - at <= 60, `${sp} stuck at ${g.best} m`);
+    stepGame(g, () => { if (g.best > top) { top = g.best; at = g.time; } return g.time - at > 45; }, 400);
+    assert(g.time - at <= 45, `${sp} stuck at ${g.best} m`);
   }
 });
 
@@ -1649,6 +1649,14 @@ test('medals: every game has three, each is paid once', () => {
   g.state.reefStars = Array(40).fill(3); assert(awardMedals(g.state, g).pearls === 2, 'full set pays pearls');
   assert(normalizeMedals(['reef1', 'reef1', 'nope', 4]).join() === 'reef1' && normalizeMedals('x').length === 0, 'repaired');
   assert(normalize(migrate(JSON.parse(JSON.stringify(serialize(g.state))))).state.medals.length === 3, 'survives saving');
+});
+
+test('Sea to Stars: glider, UFO, black hole and low gravity', () => {
+  const g = startGame(SwimTower); g.platforms = []; g.nextRocketY = g.nextWhaleY = g.nextStormY = -1e9; g.topY = -1e8;
+  g.vy = 600; g.glide = 5; g.update(0.03, 0); assert(g.vy <= 210, 'glider slows the fall');
+  g.items = [{ kind: 'ufo', x: g.px, y: g.py - 34 }]; g.updateThings(0.03, 0); assert(g.boost?.kind === 'ufo', 'UFO lifts');
+  g.boost = null; g.items = []; const x0 = g.px; g.holes = [{ x: g.px + 200, y: g.py - 34 }]; g.updateThings(0.1, 0); assert(g.px > x0, 'black hole pulls');
+  assert(towerPlace(210).gravity < 1 && towerPlace(500).name === 'The Galaxy' && towerPlace(10).name === 'Deep sea', 'places');
 });
 
 test('tanks: any level can buy one', () => {

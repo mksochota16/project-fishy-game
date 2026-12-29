@@ -2,7 +2,8 @@
  * Swim tower, "Sea to Stars": an endless climber. The fish bounces up by
  * itself; hold the left or right half of the screen to steer, and the sides
  * wrap around. The climb starts in the deep sea and goes on through a
- * harbour and the sky into space, each with its own platforms. Boosters
+ * harbour and the sky into space, past the Moon and on to the Galaxy, each
+ * with its own platforms. Boosters
  * shoot the fish up, crabs, wind and storm clouds get in the way, and coins
  * and stars lure it onto side routes. Falling off the bottom ends the run.
  * Speed sets bounce height; agility sets steering.
@@ -13,14 +14,14 @@ import { clamp, damp, TAU } from '../core/util.js';
 import { WORLD_H } from '../render/background.js';
 import { statLerp } from '../data/stats.js';
 import { drawFishAt } from '../render/minigameArt.js';
-import { drawTowerPlatform, drawTowerBack, drawSpring, drawRocket, drawWhale, drawCrab, drawStormCloud, drawBonusStar } from '../render/towerArt.js';
+import { drawTowerPlatform, drawTowerBack, drawSpring, drawRocket, drawWhale, drawCrab, drawStormCloud, drawBonusStar, drawUfo, drawAsteroid, drawBlackHole, drawGlider } from '../render/towerArt.js';
 import { drawTreasure } from '../sim/treasures.js';
 
 export const PX_PER_M = 40;
 const GRAVITY = 980;
 const SURFACE_M = 40;
 const REGROW = 3;                       // seconds until a used-up platform is back, so nobody gets trapped below it
-const HELP_AFTER = 5;                   // seconds without gaining height before a helper bubble comes
+const HELP_AFTER = 4;                   // seconds without gaining height before a helper bubble comes
 const STAR_COINS = 8, CRAB_COINS = 3;
 
 /** Places by height. Platforms behave alike everywhere: base, spring (extra high), crumble (once), mover, once (a push, then gone). */
@@ -29,14 +30,18 @@ export const TOWER_PLACES = [
   { from: SURFACE_M, name: 'Harbour', base: 'plank', spring: 'ball', crumble: 'crate', mover: 'gull' },
   { from: 80, name: 'Sky', base: 'cloud', spring: 'balloon', crumble: 'wisp', mover: 'gull' },
   { from: 130, name: 'Space', base: 'moonrock', spring: 'starling', crumble: 'dust', mover: 'satellite' },
+  { from: 200, name: 'The Moon', base: 'crater', spring: 'lander', crumble: 'dust', mover: 'satellite', gravity: 0.72, gap: 1.25 },
+  { from: 300, name: 'The Galaxy', base: 'planet', spring: 'sun', crumble: 'comet', mover: 'alien', gravity: 0.85, gap: 1.1 },
 ];
+const LIFT = { rocket: ['Rocket!', 15], ufo: ['Beam me up!', 18] };
+const GLIDE_TIME = 9;
 export const towerPlace = (m) => [...TOWER_PLACES].reverse().find((p) => m >= p.from) || TOWER_PLACES[0];
 
 export class SwimTower extends Adventure {
   static id = 'tower';
   static title = 'Swim tower';
-  static blurb = 'Bounce from the deep sea through the clouds to the stars!';
-  static howTo = 'Your fish bounces up on its own. Hold the left or right side of the screen to steer; going off one side brings you back on the other. Land on crabs from above, stay out of storm clouds, and grab rockets, shells and whale spouts to shoot up. Don\'t fall off the bottom!';
+  static blurb = 'Bounce from the deep sea through the clouds to the Moon and beyond!';
+  static howTo = 'Your fish bounces up on its own. Hold the left or right side of the screen to steer; going off one side brings you back on the other. Land on crabs from above, stay out of storm clouds and asteroids, and grab rockets, shells, whale spouts and UFOs to shoot up. A glider slows your fall. Don\'t fall off the bottom!';
   static statHint = 'Speed bounces higher; agility steers better.';
   static unlockLevel = 12;
   static formatScore(v) { return `${v} m`; }
@@ -53,7 +58,10 @@ export class SwimTower extends Adventure {
     this.best = 0;
     this.dir = 0;
     this.platforms = [{ kind: 'floor', type: 'floor', x: W / 2, y: 0, w: W * 2 }];
-    this.items = []; this.storms = []; this.whales = [];
+    this.items = []; this.storms = []; this.whales = []; this.holes = [];
+    this.glide = 0;                    // seconds of gliding left
+    this.squashed = 0;
+    this.nextHoleY = -225 * PX_PER_M; this.nextGliderY = -rand(50, 70) * PX_PER_M;
     this.boost = null;                 // { kind: 'rocket' | 'spout', to: world y }
     this.wind = { dir: 0, t: 0, next: rand(8, 14) };
     this.stun = 0;
@@ -69,7 +77,7 @@ export class SwimTower extends Adventure {
     this.hint = 'Hold left or right to steer';
   }
 
-  starThresholds() { return [30, 70, 130]; }
+  starThresholds() { return [30, 85, 165]; }
 
   /** Add platforms up to just above the camera. Gaps and tricky kinds grow with height. */
   fill() {
@@ -79,13 +87,15 @@ export class SwimTower extends Adventure {
       const k = Math.min(1, h / 170);
       const prevY = this.topY;
       this.topY -= rand(100, 150) + k * 75;
-      const y = this.topY, place = towerPlace(-y / PX_PER_M);
+      const place = towerPlace(-this.topY / PX_PER_M);
+      this.topY -= (prevY - this.topY) * ((place.gap || 1) - 1);
+      const y = this.topY;
       const r = Math.random();
       let type = r < 0.1 + k * 0.04 ? 'spring' : r < 0.22 + k * 0.18 ? 'crumble' : r < 0.32 + k * 0.24 ? 'mover' : r < 0.38 + k * 0.24 && place.once ? 'once' : 'base';
       if (h < 3) type = 'base';
       const w = type === 'once' ? 70 : type === 'spring' ? 120 : rand(180, 235) - k * 45;
       // keep platforms within reach of the last one (the sides wrap, so measure both ways)
-      const lastX = this.lastX ?? W / 2, reach = Math.min(W * 0.4, 430);
+      const lastX = this.lastX ?? W / 2, reach = Math.min(W * 0.4, 430, this.maxVx * 1.15);
       const x = clamp(((lastX + rand(-reach, reach)) % W + W) % W, 100, W - 100);
       const p = { kind: place[type], type, x, y, w };
       // the first thing above the waves is a boat
@@ -100,20 +110,22 @@ export class SwimTower extends Adventure {
       if (chance(0.55)) for (let i = 0; i < 3; i++) this.items.push({ kind: 'coin', x: x + (i - 1) * 55, y: y - 95 });
       // a side route: a second platform far from the path, often with a star
       if (W > 1000 && chance(0.42 - k * 0.12)) {
-        const sx = clamp((x + W / 2 + rand(-120, 120)) % W, 100, W - 100);
+        const off = Math.min(W / 2, reach * 1.6 + 120) * pick([-1, 1]), sx = clamp(((x + off + rand(-80, 80)) % W + W) % W, 100, W - 100);
         this.platforms.push({ kind: place.base, type: 'base', x: sx, y: y + rand(-30, 30), w: rand(150, 200) });
         if (chance(0.5)) this.items.push({ kind: 'star', x: sx, y: y - 110 });
       }
-      if (y < this.nextRocketY) { this.items.push({ kind: 'rocket', x: clamp(x + rand(-260, 260), 80, W - 80), y: y - 120 }); this.nextRocketY = y - rand(32, 50) * PX_PER_M; }
+      if (y < this.nextRocketY) { this.items.push({ kind: h > 140 && chance(0.6) ? 'ufo' : 'rocket', x: clamp(x + rand(-260, 260), 80, W - 80), y: y - 120 }); this.nextRocketY = y - rand(32, 50) * PX_PER_M; }
       if (y < this.nextWhaleY) {
         if (h < SURFACE_M - 6) this.whales.push({ x: clamp((x + W / 2) % W, 260, W - 260), y: y - 40, used: false });
         this.nextWhaleY = y - rand(14, 22) * PX_PER_M;
       }
-      if (y < this.nextStormY && h < 125) { this.storms.push({ x: clamp((x + W / 2) % W, 100, W - 100), y: y - 60, vx: pick([-1, 1]) * rand(30, 70) }); this.nextStormY = y - rand(7, 13) * PX_PER_M; }
+      if (y < this.nextGliderY) { this.items.push({ kind: 'glider', x: clamp(x + rand(-200, 200), 80, W - 80), y: y - 115 }); this.nextGliderY = y - rand(45, 70) * PX_PER_M; }
+      if (y < this.nextHoleY) { this.holes.push({ x: clamp((x + W / 2) % W, 160, W - 160), y: y - 90 }); this.nextHoleY = y - rand(18, 28) * PX_PER_M; }
+      if (y < this.nextStormY && (h < 125 || h > 150)) { this.storms.push({ rock: h > 150, spin: rand(0, 6), x: clamp((x + W / 2) % W, 100, W - 100), y: y - 60, vx: pick([-1, 1]) * (h > 150 ? rand(70, 130) : rand(30, 70)) }); this.nextStormY = y - rand(7, 13) * PX_PER_M; }
     }
     // forget what is far below
     const bottom = this.camY + WORLD_H + 250;
-    for (const key of ['platforms', 'items', 'storms', 'whales']) this[key] = this[key].filter((p) => p.y < bottom && !p.gone);
+    for (const key of ['platforms', 'items', 'storms', 'whales', 'holes']) this[key] = this[key].filter((p) => p.y < bottom && !p.gone);
   }
 
   down(w) { this.dir = w.x < this.worldW / 2 ? -1 : 1; }
@@ -134,7 +146,10 @@ export class SwimTower extends Adventure {
     if (this.boost) {
       this.vy = damp(this.vy, -1500, 6, dt);
       if (this.py <= this.boost.to) { this.boost = null; this.vy = -this.jump; }
-    } else this.vy += GRAVITY * dt;
+    } else {
+      this.vy += GRAVITY * (this.place.gravity || 1) * dt;
+      if (this.glide > 0) { this.glide -= dt; if (this.vy > 210) this.vy = 210; }
+    }
     this.py += this.vy * dt;
 
     this.updatePlatforms(dt, prevY);
@@ -212,6 +227,7 @@ export class SwimTower extends Adventure {
       if (p.crab && Math.abs(this.px - p.x - p.crab.x) < 74) {
         this.burst(p.x + p.crab.x, p.y - 24, '#ff8a7a', 10, { left: 250, right: 250 });
         p.crab = null;
+        this.squashed++;
         this.addCoins(CRAB_COINS);
         this.popAt(p.x, p.y - 70, `Squash! +${CRAB_COINS}`, '#ffe680');
         v *= 1.15;
@@ -230,7 +246,8 @@ export class SwimTower extends Adventure {
     for (const it of this.items) {
       if (Math.hypot(it.x - this.px, it.y - y) > (it.kind === 'coin' ? 60 : 78)) continue;
       it.gone = true;
-      if (it.kind === 'rocket') { this.boost = { kind: 'rocket', to: this.py - 15 * PX_PER_M }; this.popAt(this.px, y - 70, 'Rocket!', '#ffe680'); this.emit('minigame:splash'); continue; }
+      if (LIFT[it.kind]) { this.boost = { kind: it.kind, to: this.py - LIFT[it.kind][1] * PX_PER_M }; this.popAt(this.px, y - 70, LIFT[it.kind][0], '#ffe680'); this.emit('minigame:splash'); continue; }
+      if (it.kind === 'glider') { this.glide = GLIDE_TIME; this.popAt(this.px, y - 70, 'Glider!', '#bfefff'); this.emit('minigame:pop'); continue; }
       const n = it.kind === 'star' ? STAR_COINS : 1;
       this.addCoins(n);
       if (n > 1) this.popAt(it.x, it.y - 30, `+${n}`, '#ffe680');
@@ -246,7 +263,14 @@ export class SwimTower extends Adventure {
     for (const s of this.storms) {
       s.x += s.vx * dt;
       if (s.x < 90 || s.x > W - 90) { s.vx = -s.vx; s.x = clamp(s.x, 90, W - 90); }
-      if (!this.boost && this.stun <= 0 && Math.abs(s.x - this.px) < 92 && Math.abs(s.y + 16 - y) < 62) this.knock('Zap!');
+      if (!this.boost && this.stun <= 0 && Math.abs(s.x - this.px) < 92 && Math.abs(s.y + 16 - y) < 62) this.knock(s.rock ? 'Bonk!' : 'Zap!');
+    }
+    for (const h of this.holes) {
+      // pulls from the side; the middle spins the fish round and spits it out upwards
+      const dx = h.x - this.px, dy = h.y - y, d = Math.hypot(dx, dy);
+      if (this.boost || d > 430) continue;
+      this.px += Math.sign(dx) * Math.min(Math.abs(dx), 190 * (1 - d / 430) * dt);
+      if (d < 52 && !h.used) { h.used = true; this.px = W - this.px; this.vy = -this.jump * 1.3; this.popAt(this.px, y - 70, 'Wormhole!', '#d9b8ff'); this.emit('minigame:splash'); this.burst(this.px, y, '#d9b8ff', 14, { left: 260, right: 260 }); }
     }
   }
 
@@ -282,6 +306,7 @@ export class SwimTower extends Adventure {
       ctx.fillStyle = '#ff8a3c'; ctx.fillRect(W - 270, y - 48, 250, 46);
       ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = '900 30px ui-rounded, "Nunito", system-ui, sans-serif'; ctx.fillText(`Best: ${this.record} m`, W - 145, y - 15);
     }
+    for (const h of this.holes) drawBlackHole(ctx, h.x, h.y, t);
     for (const w of this.whales) drawWhale(ctx, w.x, w.y, t, w.used ? 1 : 0.35);
     for (const p of this.platforms) {
       if (p.type === 'floor') { ctx.fillStyle = '#e8cf95'; ctx.fillRect(-10, p.y, W + 20, 400); continue; }
@@ -295,9 +320,11 @@ export class SwimTower extends Adventure {
     for (const it of this.items) {
       if (it.kind === 'coin') drawTreasure(ctx, 'coin', it.x, it.y, 1.6, t);
       else if (it.kind === 'star') drawBonusStar(ctx, it.x, it.y, t);
+      else if (it.kind === 'ufo') drawUfo(ctx, it.x, it.y, 0.95, t, false);
+      else if (it.kind === 'glider') drawGlider(ctx, it.x, it.y, 0.7, 1, t);
       else drawRocket(ctx, it.x, it.y, 0.9 + Math.sin(t * 5) * 0.04, t, false);
     }
-    for (const s of this.storms) drawStormCloud(ctx, s.x, s.y, t);
+    for (const s of this.storms) if (s.rock) drawAsteroid(ctx, s.x, s.y, t * Math.sign(s.vx) + s.spin); else drawStormCloud(ctx, s.x, s.y, t);
     this.drawHero(ctx, t);
     this.drawBits(ctx);
     for (const p of this.pops) this.drawPop(ctx, p, 1.5);
@@ -320,6 +347,8 @@ export class SwimTower extends Adventure {
     const x = this.px, y = this.py - 34;
     const roll = this.stun > 0.6 ? Math.sin(t * 24) * 0.5 : clamp(this.vy / 1400, -0.6, 0.6) * -0.6;
     if (this.boost?.kind === 'rocket') drawRocket(ctx, x, y + 46, 1.25, t, true);
+    if (this.boost?.kind === 'ufo') drawUfo(ctx, x, y - 96, 1.2, t, true);
+    if (this.glide > 0 && !this.boost && (this.glide > 2 || Math.sin(t * 16) > 0)) drawGlider(ctx, x, y - 62, 1.1, this.vx >= 0 ? 1 : -1, t);
     if (this.boost?.kind === 'spout') { ctx.fillStyle = 'rgba(225,248,255,0.85)'; for (let i = 0; i < 12; i++) { const p = (t * 2 + i / 12) % 1; ctx.beginPath(); ctx.arc(x + Math.sin(i * 5) * 36, y + 20 + p * 330, 30 - p * 14, 0, TAU); ctx.fill(); } }
     drawFishAt(ctx, this.hero, x, y, 1.25, this.vx >= 0 ? 1 : -1, t, { roll, tailSpeed: this.vy < 0 ? 16 : 8 });
     if (this.py < -SURFACE_M * PX_PER_M) {

@@ -84,7 +84,7 @@ Swipe feel, sound timing and fun still need the user's own playtest.
 - [x] Heredity (`src/sim/genes.js`, `src/render/geneArt.js`, `tests/family-gallery.html`)
 - [x] Medals (`src/data/medals.js`)
 - [x] Reef Rescue (also: a baby turtle can always be swapped straight down, because the turtle levels felt stuck)
-- [ ] Swim tower
+- [x] Swim tower (stars now at 30 / 85 / 165 m, because climbs go higher)
 - [ ] Shark escape
 - [ ] Current rush
 - [ ] Big Gulp

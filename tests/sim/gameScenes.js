@@ -51,9 +51,11 @@ export const SCENES = {
   tower(show, log) {
     // keep retrying until a run gets that high
     const reach = (m, until = (g) => g.best >= m) => { for (let i = 0; i < 60; i++) { const g = step(start(SwimTower, 'stripe_dart'), until, 400); if (!g.finished) return g; } return step(start(SwimTower), null, 5); };
-    for (const m of [8, 30, 41, 60, 90, 120, 145, 180]) show(`${m} m`, reach(m));
+    for (const m of [30, 90, 145, 206, 240, 304, 340]) show(`${m} m`, reach(m));
     show('Whale spout', reach(0, (g) => g.boost?.kind === 'spout' && g.vy < -1000));
     show('Rocket', reach(0, (g) => g.boost?.kind === 'rocket' && g.vy < -1000));
+    show('UFO', reach(0, (g) => g.boost?.kind === 'ufo' && g.vy < -1000)); show('Black hole and asteroid', reach(0, (g) => g.best > 226 && g.holes.some((h) => h.y > g.camY + 150)));
+    show('Glider', reach(0, (g) => g.glide > 3 && g.vy > 100));
     show('Storm', reach(0, (g) => g.storms.some((s) => s.y > g.camY + 200)));
     show('Wind + best line', (() => { const g = reach(0, (x) => x.wind.t > 1); g.record = g.best + 6; return g; })());
     trials(SwimTower, TEAM, 20).forEach(log);

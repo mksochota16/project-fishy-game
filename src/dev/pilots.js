@@ -43,12 +43,12 @@ export const PILOTS = {
   tower(g) {
     // rising: aim for the highest platform this jump reaches; falling: the easiest one below
     const W = g.worldW;
-    const apex = g.py - (g.vy < 0 ? (g.vy * g.vy) / (2 * 980) : 0) + 40;
+    const G = 980 * (g.place.gravity || 1), apex = g.py - (g.vy < 0 ? (g.vy * g.vy) / (2 * G) : 0) + 40;
     const away = (p) => { let d = p.x - g.px; if (d > W / 2) d -= W + 60; else if (d < -W / 2) d += W + 60; return d; };
     const cands = g.platforms.filter((p) => p.type !== 'floor' && !p.crumbling && !p.away && p.y > apex && p.y > g.camY + 20 && (g.vy < 0 ? p.y < g.py + 200 : p.y > g.py));
-    const fallT = (p) => { const v = g.vy, h = p.y - g.py; return (-v + Math.sqrt(Math.max(0, v * v + 2 * 980 * h))) / 980; };
+    const fallT = (p) => { const v = g.vy, h = p.y - g.py; return (-v + Math.sqrt(Math.max(0, v * v + 2 * G * h))) / G; };
     const ok = cands.filter((p) => Math.abs(away(p)) < g.maxVx * fallT(p) * 0.85 + p.w * 0.4);
-    const tgt = (ok.length ? ok : cands).sort((a, b) => a.y - b.y)[0];
+    const tgt = (ok.length ? ok : cands).sort((a, b) => (b.help ? 1 : 0) - (a.help ? 1 : 0) || a.y - b.y)[0];
     const dx = tgt ? away(tgt) : 0;
     if (tgt && Math.abs(dx) > tgt.w * 0.2) g.down({ x: dx > 0 ? W - 10 : 10, y: 500 }); else g.up();
   },
