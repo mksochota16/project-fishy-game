@@ -1,4 +1,5 @@
 /** What tests/games-gallery.html shows for each game. */
+import { RELICS } from '../../src/data/abyss.js';
 import { start, step, trials, W } from './gameHarness.js';
 import { SharkEscape, PLACES, CAVE_M, PX_PER_M } from '../../src/minigames/sharkEscape.js';
 import { CurrentRush } from '../../src/minigames/currentRush.js';
@@ -137,8 +138,12 @@ export const SCENES = {
     for (const [z, n] of [[0.55, 'Reef'], [1.5, 'Galleon'], [2.5, 'Crystal caves'], [3.5, 'Temple'], [4.4, 'Abyss']]) show(n, at(z * 1500));
     const c = at(1.5 * 1500); const ch = c.chests[0]; c.y = ch.y; c.camY = ch.y - 405; c.x = Math.abs(ch.x - 150); c.x = ch.x < 900 ? 330 : 1618; c.keys = 1; c.bag = ['gem', 'idol']; show('Chest', c);
     const k = at(7000); k.y = 7130; k.camY = DEPTH - 810; k.x = 620; k.pops = []; k.kraken.wake = 0.4; show('Kraken asleep', k); k.kraken.wake = 1; k.vx = 500; k.updateKraken(0.01); show('Kraken awake', k);
+    const moon = (y, x = 974) => { const g = start(TreasureDive, 'stripe_dart', (st) => { st.abyss = { gear: { lantern: 3, bag: 3, fins: 3, decoy: 2 }, relics: ['key', 'conch'] }; }); g.startDive(); g.y = y; g.x = x; g.camY = y - 405; g.zone = 0; step(g, (q) => q.time > 1.2); return g; };
+    show('Hatch open', moon(7260, 600)); show('Hatch shut', (() => { const g = at(7100); g.x = 600; g.y = 7340; g.camY = DEPTH - 810; g.pops = []; g.swim(0.01); return g; })()); show('Drowned moon', moon(8300)); show('Moon floor', moon(8900));
+    { const l = moon(5000); l.lure = { x: l.x + 200, y: l.y, t: 5 }; step(l, (q) => q.time > 2.4); show('Decoy', l); }
+    { const f = start(TreasureDive, 'stripe_dart', (st) => { st.player.coins = 9000; st.abyss = { gear: { lantern: 3, decoy: 2 }, relics: RELICS.slice(0, 16).map((r) => r.id) }; }); show('Dock, two sets', f); }
     show('Low light', at(4000, 0.15));
-    for (const tier of [0, 1, 2, 3]) trials(TreasureDive, tier === 0 ? TEAM : ['stripe_dart'], 14, (g) => ({ deep: g.deepest / 40, chests: g.chests.filter((q) => q.open).length, relics: g.relics.length, lost: g.rescue }), (st) => { st.abyss = { gear: { lantern: tier, bag: tier, fins: tier } }; }).forEach((l) => log(`gear ${tier}: ${l}`));
+    for (const tier of [0, 1, 2, 3]) trials(TreasureDive, tier === 0 ? TEAM : ['stripe_dart'], 14, (g) => ({ deep: g.deepest / 40, chests: g.chests.filter((q) => q.open).length, relics: g.relics.length, task: g.taskDone ? 1 : 0, lost: g.rescue }), (st) => { st.abyss = { gear: { lantern: tier, bag: tier, fins: tier, decoy: tier } }; }).forEach((l) => log(`gear ${tier}: ${l}`));
   },
 
   race(show, log) {

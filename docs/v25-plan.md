@@ -89,7 +89,7 @@ Swipe feel, sound timing and fun still need the user's own playtest.
 - [x] Current rush (a beaten boss also gives a heart back)
 - [x] Big Gulp
 - [x] Reef Grand Prix
-- [ ] Abyss Expedition
+- [x] Abyss Expedition (the relic "Key to nowhere" opens the hatch)
 - [x] The Salty Snail
 - [ ] Splash Show
 - [ ] Pirate market

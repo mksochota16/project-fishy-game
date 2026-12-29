@@ -121,10 +121,11 @@ export const PILOTS = {
     if (g.phase === 'dock') { g.down({ x: g.worldW / 2, y: 800 }); return; }
     if (g.rescue || g.home) return;
     const back = g.y / (g.vmax * 0.8) + 9, up = g.light < back || (g.bag.length >= g.room && g.y > 5200);
+    if (g.decoys > 0 && !g.lure && g.foes.some((f) => f.kind !== 'moray' && Math.hypot(f.x - g.x, f.y - g.y) < 170)) { g.down({ ...g.button }); return; }
     let gx = g.worldW / 2, gy = -200;
     if (!up) {
       // nearest useful thing that is not far above
-      const val = (i) => (i.kind === 'key' || i.kind === 'relic' ? 60 : { shell: 5, glowstone: 10, coins: 16, gem: 24, idol: 36, goldNugget: 50, crown: 120 }[i.kind]);
+      const val = (i) => (i.kind === 'key' || i.kind === 'relic' ? 60 : { shell: 5, glowstone: 10, coins: 16, gem: 24, idol: 36, goldNugget: 50, moonpearl: 75, crown: 120 }[i.kind]);
       const low = g.bag.length >= g.room ? Math.min(...g.bag.map((k) => val({ kind: k }))) : 0;
       const c = [...g.items.filter((i) => !i.gone && val(i) > low), ...g.chests.filter((q) => !q.open && g.keys), ...g.plankton.filter((q) => !q.gone && g.light < g.lightMax - 8)]
         .filter((i) => i.y > g.y - 260 && i.y < 6700).sort((a, b) => Math.hypot(a.x - g.x, (a.y - g.y) * 0.8) - Math.hypot(b.x - g.x, (b.y - g.y) * 0.8))[0];

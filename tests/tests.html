@@ -71,8 +71,8 @@ import { HoopTraining, moveFor } from '../src/minigames/hoops.js';
 import { CatchFood, PERK_AT, canEat, isDanger, grow } from '../src/minigames/catchFood.js';
 import { ShellMemory, roundPlan, MAX_ROUNDS } from '../src/minigames/shellMemory.js';
 import { REEF_LEVELS, normalizeReef, reefOpen } from '../src/data/reefLevels.js';
-import { TreasureDive } from '../src/minigames/treasureDive.js';
-import { normalizeAbyss, buyGear, gearPrice, GEAR_PRICES } from '../src/data/abyss.js';
+import { DEPTH, TreasureDive } from '../src/minigames/treasureDive.js';
+import { RELICS, TASKS as DIVE_TASKS, fullSets, setOf, normalizeAbyss, buyGear, gearPrice, GEAR_PRICES } from '../src/data/abyss.js';
 import { FishRace } from '../src/minigames/race.js';
 import { TRACKS, TIMES, timeMedal, itemPool, CUPS, buildTrack, normalizeGp, ghostAt, LENGTH } from '../src/data/raceTracks.js';
 import { FeedingFrenzy, dishOf, canAdd } from '../src/minigames/feedingFrenzy.js';
@@ -1726,6 +1726,20 @@ test('Salty Snail: soup pot, sleepy and shy guests, streaks', () => {
   g.serve(0); assert(g.score === 0 && g.seats[0].awake, 'wakes up first'); g.serve(0); assert(g.score > 0 && g.streak === 1, 'then eats');
   g.takePot(); assert(!g.pot, 'pot empty'); g.seats[1].t = 6; g.serve(1); assert(g.plate.length === 1 && g.streak === 1, 'shut: nothing lost'); g.seats[1].t = 0; g.serve(1); assert(g.streak === 2, 'open');
   g.seats[2] = guest('fish', ['salad']); g.plate = ['juice']; g.serve(2); assert(g.streak === 0, 'a wrong dish ends the streak');
+});
+
+test('Abyss Expedition: the hatch, the drowned moon, sets, tasks and decoys', () => {
+  const dive = (relics, gear = {}) => { const g = startGame(TreasureDive, 'stripe_dart', (st) => { st.abyss = { gear, relics }; }); g.startDive(); g.foes = []; g.items = []; g.plankton = []; g.light = g.lightMax = 999; return g; };
+  const sink = (g, x) => { g.x = x; g.y = DEPTH - 300; for (let i = 0; i < 120; i++) { g.kraken.wake = 0; g.touch = { x, y: g.y - g.camY + 260 }; g.update(0.03, i * 0.03); } return g.y; };
+  assert(sink(dive([]), 584) <= DEPTH - 40, 'shut without the key');
+  const g = dive(['key']); assert(sink(g, g.hatchX) > DEPTH + 300 && g.sawMoon, 'open with the key');
+  assert(sink(dive(['key']), 1100) <= DEPTH - 40, 'solid floor beside the hatch');
+  g.touch = null; for (let i = 0; i < 260 && g.y > DEPTH - 200; i++) { g.kraken.wake = 0; g.touch = { x: g.hatchX, y: g.y - g.camY - 260 }; g.update(0.03, 0); } assert(g.y < DEPTH - 100, 'and back up');
+  const all = RELICS.map((r) => r.id); assert(all.length === 24 && new Set(all).size === 24 && fullSets(all).length === 4 && fullSets(all.slice(0, 11)).length === 1, 'sets of six');
+  assert(dive([]).missing(3).every((r) => setOf(r.id) < 3) && dive([]).missing(5).every((r) => setOf(r.id) === 3), 'the moon set is only in the moon');
+  const b = dive(all.slice(0, 18), { bag: 1, decoy: 1 }); assert(b.room === 9 && b.vmax > dive([]).vmax, 'bonuses');
+  b.down({ ...b.button }); assert(b.lure && b.decoys === 0, 'decoy out'); b.foes = [{ kind: 'jelly', x: b.x, y: b.y, y0: b.y, vx: 1, ph: 0 }]; b.updateFoes(0.03, 0); assert(b.bumps === 0, 'foes look away'); b.lure = null; b.updateFoes(0.03, 0); assert(b.bumps === 1, 'and back');
+  const k = dive([]); k.task = DIVE_TASKS.find((t) => t.id === 'gems'); k.bag = ['gem', 'gem', 'gem']; k.deepest = 900; k.y = 30; k.update(0.03, 0); assert(k.taskDone && k.coinBonus() === 24 + 40, `task pays ${k.coinBonus()}`);
 });
 
 test('tanks: any level can buy one', () => {

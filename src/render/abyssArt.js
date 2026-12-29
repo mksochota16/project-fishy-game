@@ -2,6 +2,7 @@
 import { TAU, mixHex } from '../core/util.js';
 import { WORLD_H } from './background.js';
 import { circle, fillEll, eye } from './fishKit.js';
+import { drawDecoy } from './runnerArt.js';
 import { drawTreasure } from '../sim/treasures.js';
 import { ZONE_H } from '../data/abyss.js';
 
@@ -12,16 +13,17 @@ export const ZONE_LOOK = [
   { water: ['#3a4f9a', '#33307a'], wall: '#3d3570', edge: '#6a5cb8' },
   { water: ['#235a5c', '#123a45'], wall: '#4b5a4a', edge: '#7a8a68' },
   { water: ['#0d2440', '#040a18'], wall: '#101a2c', edge: '#26395a' },
+  { water: ['#1a2760', '#3f3288'], wall: '#7d789c', edge: '#d6d1f0' },
 ];
 
 /** Water and far shapes; cam is the world y at the top of the screen. */
-export function drawAbyssBack(ctx, W, cam, t) {
-  const at = (y) => { const z = Math.max(0, Math.min(ZONE_LOOK.length - 0.001, y / ZONE_H)), i = Math.floor(z), k = z - i, a = ZONE_LOOK[i].water, b = ZONE_LOOK[Math.min(4, i + 1)].water; return k < 0.8 ? mixHex(a[0], a[1], k / 0.8) : mixHex(a[1], b[0], (k - 0.8) / 0.2); };
+export function drawAbyssBack(ctx, W, cam, t, zones = 5) {
+  const at = (y) => { const z = Math.max(0, Math.min(zones - 0.001, y / ZONE_H)), i = Math.floor(z), k = z - i, a = ZONE_LOOK[i].water, b = ZONE_LOOK[Math.min(zones - 1, i + 1)].water; return k < 0.8 ? mixHex(a[0], a[1], k / 0.8) : mixHex(a[1], b[0], (k - 0.8) / 0.2); };
   const g = ctx.createLinearGradient(0, 0, 0, WORLD_H); g.addColorStop(0, at(cam)); g.addColorStop(1, at(cam + WORLD_H));
   ctx.fillStyle = g; ctx.fillRect(-2, -2, W + 4, WORLD_H + 4);
   ctx.save(); ctx.translate(0, -cam * 0.6);
   // one big shape per zone, at 60% of the scroll speed
-  ZONE_LOOK.forEach((look, i) => {
+  ZONE_LOOK.slice(0, zones).forEach((look, i) => {
     const y = (i + 0.55) * ZONE_H * 0.6 + 260;
     if (y < cam * 0.6 - 700 || y > cam * 0.6 + WORLD_H + 700) return;
     ctx.save(); ctx.translate(W / 2, y); ctx.globalAlpha = 0.3; ctx.fillStyle = look.edge; ctx.strokeStyle = look.edge; ctx.lineCap = 'round';
@@ -29,6 +31,7 @@ export function drawAbyssBack(ctx, W, cam, t) {
     if (i === 1) { ctx.rotate(-0.12); ctx.beginPath(); ctx.moveTo(-520, 40); ctx.lineTo(560, 40); ctx.quadraticCurveTo(470, 300, 220, 320); ctx.lineTo(-300, 320); ctx.quadraticCurveTo(-480, 240, -520, 40); ctx.fill(); ctx.fillRect(-240, -420, 26, 470); ctx.fillRect(150, -330, 26, 380); ctx.beginPath(); ctx.moveTo(-210, -390); ctx.quadraticCurveTo(-30, -230, -210, -70); ctx.fill(); }
     if (i === 2) for (let k = -4; k <= 4; k++) { ctx.beginPath(); const h = 240 + hash(k + 9) * 330; ctx.moveTo(k * 140 - 60, 320); ctx.lineTo(k * 140 + k * 14, 320 - h); ctx.lineTo(k * 140 + 60, 320); ctx.fill(); }
     if (i === 3) { for (let k = -3; k <= 3; k++) { ctx.fillRect(k * 170 - 34, -120, 68, 440); ctx.fillRect(k * 170 - 50, -140, 100, 30); } ctx.beginPath(); ctx.moveTo(-640, -140); ctx.lineTo(0, -330); ctx.lineTo(640, -140); ctx.fill(); }
+    if (i === 5) { ctx.globalAlpha = 0.55; circle(ctx, '#e9e4ff', 0, 60, 330); for (const [a, b, r] of [[-120, -30, 62], [110, 130, 80], [60, -120, 44], [-90, 200, 50]]) circle(ctx, '#bdb4e6', a, b, r); ctx.globalAlpha = 0.9; for (let k = 0; k < 30; k++) circle(ctx, '#ffffff', (hash(k, 7) - 0.5) * W, (hash(k, 8) - 0.5) * 1100, 2 + hash(k, 9) * 3 * (0.7 + 0.3 * Math.sin(t * 3 + k))); }
     if (i === 4) for (let k = 0; k < 26; k++) circle(ctx, k % 3 ? '#4a7fd0' : '#7ff0d8', (hash(k) - 0.5) * W, (hash(k, 1) - 0.5) * 900, 4 + Math.sin(t * 2 + k) * 2);
     ctx.restore();
   });
@@ -41,7 +44,7 @@ export function drawAbyssWalls(ctx, W, walls, cam, t) {
   for (const side of [-1, 1]) {
     const X = (i) => (side < 0 ? walls[i].l : W - walls[i].r), out = side < 0 ? -10 : W + 10;
     for (let i = y0; i < y1; i++) {
-      const look = ZONE_LOOK[Math.min(4, Math.floor(i * 100 / ZONE_H))];
+      const look = ZONE_LOOK[Math.min(5, Math.floor(i * 100 / ZONE_H))];
       ctx.fillStyle = look.wall; ctx.beginPath(); ctx.moveTo(out, i * 100 - 1); ctx.lineTo(X(i), i * 100 - 1); ctx.lineTo(X(i + 1), i * 100 + 101); ctx.lineTo(out, i * 100 + 101); ctx.fill();
       ctx.strokeStyle = look.edge; ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(i), i * 100); ctx.lineTo(X(i + 1), i * 100 + 100); ctx.stroke();
     }
@@ -59,7 +62,16 @@ export function drawAbyssWalls(ctx, W, walls, cam, t) {
   }
 }
 
+/** The hatch in the kraken's floor; `half` is half its width. */
+export function drawHatch(ctx, x, y, half, open, t) {
+  ctx.fillStyle = '#6a7488'; ctx.fillRect(x - half - 22, y - 12, 26, 102); ctx.fillRect(x + half - 4, y - 12, 26, 102);
+  if (open) { const g = ctx.createLinearGradient(0, y - 230, 0, y + 90); g.addColorStop(0, 'rgba(214,205,255,0)'); g.addColorStop(1, `rgba(214,205,255,${0.6 + Math.sin(t * 2) * 0.08})`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - half, y + 90); ctx.lineTo(x + half, y + 90); ctx.lineTo(x + half + 60, y - 230); ctx.lineTo(x - half - 60, y - 230); ctx.fill(); return; }
+  ctx.fillStyle = '#4d576b'; ctx.fillRect(x - half, y - 6, half * 2, 30); ctx.fillStyle = '#8a95ab'; for (let i = 0; i < 6; i++) circle(ctx, '#8a95ab', x - half + 22 + i * (half * 2 - 44) / 5, y + 8, 5);
+  circle(ctx, '#c9a2ff', x, y - 4, 24 + Math.sin(t * 2) * 2); circle(ctx, '#241540', x, y - 8, 8); ctx.fillStyle = '#241540'; ctx.fillRect(x - 4, y - 6, 8, 16);
+}
+
 export function drawLoot(ctx, kind, x, y, s, t) {
+  if (kind === 'moonpearl') { circle(ctx, 'rgba(214,205,255,0.4)', x, y, (21 + Math.sin(t * 4) * 2) * s); circle(ctx, '#f4f0ff', x, y, 14 * s); circle(ctx, '#c9bdf5', x + 4 * s, y + 4 * s, 7 * s); circle(ctx, '#ffffff', x - 5 * s, y - 5 * s, 4 * s); return; }
   if (kind === 'coins') { for (const [a, b] of [[-11, 5], [11, 5], [0, -6]]) drawTreasure(ctx, 'coin', x + a * s, y + b * s, s * 0.8, t); return; }
   if (kind !== 'idol' && kind !== 'crown') { drawTreasure(ctx, kind, x, y, s, t); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
@@ -88,6 +100,18 @@ export function drawRelic(ctx, id, x, y, s, t, dark = false) {
   const c = (hex) => (dark ? '#31546b' : hex), E = (hex, a, b, r1, r2, q) => fillEll(ctx, c(hex), a, b, r1, r2, q), C = (hex, a, b, r) => circle(ctx, c(hex), a, b, r);
   const L = (hex, w, ...p) => { ctx.strokeStyle = c(hex); ctx.lineWidth = w; ctx.beginPath(); p.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.stroke(); };
   const P = (hex, ...p) => { ctx.fillStyle = c(hex); ctx.beginPath(); p.forEach(([a, b]) => ctx.lineTo(a, b)); ctx.closePath(); ctx.fill(); };
+  if (id === 'bell') { P('#e0a63a', [-8, -22], [8, -22], [18, 12], [25, 18], [-25, 18], [-18, 12]); C('#a87410', 0, 23, 6); C('#e0a63a', 0, -25, 6); }
+  if (id === 'lamp') { E('#ffc93d', -2, 6, 23, 12); P('#ffc93d', [14, 4], [32, -10], [24, 10]); C('#ffc93d', -4, -9, 7); ctx.strokeStyle = c('#c98a2b'); ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(-24, 4, 9, 1.2, 5); ctx.stroke(); E('#a87410', -2, 21, 14, 5); }
+  if (id === 'mirror') { E('#c98a2b', 0, -7, 19, 22); E('#bfefff', 0, -7, 14, 17); L('#c98a2b', 9, [0, 14], [0, 29]); L('#ffffff', 3, [-6, -11], [3, -19]); }
+  if (id === 'dice') { P('#ffffff', [-24, -6], [-2, -14], [8, 8], [-14, 18]); P('#ffd6d6', [6, -20], [26, -14], [21, 7], [1, 1]); for (const [a, b] of [[-14, -2], [-4, 6], [11, -11], [17, -5]]) C('#d8503f', a, b, 3); }
+  if (id === 'flute') { L('#f0e4cc', 13, [-26, 14], [26, -14]); for (const q of [-10, 2, 14]) C('#7a6240', q, -q * 0.54, 3); }
+  if (id === 'shellphone') { E('#ff9fb8', 0, 0, 19, 27); E('#ffe0e8', 0, -9, 12, 10); for (let i = 0; i < 6; i++) C('#b8506f', (i % 3 - 1) * 9, 8 + Math.floor(i / 3) * 9, 3); }
+  if (id === 'moonstone') { C('#cfe0ff', 0, 0, 23); C('#ffffff', -7, -8, 7); ctx.strokeStyle = c('#8fa8f0'); ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(2, 2, 14, -0.8, 1.6); ctx.stroke(); }
+  if (id === 'comet') { P('#bfe6f5', [-19, -18], [19, -18], [22, 26], [-22, 26]); C('#ffe26b', 5, 9, 9); L('#ffe26b', 5, [0, 4], [-12, -9]); ctx.fillStyle = c('#a9743f'); ctx.fillRect(-15, -28, 30, 10); }
+  if (id === 'rocket') { P('#e2574c', [0, -29], [12, -8], [12, 14], [-12, 14], [-12, -8]); P('#8fa3b5', [-12, 4], [-23, 20], [-12, 16]); P('#8fa3b5', [12, 4], [23, 20], [12, 16]); C('#bfefff', 0, -5, 6); P('#ffc93d', [-7, 16], [7, 16], [0, 29]); }
+  if (id === 'owl') { E('#c5d0dc', 0, 3, 20, 24); P('#c5d0dc', [-18, -12], [-15, -28], [-4, -18]); P('#c5d0dc', [18, -12], [15, -28], [4, -18]); C('#ffffff', -8, -7, 8); C('#ffffff', 8, -7, 8); C('#26303d', -8, -7, 4); C('#26303d', 8, -7, 4); P('#ffb03d', [-4, 0], [4, 0], [0, 8]); }
+  if (id === 'hourglass') { P('#bfe6f5', [-15, -22], [15, -22], [2, 0], [15, 22], [-15, 22], [-2, 0]); P('#ffc93d', [-9, 20], [9, 20], [0, 8]); L('#a9743f', 7, [-19, -25], [19, -25]); L('#a9743f', 7, [-19, 25], [19, 25]); }
+  if (id === 'crownlet') { P('#d9d2ff', [-24, 16], [-27, -14], [-12, 0], [0, -24], [12, 0], [27, -14], [24, 16]); C('#8f7dff', 0, 6, 6); C('#ffffff', 0, -24, 5); C('#ffffff', -27, -14, 4); C('#ffffff', 27, -14, 4); }
   if (id === 'conch') { E('#ffb08a', 0, 0, 27, 18, -0.4); E('#ffe0cc', 9, 3, 12, 8, -0.4); C('#ff8f6b', -20, 10, 8); }
   if (id === 'compass') { C('#c98a2b', 0, 0, 26); C('#fff6df', 0, 0, 20); P('#e2574c', [0, -16], [5, 0], [-5, 0]); P('#3f6fb0', [0, 16], [5, 0], [-5, 0]); }
   if (id === 'mask') { E('#4fb58a', 0, 0, 22, 28); E('#1f4a3a', -8, -6, 5, 7); E('#1f4a3a', 8, -6, 5, 7); ctx.strokeStyle = c('#1f4a3a'); ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 6, 10, 0.2, Math.PI - 0.2); ctx.stroke(); }
@@ -123,6 +147,7 @@ export function drawKraken(ctx, x, floor, wake, awake, t) {
 export function drawGear(ctx, id, x, y, tier, t) {
   ctx.save(); ctx.translate(x, y);
   if (id === 'lantern') { circle(ctx, `rgba(255,230,130,${0.25 + tier * 0.1})`, 0, 8, 60 + tier * 12 + Math.sin(t * 4) * 3); ctx.fillStyle = '#4a5a68'; ctx.fillRect(-28, -40, 56, 13); ctx.fillRect(-32, 44, 64, 13); ctx.fillStyle = '#ffe58a'; ctx.fillRect(-23, -27, 46, 71); circle(ctx, '#fff8d8', 0, 12, 13); ctx.strokeStyle = '#4a5a68'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, -42, 20, Math.PI, 0); ctx.stroke(); }
+  else if (id === 'decoy') { if (!tier) ctx.globalAlpha = 0.55; for (let i = Math.max(1, tier) - 1; i >= 0; i--) drawDecoy(ctx, (i - (Math.max(1, tier) - 1) / 2) * 62, i % 2 ? 16 : 4, 1.05, t + i); }
   else if (id === 'bag') { const s = 1 + tier * 0.1; ctx.scale(s, s); ctx.fillStyle = '#b5793f'; ctx.beginPath(); ctx.moveTo(-22, -26); ctx.quadraticCurveTo(-66, 40, -30, 54); ctx.lineTo(30, 54); ctx.quadraticCurveTo(66, 40, 22, -26); ctx.fill(); ctx.fillStyle = '#ffd23f'; ctx.fillRect(-25, -30, 50, 10); ctx.fillStyle = '#96612f'; ctx.beginPath(); ctx.moveTo(-22, -30); ctx.lineTo(-34, -50); ctx.lineTo(0, -40); ctx.lineTo(34, -50); ctx.lineTo(22, -30); ctx.fill(); }
   else for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * 27, 0); ctx.rotate(s * 0.15); ctx.fillStyle = ['#5fb6ff', '#4fc7a4', '#ffa63d', '#ff5d8f'][tier]; ctx.beginPath(); ctx.moveTo(-12, -44); ctx.lineTo(12, -44); ctx.lineTo(27, 50); ctx.quadraticCurveTo(0, 36, -27, 50); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(0, 34); ctx.stroke(); ctx.restore(); }
   ctx.restore();
