@@ -27,7 +27,8 @@ export class FoodSystem {
 
   /** Drop a small pinch of food at world position (x, y). Returns number dropped. */
   /** `auto`: dropped by a helper, so it never counts as overfeeding when it rots. */
-  drop(x, y, type = 'flakes', count = 3, auto = false) {
+  /** `glide`: x to drift to along the surface before sinking (from the auto-feeder). */
+  drop(x, y, type = 'flakes', count = 3, auto = false, glide = null) {
     const def = FOODS[type];
     let n = 0;
     for (let i = 0; i < count && this.items.length < MAX_FOOD; i++) {
@@ -50,6 +51,7 @@ export class FoodSystem {
         restY: SAND_Y - 2 + rand(0, 16),
         landed: false,
         auto,
+        glide: glide === null ? null : glide + rand(-50, 50),
         life: LIFE_ON_SAND,
         age: 0,
       });
@@ -67,7 +69,10 @@ export class FoodSystem {
     for (let i = this.items.length - 1; i >= 0; i--) {
       const f = this.items[i];
       f.age += dt;
-      if (!f.landed) {
+      if (f.glide !== null) {
+        f.x = damp(f.x, f.glide, 2.4, dt); f.y += 9 * dt; f.rot += f.vr * dt;
+        if (Math.abs(f.x - f.glide) < 40) f.glide = null;
+      } else if (!f.landed) {
         f.vy = damp(f.vy, f.sink, 1.5, dt);
         f.vx = damp(f.vx, Math.sin(t * 1.8 + f.ph) * 10, 1.2, dt);
         f.x += f.vx * dt;

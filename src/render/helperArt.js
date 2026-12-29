@@ -223,6 +223,25 @@ export function drawNurse(ctx, t, a = {}) {
 }
 
 /** Hang-on-back filter at the top edge with an intake tube and an outflow of bubbles. */
+/** Auto-feeder: an orange hopper hanging from the top. `shake` 0..0.8 while it feeds; `slides` shows its rail. */
+export function drawFeeder(ctx, t, { shake = 0, slides = false, w = 0, x = 0 } = {}) {
+  if (slides) { ctx.fillStyle = 'rgba(92,127,149,0.55)'; ctx.fillRect(-x, 6, w, 7); }
+  const k = Math.min(1, shake * 3);
+  ctx.fillStyle = '#5c7f95'; ctx.fillRect(-5, 0, 10, 26);
+  ctx.save();
+  ctx.translate(0, 24); ctx.rotate(Math.sin(t * 42) * 0.09 * k);
+  ctx.fillStyle = '#ff9a3c'; rrPath(ctx, -40, 0, 80, 56, 12); ctx.fill();
+  ctx.fillStyle = '#e67d22'; ctx.beginPath(); ctx.moveTo(-26, 55); ctx.lineTo(26, 55); ctx.lineTo(13, 74); ctx.lineTo(-13, 74); ctx.closePath(); ctx.fill();
+  // window with the food inside
+  ctx.fillStyle = '#fff1d6'; rrPath(ctx, -28, 9, 56, 30, 8); ctx.fill();
+  const c = ['#e8833a', '#f2b14a', '#d8602f'];
+  for (let i = 0; i < 9; i++) fillEll(ctx, c[i % 3], -20 + (i % 5) * 10, 33 - Math.floor(i / 5) * 7 + Math.sin(t * 40 + i * 2) * 1.5 * k, 5, 3.6);
+  fillEll(ctx, k > 0 ? '#9fe36b' : '#ffe08a', 31, 47, 4, 4);
+  // the flap opens while it feeds
+  ctx.fillStyle = '#5c7f95'; ctx.save(); ctx.translate(-13, 74); ctx.rotate(k * 1.1); ctx.fillRect(0, 0, 26, 5); ctx.restore();
+  ctx.restore();
+}
+
 export function drawFilter(ctx, t) {
   // intake tube
   ctx.fillStyle = 'rgba(200,230,240,0.55)';

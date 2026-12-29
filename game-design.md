@@ -425,3 +425,11 @@ Eight new activities, all available from level 1 (existing unlock levels are unc
 - The new looks are inherited and mutate like the others. Stats are unchanged. Fish from v25 keep stats and family; new genes come from their id. New genes are only ever added at the end of the list in `src/sim/genes.js`.
 - The fish panel names the shading and the clearest other looks, five at most.
 - **Shark escape walls:** all three lanes can be blocked, with one golden ring to dash through. The dash is always ready when a wall comes near, there is 50% more room before it, and a "Dash!" arrow shows the lane.
+
+## Clear differences and a visible auto-feeder (December 2026, v28)
+**This section overrides the v26 notes above where they differ.** The plan is in `docs/v28-plan.md`.
+- **Looks are stretched when shown** (`traits()` in `src/sim/genes.js`), because averages of two gene copies land near the middle. Limits: eyes 25%, fins and tail 45%, size 22%, shape 16%, body colour 30°, fin colour 70°, belly colour 50°. A fish's needs depend on its species' size, not on its size gene.
+- **Markings:** about 3 in 4 shop fish have one: coloured belly, coloured back, two-tone body, or stripes. Stripes inherit their number (2 to 8), width, spread and strength.
+- **Marking colours:** light, deep, cream, gold, orange, pink, turquoise, blue, violet, dark. If the inherited colour would hardly show on a fish, the next one that does is drawn; the panel names the drawn colour. Large dark areas are not used on bright fish.
+- **Never dots or blotches.** A species' own dots only turn with the body colour.
+- **Auto-feeder:** hangs in the tank and shakes when it feeds. It feeds from hunger 35, the hungriest first and as much as they need (24 pieces a check at most). With the smart timer it slides to each hungry fish. Treats from the bag: one portion every 2 minutes at most. Its shop card shows when it last fed.

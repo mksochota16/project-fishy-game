@@ -395,6 +395,7 @@ export function renderHelpersTab(panel) {
         tierEl.textContent = lockedLvl ? `Unlocks at level ${h.tiers[0].level}`
           : owned ? `${h.tiers.length > 1 ? `Tier ${owned}: ` : ''}${h.tiers[owned - 1].effect}${next ? ` · Next: ${next.effect.toLowerCase()} (level ${next.level})` : ''}`
             : h.tiers[0].effect;
+        if (h.id === 'feeder' && hs.feederStatus()) tierEl.textContent += ` · ${hs.feederStatus()}`;
         sw.hidden = !owned;
         const rec = hs.rec(h.id);
         cb.checked = !!rec?.on;

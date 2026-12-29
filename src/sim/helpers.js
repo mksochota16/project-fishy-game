@@ -9,16 +9,19 @@ import { rand, pick } from '../core/rng.js';
 import { TAU, clamp, damp } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
 import { SWIM_TOP } from './behaviour.js';
-import { HUNGRY_AT } from './fish.js';
+import { formatDuration } from './fish.js';
 import { addFun } from './happiness.js';
 import { breedStatus, readyPartners } from './breeding.js';
 import { fishCapacity } from '../data/economy.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { PREMIUM_BY_ID } from '../data/upgrades.js';
-import { drawCrab, drawSnail, drawShrimp, drawOctopus, drawNurse, drawFilter, drawDiver, drawWarmGlow, drawLampGlow } from '../render/helperArt.js';
+import { drawCrab, drawSnail, drawShrimp, drawOctopus, drawNurse, drawFilter, drawFeeder, drawDiver, drawWarmGlow, drawLampGlow } from '../render/helperArt.js';
 import { drawTreasure } from './treasures.js';
 
 const XP_HELPER = 10;
+/** Auto-feeder: feeds from this hunger on (fish above 50 are too hungry to breed), pieces per check, seconds between treats. */
+export const FEED_FROM = 35;
+const FEED_MOST = 24, TREAT_EVERY = 120, FLAKE = 14, FEEDER_Y = 112;
 
 export class HelperSystem {
   constructor(game) {
@@ -28,7 +31,9 @@ export class HelperSystem {
     game.drawBehindFish.unshift((ctx, t) => this.drawBehind(ctx, t)); // under the eggs
     game.drawAboveFish.push((ctx, t) => this.drawAbove(ctx, t));
     game.drawOnGlass.push((ctx, t) => this.drawGlass(ctx, t));
-    this.feederTimer = 8;
+    this.feederTimer = 3;
+    this.feeder = { x: null, shake: 0, jobs: [], fedAt: 0, treatT: 0 };
+    game.events.on('state:loaded', () => { this.feederTimer = 3; this.feeder.jobs = []; this.feeder.fedAt = 0; });
     this.crab = { x: 300, dir: 1, walk: 0, target: null, pause: 0, blink: 0 };
     this.snail = { x: 500, y: 300, tx: 500, ty: 300, ang: 0, wipeT: 0 };
     this.shrimp = { x: 200, y: 600, vx: 0, target: null, stay: 0, timer: 5, flick: 0, facing: 1 };
@@ -135,29 +140,64 @@ export class HelperSystem {
     }
   }
 
+  /** Where the feeder hangs when it is not sliding: left of the filter, clear of the buttons. */
+  feederHome() { return this.game.renderer.worldW - 480; }
+
   updateFeeder(dt) {
-    const def = this.tierDef('feeder');
-    if (!def) return;
+    const def = this.tierDef('feeder'), fd = this.feeder;
+    if (!def) { fd.jobs = []; return; }
+    const home = this.feederHome(), job = fd.jobs[0];
+    fd.x ??= home;
+    fd.shake = Math.max(0, fd.shake - dt);
+    fd.treatT = Math.max(0, fd.treatT - dt);
+    // with the smart timer it slides to each hungry fish in turn
+    const to = job && job.slide ? job.x : home;
+    fd.x += clamp(to - fd.x, -900 * dt, 900 * dt);
+    if (job && Math.abs(to - fd.x) < 5) { fd.jobs.shift(); this.dropFrom(job); }
     this.feederTimer -= dt;
     if (this.feederTimer > 0) return;
     this.feederTimer = def.every;
-    const game = this.game, st = this.state;
-    const hungry = st.fish.filter((f) => f.hunger >= HUNGRY_AT - 10);
-    if (!hungry.length || game.food.items.length > 10) return;
-    // tier 2 can hand out a treat from the bag instead of flakes
-    let type = 'flakes';
-    if (this.tier('feeder') >= 2 && this.opt('feeder', 'premium')) {
+    this.planFeeding();
+  }
+
+  /** Decide who gets food now: the hungriest first, as much as they need. */
+  planFeeding() {
+    const game = this.game, st = this.state, fd = this.feeder, w = game.renderer.worldW;
+    const hungry = st.fish.filter((f) => f.hunger >= FEED_FROM).sort((a, b) => b.hunger - a.hunger);
+    if (!hungry.length) return;
+    // food still sinking counts as given; what lies on the sand doesn't
+    let left = FEED_MOST - (game.food.items || []).filter((p) => !p.landed).length;
+    const slide = this.tier('timer') > 0;
+    let treat = null;
+    if (this.tier('feeder') >= 2 && this.opt('feeder', 'premium') && fd.treatT <= 0) {
       const have = Object.keys(st.foods || {}).filter((k) => st.foods[k] > 0 && PREMIUM_BY_ID[k]);
-      if (have.length && game.tank.usePortion(have[0])) type = have[0];
+      if (have.length && game.tank.usePortion(have[0])) { treat = have[0]; fd.treatT = TREAT_EVERY; }
     }
-    const w = game.renderer.worldW;
-    if (this.tier('timer')) {
-      for (const f of hungry.slice(0, 5)) game.food.drop(clamp(f.m.x, 40, w - 40), 40, type, type === 'flakes' ? 2 : 1, true);
-    } else {
-      const n = Math.min(4, Math.ceil(hungry.length / 2) + 1);
-      for (let i = 0; i < n; i++) game.food.drop(w * (0.15 + Math.random() * 0.7), 40, type, type === 'flakes' ? 3 : 1, true);
+    fd.jobs = [];
+    for (const f of hungry) {
+      if (left <= 0) break;
+      const n = Math.min(left, treat ? 2 : Math.ceil((f.hunger - 8) / FLAKE)), x = clamp(f.m?.x ?? w / 2, 60, w - 60);
+      left -= n;
+      fd.jobs.push({ x, n, slide, type: treat && fd.jobs.length < 3 ? treat : 'flakes' });
     }
+    if (!fd.jobs.length) return;
+    fd.fedAt = Date.now();
+    if (!slide) { for (const j of fd.jobs) this.dropFrom(j); fd.jobs = []; }
     game.events.emit('autofeeder:fed', hungry.length);
+  }
+
+  dropFrom(job) {
+    const fd = this.feeder;
+    fd.shake = 0.8;
+    this.game.food.drop(fd.x ?? this.feederHome(), FEEDER_Y, job.type, job.n, true, job.slide ? null : job.x);
+  }
+
+  /** What the shop card says about the feeder right now, or ''. */
+  feederStatus() {
+    if (!this.tier('feeder')) return '';
+    const worst = Math.max(0, ...this.state.fish.map((f) => f.hunger)), ago = (Date.now() - this.feeder.fedAt) / 1000;
+    if (worst < FEED_FROM) return 'Everyone is full';
+    return this.feeder.fedAt ? (ago < 60 ? 'Fed just now' : `Last fed ${formatDuration(ago)} ago`) : 'About to feed';
   }
 
   updateCrab(dt, t) {
@@ -366,6 +406,9 @@ export class HelperSystem {
     if (inc) for (const e of this.state.eggs) drawWarmGlow(ctx, e.xf * w, e.y, t, inc);
     if (this.tier('filter')) {
       ctx.save(); ctx.translate(w - 270, 26); ctx.scale(1.2, 1.2); drawFilter(ctx, t); ctx.restore();
+    }
+    if (this.tier('feeder')) {
+      ctx.save(); ctx.translate(this.feeder.x ?? this.feederHome(), 0); drawFeeder(ctx, t, { shake: this.feeder.shake, slides: this.tier('timer') > 0, w, x: this.feeder.x ?? this.feederHome() }); ctx.restore();
     }
     if (this.tier('bubbler')) {
       ctx.save(); ctx.translate(this.diverX(), SAND_Y + 2); ctx.scale(1.3, 1.3); drawDiver(ctx, t, { puff: this.bubbler.puff }); ctx.restore();

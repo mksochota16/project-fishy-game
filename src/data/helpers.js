@@ -58,10 +58,10 @@ export const HELPERS = [
   // ---------- machines ----------
   {
     id: 'feeder', group: 'machine', name: 'Auto-feeder',
-    desc: 'Drops basic flakes when your fish get hungry.',
+    desc: 'Hangs in the tank and drops basic flakes before your fish get hungry. Fish in your other tanks don\'t get hungry while you are away.',
     options: [{ id: 'premium', label: 'Use treats from the bag first (tier 2)', tier: 2 }],
     tiers: [
-      { price: { coins: 600 }, level: 8, effect: 'Feeds hungry fish', every: 20 },
+      { price: { coins: 600 }, level: 8, effect: 'Checks every 20 seconds', every: 20 },
       { price: { coins: 1500, pearls: 5 }, level: 17, effect: 'Checks twice as often, can use treats', every: 10 },
       { price: { coins: 4500, pearls: 22 }, level: 44, effect: 'Checks every 5 seconds', every: 5 },
     ],
@@ -105,7 +105,7 @@ export const HELPERS = [
   // ---------- gadgets ----------
   {
     id: 'timer', group: 'gadget', name: 'Smart food timer',
-    desc: 'Makes the auto-feeder drop food right above the fish that are hungry, and only for them.',
+    desc: 'Lets the auto-feeder slide along the top and drop food right above the hungriest fish.',
     needs: 'feeder',
     tiers: [{ price: { coins: 500 }, level: 11, effect: 'Aimed feeding' }],
   },

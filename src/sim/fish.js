@@ -90,7 +90,8 @@ export const drawSize = (f) => fishSize(f) * FISH_SCALE;
 
 /** Bigger fish get hungry and starve faster: ×0.75 (smallest) … ×1.25 (largest). */
 export function sizeFactor(f) {
-  const s = clamp((fishSize(f) - MIN_SIZE) / (MAX_SIZE - MIN_SIZE), 0, 1);
+  // the species counts, not the fish's own size gene: looks don't change its needs
+  const s = clamp((fishSize(f) / (1 + traits(f).size / 100) - MIN_SIZE) / (MAX_SIZE - MIN_SIZE), 0, 1);
   return 0.75 + 0.5 * s;
 }
 

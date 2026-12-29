@@ -3,7 +3,7 @@
  * `silhouette` draws a mystery shape for species not yet unlocked/discovered.
  */
 import { FISH_ART, FISH_BOUNDS, paletteFor } from '../render/fishArt.js';
-import { fishPalette, paintFish } from '../render/geneArt.js';
+import { fishPalette, paintFish, portraitFit } from '../render/geneArt.js';
 import { drawTreasure } from '../sim/treasures.js';
 import { DECOR_ART } from '../render/decorArt.js';
 import { THEMES } from '../render/background.js';
@@ -32,6 +32,7 @@ export function drawPortrait(canvas, species, { variant = 'base', morph = 0, shi
   const b = FISH_BOUNDS[species.art] || { rx: 50, ry: 35 };
   const k = Math.min((w * fill) / (2 * b.rx), (h * fill) / (2 * b.ry));
   g.setTransform(k, 0, 0, k, w / 2, h / 2);
+  if (fish) { const fit = portraitFit(fish); g.scale(fit.k, fit.k); g.translate(fit.dx, 0); }
   let pal = fish ? fishPalette(species, fish).pal : paletteFor(species, morph, shiny);
   if (sil) pal = silhouette(pal, 'rgba(20,90,120,0.55)');
   if (anim) {

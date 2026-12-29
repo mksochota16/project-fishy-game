@@ -5,7 +5,7 @@ import { LESSON, TREAT, lessonPrice, treatPrice, lessonBlocked, treatBlocked, gi
 import { priceHtml } from './shopTabs.js';
 import { fishStats, statBarsHtml, STAT_NAMES } from '../data/stats.js';
 import { traits, features, STAT_GENES } from '../sim/genes.js';
-import { fishPalette, paintFish } from '../render/geneArt.js';
+import { fishPalette, paintFish, portraitFit, markColour } from '../render/geneArt.js';
 import { ICONS, moodFace } from './icons.js';
 import { DECOR_BY_TYPE } from '../data/decor.js';
 import { FOODS } from '../sim/food.js';
@@ -240,6 +240,7 @@ export class FishPanel {
     // portrait shows the fish at a readable size, scaled a little by its stage
     const k = 1.25 * (0.75 + 0.25 * Math.min(1, f.growth / BABY_END));
     g.setTransform(k, 0, 0, k, c.width / 2 + 4, c.height / 2);
+    const fit = portraitFit(f); g.scale(fit.k, fit.k); g.translate(fit.dx, 0);
     paintFish(g, sp, fishPalette(sp, f).pal, { tail: 0.15, fin: 0.5, blink: 0, t: 0, sad: 0 }, f);
   }
 
@@ -258,7 +259,7 @@ export class FishPanel {
     title.className = 'gene-title';
     title.textContent = kin ? `Child of ${kin[0]} and ${kin[1]}` : 'One of a kind';
     el.append(title);
-    for (const x of features(f)) line(x.text[0].toUpperCase() + x.text.slice(1), x.from, x.mut);
+    for (const x of features(f, markColour(speciesOf(f), f))) line(x.text[0].toUpperCase() + x.text.slice(1), x.from, x.mut);
     const T = traits(f);
     if (kin) for (const id of STAT_GENES) if (Math.abs(T[id]) >= 3 || G.mut.includes(id)) line(`${STAT_NAMES[id]} ${T[id] >= 0 ? '+' : '−'}${Math.abs(T[id])}`, G.from[id], G.mut.includes(id));
   }

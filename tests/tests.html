@@ -77,12 +77,12 @@ import { FishRace } from '../src/minigames/race.js';
 import { TRACKS, TIMES, timeMedal, itemPool, CUPS, buildTrack, normalizeGp, ghostAt, LENGTH } from '../src/data/raceTracks.js';
 import { FeedingFrenzy, dishOf, canAdd } from '../src/minigames/feedingFrenzy.js';
 import { rawOf, themeOf, DISHES, menuOf, pantryOf, dayTarget, visitorOf, GUESTS, normalizeDay } from '../src/data/diner.js';
-import { inherit, wildGenes, traits, normalizeGenes, seeded, babyRange, birthNote, features, GENES, STAT_GENES, MARKS } from '../src/sim/genes.js';
+import { inherit, wildGenes, traits, normalizeGenes, seeded, babyRange, birthNote, features, GENES, STAT_GENES, MARKS, TINTS, stripeCount } from '../src/sim/genes.js';
 import { ownStats as geneStats, speciesStats as plainStats } from '../src/data/stats.js';
 import { babyForecast, rollOffspring as rollBaby } from '../src/sim/breeding.js';
 import { createFish as makeFish } from '../src/sim/fish.js';
 import { SPECIES as ALL_SPECIES } from '../src/data/species.js';
-import { BODY } from '../src/render/geneArt.js';
+import { BODY, markTint } from '../src/render/geneArt.js';
 import { medalsOf, awardMedals, normalizeMedals } from '../src/data/medals.js';
 import { goodMoves } from '../src/minigames/reefMatch.js';
 import { normalizeLoot } from '../src/data/loot.js';
@@ -1812,12 +1812,60 @@ test('a save from version 25 opens: stats and family stay, new look genes last',
 test('heredity: eyes, fins and tails blend, mutate both ways and keep their limits', () => {
   const r = seeded('eyes'), big = parentWith({ eye: 12, finSize: 20, tailSize: 20, belly: 20 }), small = parentWith({ eye: -4, finSize: -4, tailSize: -4, belly: -4 });
   for (const id of ['eye', 'finSize', 'tailSize', 'belly']) {
-    const kids = Array.from({ length: 3000 }, () => ({ genes: inherit(big, small, r) })), v = kids.map((k) => traits(k)[id]), mid = (traits(big)[id] + traits(small)[id]) / 2;
-    assert(Math.abs(v.reduce((p, q) => p + q) / v.length - mid) < 1.2, `${id} blends`);
+    const at = geneAt(id), raw = (f) => (f.genes.a[at] + f.genes.b[at]) / 2, kids = Array.from({ length: 3000 }, () => ({ genes: inherit(big, small, r) })), v = kids.map((k) => traits(k)[id]);
+    assert(Math.abs(mean(kids.map(raw)) - (raw(big) + raw(small)) / 2) < 1.2, `${id} blends`);
     const mut = Array.from({ length: 3000 }, () => ({ genes: inherit(small, small, r) })).filter((k) => k.genes.mut.includes(id)).map((k) => traits(k)[id]);
-    assert(mut.some((x) => x < -5) && mut.some((x) => x > -3), `${id} mutates both ways`);
-    assert(v.every((x) => Math.abs(x) <= GENES[geneAt(id)].max), `${id} limit`);
+    const own = traits(small)[id]; assert(mut.some((x) => x < own - 5) && mut.some((x) => x > own + 5), `${id} mutates both ways`);
+    assert(v.every((x) => Math.abs(x) <= GENES[at].show), `${id} limit`);
   }
+});
+
+test('heredity: stripes differ in number, width and spread, are inherited, and always show', () => {
+  const r = seeded('bars'), seen = { n: new Set(), tint: new Set() }, shop = Array.from({ length: 600 }, () => ({ genes: wildGenes(r) }));
+  for (const f of shop) { const T = traits(f); if (T.mark === 'stripes') seen.n.add(stripeCount(T)); if (T.mark !== 'none') seen.tint.add(T.tint); }
+  assert(seen.n.size >= 6 && seen.tint.size === TINTS.length, `${[...seen.n]} / ${seen.tint.size}`);
+  const marked = shop.filter((f) => traits(f).mark !== 'none').length / 6; assert(marked > 68 && marked < 82, `${marked}% marked`);
+  // shop fish differ clearly: a typical fish is well away from the middle in several looks
+  const sd = (id) => Math.sqrt(mean(shop.map((f) => traits(f)[id] ** 2))) / GENES[geneAt(id)].show;
+  for (const id of ['eye', 'finSize', 'tailSize', 'hue', 'fin', 'many', 'width', 'reach']) assert(sd(id) > 0.35, `${id} ${sd(id)}`);
+  const many = parentWith({ mark: 4, many: 9, width: -9 }), few = parentWith({ mark: 4, many: -9, width: 9 });
+  assert(stripeCount(traits(many)) === 8 && stripeCount(traits(few)) === 2, 'extremes');
+  const kid = (p) => mean(Array.from({ length: 300 }, () => stripeCount(traits({ genes: inherit(p, p, r) }))));
+  assert(kid(many) > 7 && kid(few) < 3, 'passed on');
+  assert(/^eight thin gold stripes$/.test(features(many, 'gold')[0].text), features(many, 'gold')[0].text);
+  // on every species, morph and tint the marking stands out from the body
+  for (const sp of ALL_SPECIES) for (const [i] of TINTS.entries()) for (const mark of ['stripes', 'back', 'belly', 'tail']) {
+    const pal = palFor(sp, 0, false), body = pal.body || pal.bell || pal.shell || pal.top, m = markTint(body, i, mark);
+    assert(/^#[0-9a-f]{6}$/.test(m.hex) && m.d === undefined, `${sp.id} ${mark} ${TINTS[i][0]}`);
+  }
+});
+
+test('saves from versions 25 and 27 open: stats, family and markings stay, new genes last', async () => {
+  for (const [name, len] of [['25', 10], ['27', 14]]) {
+    const text = await (await fetch(`fixtures/save-v${name}.json`)).text(), raw = JSON.parse(text), a = parseImport(text), b = parseImport(text);
+    for (const f of a.state.fish) {
+      const old = raw.fish.find((x) => x.id === f.id);
+      for (const c of ['a', 'b']) for (const i of [0, 1, 2, 8, 9]) assert(old.genes[c].length === len && f.genes[c].length === GENES.length && f.genes[c][i] === old.genes[c][i], `v${name} ${f.name}`);
+    }
+    assert(a.ok && JSON.stringify(a.state.fish.map((f) => [f.genes, f.kin])) === JSON.stringify(b.state.fish.map((f) => [f.genes, f.kin])), 'the same on every load');
+  }
+});
+
+test('auto-feeder: starts early, hungriest first, quiet when full or off', () => {
+  const st = newGameState(); st.fish = [30, 40, 90].map((hunger, i) => Object.assign(createFish('sunny_dotfish', { growth: 1 }), { hunger, m: { x: 300 + i * 300, y: 300, size: 1 } }));
+  st.helpers.feeder = { tier: 1, on: true, opts: {} };
+  const g = fakeGame(st), drops = []; g.drawBehindFish = []; g.drawAboveFish = []; g.drawOnGlass = []; g.food = { items: [], drop: (x, y, type, n, auto, glide) => { drops.push({ type, n, glide }); } };
+  const hs = new HelperSystem(g);
+  for (let i = 0; i < 40; i++) hs.updateFeeder(0.1);
+  assert(drops.length === 2 && drops[0].glide === 900 && drops[0].n > drops[1].n, `first check within 4 s: ${JSON.stringify(drops)}`);
+  assert(/just now/.test(hs.feederStatus()), hs.feederStatus());
+  // leftovers on the sand don't stop it, food still sinking does
+  drops.length = 0; g.food.items = Array.from({ length: 30 }, () => ({ landed: true })); hs.planFeeding(); assert(drops.length === 2, 'old food on the sand');
+  drops.length = 0; g.food.items = Array.from({ length: 30 }, () => ({ landed: false })); hs.planFeeding(); assert(!drops.length, 'enough on its way');
+  g.food.items = []; st.helpers.timer = { tier: 1, on: true, opts: {} }; hs.planFeeding(); assert(hs.feeder.jobs.length === 2, 'the timer slides to each fish');
+  for (let i = 0; i < 60; i++) hs.updateFeeder(0.05); assert(drops.length === 2 && drops.every((d) => d.glide === null), 'and drops right there');
+  for (const f of st.fish) f.hunger = 10; drops.length = 0; hs.planFeeding(); assert(!drops.length && hs.feederStatus() === 'Everyone is full', 'full');
+  st.fish[0].hunger = 90; hs.setOn('feeder', false); for (let i = 0; i < 300; i++) hs.updateFeeder(0.1); assert(!drops.length && hs.feederStatus() === '', 'off');
 });
 
 test('Shark escape: a badly timed dash never leaves the fish stuck at a full wall', () => {

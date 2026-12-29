@@ -1,7 +1,8 @@
 <!doctype html><meta charset="utf-8"><title>Families</title>
 <style>body{margin:6px;background:#2a7f9c;color:#fff;font:11px system-ui}canvas{display:block}</style>
 <!-- Two parents and four babies of every species, to check shading, colours and shapes. ?from=0&n=25&mark=1..4&k=scale
-     ?show=traits draws each species plain, with everything small, everything big, and the four kinds of shading. -->
+     ?show=traits draws each species plain, with everything small, everything big, and the four kinds of marking.
+     ?show=stripes draws six different sets of stripes; ?tint=0..9 picks the colour. -->
 <pre id="stats"></pre><canvas id="c"></canvas>
 <script type="module">
 import { SPECIES, SPECIES_BY_ID } from '../src/data/species.js';
@@ -18,10 +19,14 @@ list.forEach((sp, i) => {
   const a = createFish(sp.id, { growth: 1, genes: wildGenes(r) }), b = createFish(sp.id, { growth: 1, genes: wildGenes(r) });
   a.genes.a[mark] = Number(q.get('mark') || 1 + (i % 4)); b.genes.a[mark] = 0; b.genes.b[mark] = 0;
   for (let k = 0; k < 4; k++) kids.push(createFish(sp.id, { growth: k === 3 ? 0.2 : 1, genes: inherit(a, b, r) }));
-  if (q.get('show') === 'traits') {
+  if (q.get('show')) {
     const only = (set) => { const c = GENES.map((x) => set[x.id] ?? 0); return createFish(sp.id, { growth: 1, genes: normalizeGenes({ a: c, b: c }, sp.id, 'x') }); };
     a.genes = only({ eye: -99, finSize: -99, tailSize: -99, belly: -99, hue: -99, fin: -99 }).genes; b.genes = only({ eye: 99, finSize: 99, tailSize: 99, belly: 99, hue: 99, fin: 99 }).genes;
-    kids.splice(0, 4, ...[1, 2, 3, 4].map((m) => only({ mark: m, tint: i % 6 })));
+    kids.splice(0, 4, ...[1, 2, 3, 4].map((m) => only({ mark: m, tint: q.has('tint') ? Number(q.get('tint')) : (i + m) % 10, reach: (i % 3 - 1) * 9 })));
+    if (q.get('show') === 'stripes') {
+      const set = [[-10, -10, -10], [10, -10, 10], [-10, 10, 10], [10, 10, 10], [0, 0, 0], [4, -6, -6]].map(([many, width, reach], k) => only({ mark: 4, tint: q.has('tint') ? Number(q.get('tint')) : (i + k * 3) % 10, many, width, reach }));
+      a.genes = set[0].genes; b.genes = set[1].genes; kids.splice(0, 4, ...set.slice(2));
+    }
   }
   [a, b, ...kids].forEach((f, k) => { try { drawFishAt(g, f, ((i % 2) * 6 + k + 0.5) * CW, (Math.floor(i / 2) + 0.5) * RH, 0.72, 1, 0.4 + k * 0.1); } catch (e) { err ||= `${sp.id}: ${e.message}`; } });
   g.fillStyle = '#fff'; g.font = '10px system-ui'; g.fillText(sp.name, (i % 2) * 6 * CW + 2, Math.floor(i / 2) * RH + 10);
