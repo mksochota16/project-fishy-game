@@ -81,7 +81,7 @@ export const PILOTS = {
     // head for food, pushed away from everything dangerous nearby
     let gx = 0, gy = 0, best = null;
     const rel = (o) => [(o.x - g.x) * g.z, (o.y - g.y) * g.z];
-    for (const o of [...g.snacks, ...g.fishes.filter((f) => f.r <= g.size * 0.92), ...(g.boss && g.size >= 80 ? [{ ...g.boss, r: 9e3 }] : [])]) {
+    for (const o of [...g.snacks, ...g.fishes.filter((f) => g.edible(f.r)), ...(g.boss && g.size >= 80 ? [{ ...g.boss, r: 9e3 }] : [])]) {
       const [x, y] = rel(o), d = Math.hypot(x, y) / (o.r > 8e3 ? 6 : o.sp ? 1.5 : 1);
       if (!best || d < best.d) best = { d, x, y };
     }

@@ -65,7 +65,13 @@ export class Adventure extends Minigame {
    */
   openMenu(title, items) { this.menu = { title, items }; }
   cardRect(i) {
-    const n = this.menu.items.length, W = this.worldW, w = Math.min(400, (W - 120) / n - 30), gap = 30;
+    const n = this.menu.items.length, W = this.worldW;
+    if (n > 5) {
+      // too many for one row: two rows of smaller cards
+      const per = Math.ceil(n / 2), row = Math.floor(i / per), k = i % per, m = row ? n - per : per, w2 = Math.min(330, (W - 100) / per - 22);
+      return { x: W / 2 - (m * (w2 + 22) - 22) / 2 + k * (w2 + 22), y: 232 + row * 330, w: w2, h: 312, small: true };
+    }
+    const w = Math.min(400, (W - 120) / n - 30), gap = 30;
     return { x: W / 2 - (n * (w + gap) - gap) / 2 + i * (w + gap), y: 250, w, h: 440 };
   }
   menuTap(w) {
@@ -86,12 +92,14 @@ export class Adventure extends Minigame {
       const r = this.cardRect(i), cx = r.x + r.w / 2;
       ctx.fillStyle = it.locked ? '#a9b9c6' : '#ffffff'; ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.save();
-      ctx.beginPath(); ctx.rect(r.x + 14, r.y + 14, r.w - 28, 260); ctx.clip();
+      const s = r.small ? 0.7 : 1;             // the art is drawn for a picture 260 high
+      ctx.beginPath(); ctx.rect(r.x + 14, r.y + 14, r.w - 28, 260 * s); ctx.clip();
       if (it.locked) ctx.globalAlpha = 0.35;
-      it.art(ctx, cx, r.y + 144, r.w - 28);
+      ctx.translate(cx, r.y + 14 + 130 * s); ctx.scale(s, s);
+      it.art(ctx, 0, 0, (r.w - 28) / s);
       ctx.restore();
-      ctx.fillStyle = '#123a52'; ctx.font = `900 ${Math.min(40, r.w * 0.115)}px ${FONT}`; ctx.fillText(it.name, cx, r.y + 335);
-      ctx.fillStyle = '#4a6b80'; ctx.font = `800 ${Math.min(30, r.w * 0.085)}px ${FONT}`; ctx.fillText(it.note || '', cx, r.y + 388);
+      ctx.fillStyle = '#123a52'; ctx.font = `900 ${Math.min(40, r.w * 0.115)}px ${FONT}`; ctx.fillText(it.name, cx, r.y + (r.small ? 238 : 335), r.w - 20);
+      ctx.fillStyle = '#4a6b80'; ctx.font = `800 ${Math.min(30, r.w * 0.085)}px ${FONT}`; ctx.fillText(it.note || '', cx, r.y + (r.small ? 280 : 388), r.w - 20);
     });
   }
 

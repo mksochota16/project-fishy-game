@@ -3,8 +3,9 @@
  * rivals. Drag up and down to steer round obstacles, through bubble jets,
  * currents and narrow shortcuts. Tap when the start light or a boost ring
  * glows green for a burst of speed. Item bubbles give ink, bubble traps,
- * speed shrimps and shields, for the rivals too. Race a single track (with
- * a ghost of your best time) or a cup of three.
+ * speed shrimps, shields, homing jellies, whirlpools and coin magnets, for
+ * the rivals too. Race a single track (with a ghost of your best time, and
+ * bronze, silver and gold times to beat) or one of two cups.
  * Speed sets cruising speed, agility steering, stamina recovers from bumps.
  */
 import { Adventure, FONT } from './adventure.js';
@@ -12,10 +13,11 @@ import { rand, chance, pick } from '../core/rng.js';
 import { clamp, damp, TAU } from '../core/util.js';
 import { WORLD_H } from '../render/background.js';
 import { statLerp } from '../data/stats.js';
-import { TRACKS, RIVALS, TOP, BOTTOM, LENGTH, CUP_LEVEL, CUP_POINTS, CUP_BONUS, GHOST_STEP, buildTrack, normalizeGp, ghostAt } from '../data/raceTracks.js';
+import { TRACKS, RIVALS, TOP, BOTTOM, LENGTH, CUPS, CUP_POINTS, TIMES, timeMedal, itemPool, GHOST_STEP, buildTrack, normalizeGp, ghostAt } from '../data/raceTracks.js';
 import { drawFishAt } from '../render/minigameArt.js';
 import { drawPlace, drawObstacle } from '../render/runnerArt.js';
-import { drawBoostRing, drawJet, drawCurrent, drawTunnel, drawItem, drawChequer, drawInkSplats, drawCup } from '../render/raceArt.js';
+import { drawBoostRing, drawJet, drawCurrent, drawTunnel, drawItem, drawChequer, drawInkSplats, drawCup, drawMedal } from '../render/raceArt.js';
+import { drawWhirl } from '../render/rushArt.js';
 import { drawTreasure } from '../sim/treasures.js';
 
 const PLACE_SCORE = [30, 20, 10, 3];
@@ -23,7 +25,9 @@ const NTH = ['1st', '2nd', '3rd', '4th'];
 const COUNT = 3;                       // countdown seconds
 const WINDOW = 190;                    // how close to a ring a tap still counts
 const AIR = 0.95;                      // seconds over the wall after a jet
-const ROCK = { reef: ['#c98a6a', '#e0a884'], wreck: ['#6a5a48', '#84725c'], kelp: ['#5a6a48', '#73855c'], vents: ['#4a3038', '#6a4448'] };
+const ROCK = { reef: ['#c98a6a', '#e0a884'], wreck: ['#6a5a48', '#84725c'], kelp: ['#5a6a48', '#73855c'], vents: ['#4a3038', '#6a4448'], ice: ['#8fc3e0', '#d6f1ff'], night: ['#3a3470', '#6a5fc0'], city: ['#8d8672', '#b5ad95'], storm: ['#4c5a66', '#6d7f8c'] };
+const MEDAL_COLOR = ['#ffc93d', '#c9d5de', '#d9905a'], MEDAL_NAME = ['Gold', 'Silver', 'Bronze'];
+const ITEM_TEXT = { shrimp: 'Speed shrimp!', shield: 'Shield up!', trap: 'Trap set!', ink: 'Ink cloud!', jelly: 'Go, jelly!', whirl: 'Whirlpool ahead!', magnet: 'Coin magnet!' };
 
 /** Cruise speed (world units/s) for a speed stat. */
 export const cruiseSpeed = (speedStat) => statLerp(speedStat, 560, 660);
@@ -45,9 +49,10 @@ export class FishRace extends Adventure {
     const items = Object.entries(TRACKS).map(([id, T]) => ({
       id, name: T.name, locked: lvl < T.level,
       note: lvl < T.level ? `Level ${T.level}` : this.saved.best[id] ? `Best ${this.saved.best[id].toFixed(1)} s` : 'Not raced yet',
-      art: (ctx, x, y, w) => { ctx.save(); ctx.translate(x - w / 2, y - 130); ctx.scale(0.3, 0.3); drawPlace(ctx, T.place, w / 0.3, 300, 0); ctx.restore(); drawObstacle(ctx, T.solid[0], x, y + 10, 0); },
+      art: (ctx, x, y, w) => { ctx.save(); ctx.translate(x - w / 2, y - 130); ctx.scale(0.3, 0.3); drawPlace(ctx, T.place, w / 0.3, 300, 0); ctx.restore(); drawObstacle(ctx, T.solid[0], x, y + 10, 0); const m = timeMedal(id, this.saved.best[id]); if (m >= 0) drawMedal(ctx, x + w / 2 - 46, y - 82, MEDAL_COLOR[m]); },
     }));
-    items.push({ id: 'cup', name: 'Lagoon Cup', locked: lvl < CUP_LEVEL, note: lvl < CUP_LEVEL ? `Level ${CUP_LEVEL}` : `3 races · ${this.saved.cups} won`, art: (ctx, x, y, w) => { ctx.fillStyle = '#3a4f9a'; ctx.fillRect(x - w / 2, y - 130, w, 260); drawCup(ctx, x, y, 1.5); } });
+    const cups = Object.entries(CUPS).map(([id, c]) => ({ id, name: c.name, locked: lvl < c.level, note: lvl < c.level ? `Level ${c.level}` : `3 races · ${this.saved[c.key]} won`, art: (ctx, x, y, w) => { ctx.fillStyle = id === 'cup' ? '#3a4f9a' : '#5b2f86'; ctx.fillRect(x - w / 2, y - 130, w, 260); drawCup(ctx, x, y, 1.5, id === 'cup' ? '#ffc93d' : '#8ff0ff'); } }));
+    items.splice(4, 0, cups[0]); items.push(cups[1]);
     this.rivals = [...RIVALS].sort(() => Math.random() - 0.5).slice(0, 3);
     if (items.filter((i) => !i.locked).length > 1) { this.openMenu('Choose a race', items); this.hint = 'Pick a track'; } else this.startRace('coast');
   }
@@ -59,10 +64,11 @@ export class FishRace extends Adventure {
   }
 
   choose(id) {
-    if (id !== 'cup') { this.startRace(id); return; }
-    const lvl = this.state.player.level, open = Object.keys(TRACKS).filter((k) => lvl >= TRACKS[k].level).sort(() => Math.random() - 0.5);
+    const C = CUPS[id];
+    if (!C) { this.startRace(id); return; }
+    const lvl = this.state.player.level, open = C.tracks.filter((k) => lvl >= TRACKS[k].level).sort(() => Math.random() - 0.5);
     while (open.length < 3) open.push(pick(open));
-    this.cup = { tracks: open.slice(0, 3), n: 0, points: [0, 0, 0, 0] };
+    this.cup = { id, C, tracks: open.slice(0, 3), n: 0, points: [0, 0, 0, 0] };
     this.startRace(this.cup.tracks[0]);
   }
 
@@ -71,7 +77,7 @@ export class FishRace extends Adventure {
     this.track = id; this.T = TRACKS[id];
     this.map = buildTrack(id);
     this.rtime = 0; this.phase = 'count'; this.count = 0;
-    this.traps = []; this.splat = 0; this.tapped = false;
+    this.traps = []; this.jellies = []; this.magnet = 0; this.splat = 0; this.tapped = false;
     this.ghost = this.cup ? null : this.saved.ghosts[id];
     this.rec = [];
     this.finishers = 0; this.overT = 0;
@@ -80,8 +86,8 @@ export class FishRace extends Adventure {
     const mk = (o) => ({ x: 0, y: 470, ty: 470, vx: 0, boost: 0, stumble: 0, air: 0, trapped: 0, slow: 0, shield: 0, item: null, useIn: 0, place: 0, seen: new Set(), mood: rand(0, 9), ...o });
     const ys = [260, 400, 540, 680].sort(() => Math.random() - 0.5);
     this.racers = [
-      mk({ me: true, name: this.fish.name, base: cruiseSpeed(this.stats.speed), turn: statLerp(this.stats.agility, 4.5, 8), tough: statLerp(this.stats.stamina, 0.8, 0.45) }),
-      ...this.rivals.map((r) => mk({ rival: r, name: r.name, base: cruiseSpeed(26 + this.stats.speed * 0.5) * (0.88 + 0.15 * skill) * r.push, turn: 5.5, tough: 0.65, care: r.care - 0.13 * (1 - skill) })),
+      mk({ me: true, name: this.fish.name, base: cruiseSpeed(this.stats.speed), turn: statLerp(this.stats.agility, 4.5, 8) * (this.T.slip || 1), tough: statLerp(this.stats.stamina, 0.8, 0.45) }),
+      ...this.rivals.map((r) => mk({ rival: r, name: r.name, base: cruiseSpeed(26 + this.stats.speed * 0.5) * (0.88 + 0.15 * skill) * r.push * (this.cup?.C.push || 1), turn: 5.5, tough: 0.65, care: r.care - 0.13 * (1 - skill) })),
     ];
     this.racers.forEach((r, i) => { r.y = r.ty = ys[i]; });
     this.hint = `${this.T.name}: tap when it turns green!`;
@@ -151,6 +157,9 @@ export class FishRace extends Adventure {
     for (const r of this.racers) this.drive(r, dt);
     for (const tr of this.traps) tr.t += dt;
     this.traps = this.traps.filter((q) => !q.gone && q.t < 20);
+    this.updateJellies(dt);
+    this.magnet = Math.max(0, this.magnet - dt);
+    if (this.magnet > 0) for (const o of this.map.coins) { const dx = this.me.x - o.x, dy = this.me.y - o.y; if (!o.gone && Math.hypot(dx, dy) < 420) { o.x += dx * Math.min(1, 7 * dt); o.y += dy * Math.min(1, 7 * dt); } }
     if (!this.me.place) while (this.rec.length / 2 * GHOST_STEP <= this.rtime) this.rec.push(Math.round(this.me.x / 10), Math.round(this.me.y / 10));
     if (this.me.place || this.rtime > 150) { this.overT += dt; if (this.overT > 2.2) this.raceOver(); }
     else if (this.rtime > 5) this.hint = this.me.item ? 'Tap the button to use your item' : this.T.name;
@@ -197,7 +206,7 @@ export class FishRace extends Adventure {
     for (const o of M.rings) if (near(o, 20, 92) && !r.seen.has(o)) { r.seen.add(o); r.boost = Math.max(r.boost, r.me ? 0.45 : chance(r.care) ? 0.95 : 0.4); if (r.me) this.emit('minigame:tick'); }
     for (const o of M.bubbles) if (near(o, 40, 82) && !r.seen.has(o)) { r.seen.add(o); if (!r.item) this.giveItem(r); }
     if (r.me) for (const o of M.coins) if (!o.gone && near(o, 40, 74)) { o.gone = true; this.addCoins(1); this.emit('minigame:point'); }
-    for (const q of this.traps) if (q.by !== r && !q.gone && near(q, 40, 72)) { q.gone = true; if (r.shield > 0) r.shield = 0; else { r.trapped = 1.2; if (r.me) { this.popAt(this.worldW * 0.3, r.y - 90, 'Bubble trap!', '#ffb3b3'); this.emit('minigame:bonk'); } } }
+    for (const q of this.traps) if (q.by !== r && !q.gone && near(q, 40, q.whirl ? 105 : 72)) { q.gone = !q.whirl; if (q.whirl && r.seen.has(q)) continue; r.seen.add(q); if (r.shield > 0) r.shield = 0; else if (q.whirl) { r.slow = Math.max(r.slow, 1.8); r.stumble = Math.max(r.stumble, 0.35); if (r.me) { this.popAt(this.worldW * 0.3, r.y - 90, 'Whoa, dizzy!', '#ffb3b3'); this.emit('minigame:bonk'); } } else { r.trapped = 1.2; if (r.me) { this.popAt(this.worldW * 0.3, r.y - 90, 'Bubble trap!', '#ffb3b3'); this.emit('minigame:bonk'); } } }
   }
 
   hit(r) {
@@ -207,10 +216,28 @@ export class FishRace extends Adventure {
     if (r.me) { this.emit('minigame:bonk'); this.burst(this.worldW * 0.3 + 40, r.y, '#ffffff', 10); }
   }
 
+  /** Homing jellies chase the racer just ahead of whoever sent them. */
+  updateJellies(dt) {
+    for (const j of this.jellies) {
+      const o = j.to;
+      j.t += dt;
+      j.x += (j.by.base + 620) * dt;
+      j.y = damp(j.y, o.y, 4, dt);
+      if (o.place || j.t > 5) { j.gone = true; continue; }
+      if (j.x < o.x - 40) continue;
+      j.gone = true;
+      if (o.air > 0 && Math.abs(j.y - o.y) > 60) continue;
+      if (o.shield > 0) { o.shield = 0; if (o.me) this.popAt(this.worldW * 0.3, o.y - 90, 'Shield saved you!', '#c9fff0'); continue; }
+      o.trapped = 0.9;
+      if (o.me) { this.popAt(this.worldW * 0.3, o.y - 90, `${j.by.name}'s jelly!`, '#ffb3b3'); this.emit('minigame:bonk'); }
+    }
+    this.jellies = this.jellies.filter((j) => !j.gone);
+  }
+
   /** Racers at the back get the stronger items. */
   giveItem(r) {
     const last = this.rank(r) >= 3;
-    r.item = pick(last ? ['shrimp', 'ink', 'shrimp', 'shield'] : ['trap', 'shield', 'trap', 'ink']);
+    r.item = pick(itemPool(this.state.player.level, last, r.me));
     r.useIn = r.me ? 0 : rand(1, 7) / (0.4 + r.rival.tricky);
     if (r.me) this.emit('minigame:point');
   }
@@ -222,12 +249,18 @@ export class FishRace extends Adventure {
     if (k === 'shrimp') { r.boost = 2.1; r.shrimp = true; } else r.shrimp = false;
     if (k === 'shield') r.shield = 9;
     if (k === 'trap') this.traps.push({ x: r.x - 130, y: r.y, by: r, t: 0 });
+    if (k === 'whirl') this.traps.push({ x: r.x + 900, y: r.y, by: r, t: 0, whirl: true });
+    if (k === 'magnet') this.magnet = 7;
+    if (k === 'jelly') {
+      const to = this.racers.filter((o) => o !== r && !o.place && o.x > r.x).sort((a, b) => a.x - b.x)[0];
+      if (to) this.jellies.push({ x: r.x + 60, y: r.y, by: r, to, t: 0 }); else r.shield = 6;   // nobody ahead: it guards the sender instead
+    }
     if (k === 'ink') for (const o of this.racers) if (o !== r && o.x > r.x && !o.place) {
       if (o.shield > 0) { o.shield = 0; continue; }
       o.slow = 2.6;
       if (o.me) { this.splat = 2.8; this.popAt(this.worldW * 0.3, o.y - 100, `${r.name} threw ink!`, '#d9c8ff'); this.emit('minigame:splash'); }
     }
-    if (r.me) { this.emit('minigame:pop'); this.popAt(this.worldW * 0.3, r.y - 100, { shrimp: 'Speed shrimp!', shield: 'Shield up!', trap: 'Trap set!', ink: 'Ink cloud!' }[k], '#ffe680'); }
+    if (r.me) { this.emit('minigame:pop'); this.popAt(this.worldW * 0.3, r.y - 100, ITEM_TEXT[k], '#ffe680'); }
   }
 
   /** Steering for rivals: look ahead, avoid what they notice, go for the good things. */
@@ -273,6 +306,8 @@ export class FishRace extends Adventure {
     st.stats.races = (st.stats.races || 0) + 1;
     if (place === 1) st.stats.raceWins = (st.stats.raceWins || 0) + 1;
     this.emit('race:finished', place);
+    if (place === 1) this.wonRace = true;
+    this.timeMedal = timeMedal(this.track, this.me.time);
     if (this.me.time && !(this.saved.best[this.track] <= this.me.time)) {
       this.saved.best[this.track] = Math.round(this.me.time * 100) / 100;
       this.saved.ghosts[this.track] = this.rec.slice(0, 1200);
@@ -291,17 +326,20 @@ export class FishRace extends Adventure {
     const place = 1 + c.points.slice(1).filter((p) => p > c.points[0]).length;
     c.place = place;
     this.score = PLACE_SCORE[place - 1];
-    this.addCoins(CUP_BONUS[place - 1]);
-    if (place === 1) this.saved.cups++;
+    this.addCoins(c.C.bonus[place - 1]);
+    if (place === 1) this.saved[c.C.key]++;
     this.finished = true;
   }
 
   finish() { this.emit('save:request'); }
+  /** Tracks with a gold time. */
+  goldTimes() { return Object.keys(TRACKS).filter((id) => timeMedal(id, this.saved?.best[id]) === 0).length; }
 
   extraRewards() {
     const out = super.extraRewards();
-    if (this.cup) out.unshift(`${NTH[(this.cup.place || 4) - 1]} place in the Lagoon Cup: ${CUP_BONUS[(this.cup.place || 4) - 1]} bonus coins`);
+    if (this.cup) out.unshift(`${NTH[(this.cup.place || 4) - 1]} place in the ${this.cup.C.name}: ${this.cup.C.bonus[(this.cup.place || 4) - 1]} bonus coins`);
     else if (this.me?.time) out.unshift(`${this.T.name} in ${this.me.time.toFixed(1)} s${this.record ? ', your best time!' : ''}`);
+    if (!this.cup && this.me?.time) { const m = this.timeMedal, next = m < 0 ? 2 : m - 1; out.splice(1, 0, (m >= 0 ? `${MEDAL_NAME[m]} time! ` : '') + (next >= 0 ? `${MEDAL_NAME[next]} needs ${TIMES[this.track][next]} s` : 'The best there is')); }
     return out;
   }
 
@@ -326,9 +364,10 @@ export class FishRace extends Adventure {
     for (const o of M.ramps) if (seen(sx(o.x))) drawJet(ctx, sx(o.x), o.y, t);
     for (const o of M.bubbles) if (seen(sx(o.x)) && !me.seen.has(o)) drawItem(ctx, '?', sx(o.x), o.y + Math.sin(t * 3 + o.y) * 6, 1, t);
     for (const o of M.solids) if (seen(sx(o.x))) drawObstacle(ctx, o.kind, sx(o.x), o.y, t);
-    for (const q of this.traps) if (seen(sx(q.x))) drawItem(ctx, 'trap', sx(q.x), q.y, 1.4, t, false);
+    for (const q of this.traps) if (seen(sx(q.x))) if (q.whirl) drawWhirl(ctx, sx(q.x), q.y, t); else drawItem(ctx, 'trap', sx(q.x), q.y, 1.4, t, false);
     if (this.ghost && this.phase === 'race') { const g = ghostAt(this.ghost, this.rtime); if (g && seen(sx(g.x))) { drawFishAt(ctx, this.hero, sx(g.x), g.y, 1.15, 1, t, { alpha: 0.35 }); this.tag(ctx, 'Best', sx(g.x), g.y - 74, 'rgba(255,255,255,0.7)'); } }
     for (const r of [...this.racers].reverse()) if (seen(sx(r.x), 260)) this.drawRacer(ctx, r, sx(r.x), t);
+    for (const j of this.jellies) if (seen(sx(j.x))) { drawFishAt(ctx, 'jelly_bell', sx(j.x), j.y, 0.75, 1, t, { roll: 1.2 }); }
     this.drawBits(ctx);
     if (this.splat > 0) drawInkSplats(ctx, W, this.splat);
     for (const p of this.pops) this.drawPop(ctx, p, 1.8);

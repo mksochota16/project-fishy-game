@@ -87,8 +87,8 @@ Swipe feel, sound timing and fun still need the user's own playtest.
 - [x] Swim tower (stars now at 30 / 85 / 165 m, because climbs go higher)
 - [x] Shark escape (deep route pays 50 extra coins at its cave)
 - [x] Current rush (a beaten boss also gives a heart back)
-- [ ] Big Gulp
-- [ ] Reef Grand Prix
+- [x] Big Gulp
+- [x] Reef Grand Prix
 - [ ] Abyss Expedition
 - [ ] The Salty Snail
 - [ ] Splash Show

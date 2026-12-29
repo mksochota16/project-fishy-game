@@ -24,7 +24,7 @@ export const MEDALS = [
   m('catch', 2, 'Eat a giant treat', (g) => !!g.bossDone),
   m('catch', 3, 'Collect four perks in one run', (g) => g.perks?.length >= 4),
   m('race', 1, 'Win a race', (g) => !!g.wonRace),
-  m('race', 2, 'Win a cup', (g, st) => (st.gp?.cups || 0) > 0),
+  m('race', 2, 'Win a cup', (g, st) => (st.gp?.cups || 0) + (st.gp?.cups2 || 0) > 0),
   m('race', 3, 'Gold times on four tracks', (g) => g.goldTimes?.() >= 4),
   m('dive', 1, 'Bring up treasure worth 380', (g) => g.score >= 380),
   m('dive', 2, 'Find 12 relics', (g, st) => (st.abyss?.relics || []).length >= 12),

@@ -46,6 +46,9 @@ export function drawItem(ctx, kind, x, y, s, t, bubble = true) {
   if (kind === 'ink') { ctx.fillStyle = '#2b2450'; for (const [a, b, r] of [[0, 0, 22], [-18, 9, 13], [18, 7, 14], [-6, -17, 13], [11, -13, 12]]) { ctx.beginPath(); ctx.arc(a, b, r, 0, TAU); ctx.fill(); } circle(ctx, '#ffffff', -7, -3, 5); circle(ctx, '#ffffff', 8, -3, 5); }
   if (kind === 'trap') { ctx.strokeStyle = '#ff6fae'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, 0, 25, 0, TAU); ctx.stroke(); ctx.fillStyle = 'rgba(255,111,174,0.35)'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 16, 3.6, 4.7); ctx.stroke(); }
   if (kind === 'shrimp') { ctx.strokeStyle = '#ff7a4a'; ctx.lineWidth = 17; ctx.beginPath(); ctx.arc(-2, 2, 15, 0.8, 4.9); ctx.stroke(); circle(ctx, '#26303d', 6, -13, 4); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; for (const k of [-10, 0, 10]) { ctx.beginPath(); ctx.moveTo(-30, k); ctx.lineTo(-42, k); ctx.stroke(); } }
+  if (kind === 'jelly') { ctx.fillStyle = '#ff8fd0'; ctx.beginPath(); ctx.arc(0, -2, 22, Math.PI, 0); ctx.quadraticCurveTo(0, 8, -22, -2); ctx.fill(); ctx.strokeStyle = '#ff8fd0'; ctx.lineWidth = 5; for (const k of [-13, 0, 13]) { ctx.beginPath(); ctx.moveTo(k, 2); ctx.quadraticCurveTo(k + Math.sin(t * 8 + k) * 8, 14, k, 26); ctx.stroke(); } circle(ctx, '#26303d', -7, -10, 3); circle(ctx, '#26303d', 8, -10, 3); }
+  if (kind === 'whirl') { ctx.strokeStyle = '#2f8fd0'; for (let i = 0; i < 3; i++) { ctx.lineWidth = 8 - i; ctx.beginPath(); ctx.arc(0, 0, 9 + i * 9, t * 5 + i, t * 5 + i + 4.2); ctx.stroke(); } }
+  if (kind === 'magnet') { ctx.strokeStyle = '#ff4f5e'; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(-16, 20); ctx.lineTo(-16, -4); ctx.arc(0, -4, 16, Math.PI, 0); ctx.lineTo(16, 20); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.fillRect(-23, 14, 14, 10); ctx.fillRect(9, 14, 14, 10); }
   if (kind === 'shield') { ctx.fillStyle = '#4fc7a4'; ctx.beginPath(); ctx.moveTo(-25, 16); ctx.quadraticCurveTo(-25, -24, 0, -28); ctx.quadraticCurveTo(25, -24, 25, 16); ctx.quadraticCurveTo(0, 28, -25, 16); ctx.fill(); ctx.strokeStyle = '#c9fff0'; ctx.lineWidth = 5; for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(k * 5, 14); ctx.lineTo(k * 14, -16); ctx.stroke(); } }
   ctx.restore();
 }
@@ -66,4 +69,10 @@ export function drawCup(ctx, x, y, s, color = '#ffc93d') {
   for (const k of [-1, 1]) { ctx.beginPath(); ctx.arc(k * 38, -22, 17, 0, TAU); ctx.stroke(); }
   ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(-42, -54); ctx.lineTo(42, -54); ctx.quadraticCurveTo(38, 12, 9, 20); ctx.lineTo(9, 40); ctx.lineTo(30, 54); ctx.lineTo(-30, 54); ctx.lineTo(-9, 40); ctx.lineTo(-9, 20); ctx.quadraticCurveTo(-38, 12, -42, -54); ctx.fill();
   fillEll(ctx, 'rgba(255,255,255,0.5)', -18, -26, 7, 20, 0.1); ctx.restore();
+}
+
+/** A round medal with a ribbon, for the best time on a track card. */
+export function drawMedal(ctx, x, y, color) {
+  ctx.fillStyle = '#d8503f'; ctx.beginPath(); ctx.moveTo(x - 16, y - 40); ctx.lineTo(x + 16, y - 40); ctx.lineTo(x + 8, y - 8); ctx.lineTo(x - 8, y - 8); ctx.fill();
+  circle(ctx, '#ffffff', x, y, 29); circle(ctx, color, x, y, 25); circle(ctx, 'rgba(255,255,255,0.45)', x - 7, y - 8, 8);
 }

@@ -84,10 +84,14 @@ export const SCENES = {
 
   catch(show, log) {
     show('Choose a sea', start(CatchFood));
+    show('Perks', (() => { const g = start(CatchFood); g.menu = null; g.sea = 'night'; g.startRun(); g.time = 20; g.size = 41; g.z = 56 / 41; g.update(0.03, 1); g.pops = []; return g; })());
     const go = (sea, until, sp) => { for (let i = 0; i < 40; i++) { const g = start(CatchFood, sp); g.menu = null; g.sea = sea; g.startRun(); step(g, until); if (!g.finished && g.time < 90) return g; } return start(CatchFood); };
     show('Bay', go('bay', (g) => g.time > 14));
     show('Lake, frenzy', go('lake', (g) => g.time > 12 && g.frenzy > 2));
     show('Ice, bigger', go('ice', (g) => g.time > 35));
+    show('Night', go('night', (g) => g.time > 18)); show('Candy', go('candy', (g) => g.time > 30));
+    for (const e of ['school', 'whale', 'current']) { const g = go('candy', (x) => x.time > 9); g.event = null; g.startEvent(e); step(g, (x) => !x.event || x.event.t > (e === 'whale' ? 5 : 2.2)); show(e, g); }
+    show('Boss: night', go('night', (g) => g.boss && Math.hypot(g.boss.x - g.x, g.boss.y - g.y) * g.z < 480)); show('Boss: candy', go('candy', (g) => g.boss && Math.hypot(g.boss.x - g.x, g.boss.y - g.y) * g.z < 480));
     for (const kind of ['chilli', 'mint', 'balloon']) { const g = go('bay', (x) => x.time > 20); g.power = { kind, t: 4, max: 6 }; step(g, (x) => x.power?.t < 3.5); show(kind, g); }
     show('Boss', go('lake', (g) => g.boss && Math.hypot(g.boss.x - g.x, g.boss.y - g.y) * g.z < 480));
     const o = go('ice', (g) => g.time > 20); o.swallowed(o.fishes.sort((a, b) => b.r - a.r)[0]); step(o, (g) => g.over > 1.1); show('Spat out', o);
@@ -141,12 +145,16 @@ export const SCENES = {
     show('Menu', start(FishRace, 'stripe_dart', (st) => { st.player.level = 12; st.gp = { best: { coast: 51.2 }, cups: 2 }; }));
     const go = (id, until, setup) => { const g = start(FishRace, 'stripe_dart', setup); g.menu = null; g.choose(id); return step(g, until); };
     show('Start', go('coast', (g) => g.green));
+    show('Menu 40', start(FishRace, 'stripe_dart', (st) => { st.player.level = 40; st.gp = { best: { coast: 51.2, ice: 58, night: 64 }, cups: 2 }; }));
+    { const j = go('night', (g) => g.rtime > 9); j.racers[1].x = j.me.x - 200; j.racers[1].item = 'jelly'; j.useItem(j.racers[1]); j.me.item = 'whirl'; j.useItem(j.me); j.traps[j.traps.length - 1].x = j.me.x + 600; j.me.item = 'magnet'; step(j, (g) => g.rtime > 9.3); show('Jelly, whirlpool', j); }
     for (const id of Object.keys(TRACKS)) show(TRACKS[id].name, go(id, (g) => g.rtime > 14 + Math.random() * 14));
     show('Tunnel', go('rally', (g) => g.phase === 'race' && g.map.tunnels.some((u) => g.me.x > u.x + 300 && g.me.x < u.x + 900)));
     show('Jet', go('dash', (g) => g.phase === 'race' && g.me.air > 0.3 && g.me.air < 0.6));
     const k = go('slalom', (g) => g.rtime > 9); k.me.item = 'shrimp'; k.splat = 2; k.racers[1].trapped = 1; k.racers[1].x = k.me.x + 300; k.me.shield = 4; show('Ink, trap, shield, item', k);
     show('Finish', go('coast', (g) => g.me?.place && g.overT > 0.4));
     show('Cup table', go('cup', (g) => g.phase === 'table'));
+    for (const id of Object.keys(TRACKS)) { const line = []; for (const sp of ['stripe_dart', 'sunny_dotfish', 'pearlback_grouper']) { let secs = 0, w = 0, c = 0, best = 99; for (let i = 0; i < 8; i++) { const g = start(FishRace, sp, (st) => { st.player.level = TRACKS[id].level; }); g.menu = null; g.pilotCare = 0.93; g.choose(id); step(g); secs += g.rtime / 8; best = Math.min(best, g.me.time); w += g.wonRace ? 1 : 0; c += g.coins / 8; } line.push(`${sp} ${secs.toFixed(1)} s (best ${best.toFixed(1)}), ${w}/8 won, ${c.toFixed(0)} coins`); } log(`${id}: ${line.join('; ')}`); }
+    { let w = 0, c = 0; for (let i = 0; i < 8; i++) { const g = start(FishRace, 'stripe_dart', (st) => { st.player.level = 35; }); g.menu = null; g.pilotCare = 0.93; g.choose('cup2'); step(g, null, 500); w += g.cup.place === 1; c += g.coins / 8; } log(`Ocean Cup at level 35: ${w}/8 won, ${c.toFixed(0)} coins`); }
     for (const [lvl, care] of [[1, 0.8], [1, 0.95], [15, 0.8], [15, 0.95], [30, 0.8], [30, 0.95]]) for (const sp of lvl === 15 ? ['stripe_dart'] : ['stripe_dart', 'pearlback_grouper']) {
       const wins = [0, 0, 0, 0]; let secs = 0, coins = 0; const n = 16;
       for (let i = 0; i < n; i++) { const g = start(FishRace, sp, (st) => { st.player.level = lvl; }); g.pilotCare = care; g.pilotPick = lvl > 1 ? i % 3 : 0; step(g); wins[g.me.place - 1]++; secs += g.rtime / n; coins += g.coins / n; }

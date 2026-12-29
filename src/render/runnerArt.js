@@ -19,6 +19,7 @@ const LOOK = {
   city:  { top: '#6f8fe0', bottom: '#2b3a86', far: '#5470c4', near: '#4159a8', floor: '#cfc6b0', dot: '#afa58c' },
   ice:   { top: '#c9f1ff', bottom: '#4a9cc9', far: '#9ed6ec', near: '#7cc0df', floor: '#eaf7ff', dot: '#c5e2f0' },
   night: { top: '#2a2560', bottom: '#120f33', far: '#3a2f78', near: '#241d54', floor: '#3b3560', dot: '#6a5fa8' },
+  storm: { top: '#5b7486', bottom: '#1c2f40', far: '#41586a', near: '#30465a', floor: '#6d7266', dot: '#565b50' },
 };
 
 /** Stable pseudo-random 0..1 for tile i. */
@@ -86,6 +87,11 @@ const SHAPES = {
     const c = ctx.fillStyle; ctx.fillStyle = 'rgba(255,255,255,0.32)';
     poly(ctx, [[-90, -h * 1.5], [-20, -h * 0.9], [-60, 0], [-110, 0]]); poly(ctx, [[40, -h * 1.8], [120, -h * 0.8], [90, 0], [30, 0]]);
     ctx.fillStyle = c;
+  },
+  storm(ctx, i, h, t) {
+    // leaning rocks, and lightning far above now and then
+    poly(ctx, [[-180, 0], [-130, -h * 0.8], [-60, -h * 1.3], [30, -h * 0.7], [110, -h * 1.1], [190, 0]]);
+    if (Math.sin(t * 1.7 + i * 2.3) > 0.985) { ctx.lineWidth = 9; const c = ctx.strokeStyle; ctx.strokeStyle = 'rgba(255,250,190,0.9)'; ctx.beginPath(); ctx.moveTo(0, -820); ctx.lineTo(-50, -640); ctx.lineTo(10, -610); ctx.lineTo(-40, -420); ctx.stroke(); ctx.strokeStyle = c; }
   },
   night(ctx, i, h) {
     // towers with lit windows and coloured roof lights

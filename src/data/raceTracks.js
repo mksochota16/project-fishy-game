@@ -13,10 +13,28 @@ export const TRACKS = {
   rally: { name: 'Wreck Rally', level: 6, place: 'wreck', solid: ['anchor', 'net', 'crate'], seed: 27, mix: { gate: 3, scatter: 4, ring: 3, ramp: 3, current: 1, tunnel: 3 } },
   slalom: { name: 'Kelp Slalom', level: 12, place: 'kelp', solid: ['log', 'tangle', 'rock'], seed: 35, mix: { gate: 7, scatter: 2, ring: 3, ramp: 1, current: 2, tunnel: 1 } },
   dash: { name: 'Volcano Dash', level: 18, place: 'vents', solid: ['spire', 'steam', 'crust'], seed: 48, mix: { gate: 3, scatter: 4, ring: 3, ramp: 3, current: 4, tunnel: 2 } },
+  ice: { name: 'Glacier Glide', level: 22, place: 'ice', solid: ['berg', 'icicle', 'iceblock'], seed: 53, slip: 0.86, mix: { gate: 3, scatter: 3, ring: 4, ramp: 2, current: 4, tunnel: 2 } },
+  night: { name: 'Neon Nights', level: 26, place: 'night', solid: ['lamp', 'taxi', 'neon'], seed: 64, mix: { gate: 3, scatter: 6, ring: 5, ramp: 3, current: 1, tunnel: 2 } },
+  temple: { name: 'Temple Turns', level: 30, place: 'city', solid: ['column', 'statue', 'vase'], seed: 72, mix: { gate: 7, scatter: 2, ring: 2, ramp: 2, current: 1, tunnel: 4 } },
+  storm: { name: 'Storm Surge', level: 34, place: 'storm', solid: ['log', 'crate', 'rock'], seed: 86, mix: { gate: 3, scatter: 5, ring: 3, ramp: 4, current: 6, tunnel: 1 } },
 };
-export const CUP_LEVEL = 10;
+/** Seconds for gold, silver and bronze on each track. */
+export const TIMES = { coast: [51, 54, 59], rally: [55, 59, 63], slalom: [56, 60, 64], dash: [56, 60, 64], ice: [56, 60, 64], night: [55, 59, 63], temple: [57, 61, 65], storm: [57, 61, 65] };
+/** 0 = gold, 1 = silver, 2 = bronze, -1 = none yet. */
+export const timeMedal = (id, secs) => (secs > 0 ? TIMES[id].findIndex((s) => secs <= s) : -1);
+/** The two cups: which tracks they draw from, bonus coins by place and how much quicker the rivals are. */
+export const CUPS = {
+  cup: { name: 'Lagoon Cup', level: 10, tracks: ['coast', 'rally', 'slalom', 'dash'], bonus: [300, 180, 90, 40], push: 1, key: 'cups' },
+  cup2: { name: 'Ocean Cup', level: 30, tracks: ['ice', 'night', 'temple', 'storm'], bonus: [420, 250, 120, 50], push: 1, key: 'cups2' },
+};
+const NEW_ITEMS_LEVEL = 12;
+/** What an item bubble can hold; racers at the back get the stronger ones. */
+export function itemPool(level, last, me) {
+  const pool = last ? ['shrimp', 'ink', 'shrimp', 'shield'] : ['trap', 'shield', 'trap', 'ink'];
+  if (level >= NEW_ITEMS_LEVEL) { pool.push(...(last ? ['jelly', 'jelly'] : ['whirl'])); if (me) pool.push('magnet'); }
+  return pool;
+}
 export const CUP_POINTS = [10, 7, 4, 2];
-export const CUP_BONUS = [300, 180, 90, 40];
 
 /** Returning racers. care: how well they avoid things; tricky: how soon they use items; push: extra speed. */
 export const RIVALS = [
@@ -25,6 +43,9 @@ export const RIVALS = [
   { id: 'inky', name: 'Sneaky Moe', species: 'speckled_moray', care: 0.88, tricky: 1, push: 0.99 },
   { id: 'pom', name: 'Big Pom', species: 'puffer_pom', care: 0.84, tricky: 0.7, push: 1 },
   { id: 'duke', name: 'Duke Tang', species: 'sapphire_tang', care: 0.93, tricky: 0.4, push: 1.01 },
+  { id: 'frost', name: 'Frosty', species: 'snowdrift_angel', care: 0.95, tricky: 0.3, push: 0.995 },
+  { id: 'neon', name: 'Miss Neon', species: 'neon_dartling', care: 0.82, tricky: 0.8, push: 1.015 },
+  { id: 'hammer', name: 'Captain Hammer', species: 'hammer_pup', care: 0.9, tricky: 0.6, push: 1 },
 ];
 
 function rng(seed) {
@@ -66,7 +87,7 @@ export function buildTrack(id) {
       x += 1050;
     } else if (kind === 'current') {
       const y = R(300, 640); out.currents.push({ x, y, w: 900, h: 190, k: 1.32 });
-      if (T.place === 'vents' && r() < 0.6) out.currents.push({ x, y: y > 470 ? 290 : 660, w: 900, h: 170, k: 0.7 });
+      if ((T.place === 'vents' || T.place === 'storm') && r() < 0.6) out.currents.push({ x, y: y > 470 ? 290 : 660, w: 900, h: 170, k: 0.7 });
       for (let i = 0; i < 6; i++) out.coins.push({ x: x + 100 + i * 130, y: y + Math.sin(i) * 40 });
       x += 1000;
     } else {
@@ -96,8 +117,8 @@ export function normalizeGp(v) {
     const g = v?.ghosts?.[id];
     if (Array.isArray(g) && g.length % 2 === 0 && g.length <= 1200 && g.every((n) => Number.isFinite(n))) ghosts[id] = g.map(Math.round);
   }
-  const cups = Math.floor(Number(v?.cups));
-  return { best, ghosts, cups: cups > 0 ? cups : 0 };
+  const count = (n) => { const c = Math.floor(Number(n)); return c > 0 ? c : 0; };
+  return { best, ghosts, cups: count(v?.cups), cups2: count(v?.cups2) };
 }
 
 /** Where the ghost is after `t` seconds, or null when it has finished. */

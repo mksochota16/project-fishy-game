@@ -68,13 +68,13 @@ import { SwipeReader, makeRow, laneState, ensureMissions, bookRun, newRunCounter
 import { CurrentRush, makeGate, makeSwarm, BANDS } from '../src/minigames/currentRush.js';
 import { SwimTower, towerPlace } from '../src/minigames/swimTower.js';
 import { HoopTraining, moveFor } from '../src/minigames/hoops.js';
-import { CatchFood, canEat, isDanger, grow } from '../src/minigames/catchFood.js';
+import { CatchFood, PERK_AT, canEat, isDanger, grow } from '../src/minigames/catchFood.js';
 import { ShellMemory, roundPlan, MAX_ROUNDS } from '../src/minigames/shellMemory.js';
 import { REEF_LEVELS, normalizeReef, reefOpen } from '../src/data/reefLevels.js';
 import { TreasureDive } from '../src/minigames/treasureDive.js';
 import { normalizeAbyss, buyGear, gearPrice, GEAR_PRICES } from '../src/data/abyss.js';
 import { FishRace } from '../src/minigames/race.js';
-import { TRACKS, buildTrack, normalizeGp, ghostAt, LENGTH } from '../src/data/raceTracks.js';
+import { TRACKS, TIMES, timeMedal, itemPool, CUPS, buildTrack, normalizeGp, ghostAt, LENGTH } from '../src/data/raceTracks.js';
 import { FeedingFrenzy, dishOf, canAdd } from '../src/minigames/feedingFrenzy.js';
 import { DISHES, menuOf, pantryOf, dayTarget, visitorOf, GUESTS, normalizeDay } from '../src/data/diner.js';
 import { inherit, wildGenes, traits, normalizeGenes, seeded, babyRange, birthNote, features, GENES, STAT_GENES, MARKS } from '../src/sim/genes.js';
@@ -1514,7 +1514,7 @@ test('Grand Prix: items, ghosts and saves', () => {
   const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(g.state))))).state.gp;
   assert(back.best.coast === g.saved.best.coast && back.ghosts.coast.length === g.saved.ghosts.coast.length, 'survives saving');
   const bad = normalizeGp({ best: { coast: 'x', rally: 50 }, ghosts: { rally: [1, null] }, cups: -3 });
-  assert(!bad.best.coast && bad.best.rally === 50 && !bad.ghosts.rally && bad.cups === 0, 'repaired');
+  assert(!bad.best.coast && bad.best.rally === 50 && !bad.ghosts.rally && bad.cups === 0 && bad.cups2 === 0, 'repaired');
   assert(JSON.stringify(g.saved.ghosts.coast).length < 2500, 'small ghost');
 });
 
@@ -1682,6 +1682,31 @@ test('Current rush: bosses and jellyfish always leave a way past', () => {
   assert(g.bossesBeaten === 1 && g.items.length > coins + 20 && g.hearts === 2, 'coins and a heart');
   const h = startGame(CurrentRush), n = h.hearts; h.ride = { kind: 'turtle', t: 9, shot: 1, armour: 3 };
   for (let i = 0; i < 3; i++) { h.inv = 0; h.bump(); } assert(!h.ride && h.hearts === n, 'three bumps on the armour');
+});
+
+test('Big Gulp: perks pause the run, shield survives one bite', () => {
+  const g = startGame(CatchFood, 'stripe_dart', (st) => { st.player.level = 4; });
+  g.time = 12; g.size = PERK_AT[0]; g.update(0.03, 0);
+  assert(g.menu?.items.length === 3 && g.choosing > 0, 'three perks');
+  const r = g.cardRect(0); g.down({ x: r.x + 9, y: r.y + 9 }); assert(g.menu, 'a stray tap does nothing at first');
+  g.time = 12.6; g.update(0.6, 0); assert(g.time === g.pausedAt, 'the clock stands still');
+  g.down({ x: r.x + 9, y: r.y + 9 }); assert(!g.menu && g.perks.length === 1, 'picked');
+  g.perks = ['shield', 'mouth']; g.bubble = true; g.safeT = 0; g.power = null;
+  const big = () => { g.fishes = [{ sp: 'moon_disc', r: g.size * 1.5, x: g.x + 1, y: g.y, vx: 1, vy: 0, t: 0, turn: 9 }]; g.moveFishes(0.01); };
+  big(); assert(!g.over && !g.bubble && g.safeT > 0, 'shield'); g.safeT = 0; big(); assert(g.over > 0, 'then a bite counts');
+  assert(g.edible(g.size) && !isDanger(g.size, g.size), 'big mouth eats equals');
+});
+
+test('Grand Prix: jelly, whirlpool, magnet, times and the second cup', () => {
+  const g = startGame(FishRace, 'stripe_dart', (st) => { st.player.level = 35; });
+  g.menu = null; g.choose('coast'); g.phase = 'race'; const [me, a, b] = g.racers; me.x = 5000; a.x = 5600; b.x = 9000; g.racers[3].x = 0;
+  me.item = 'jelly'; g.useItem(me); assert(g.jellies[0].to === a, 'aims at the next racer');
+  for (let i = 0; i < 40 && g.jellies.length; i++) g.updateJellies(0.05); assert(a.trapped > 0 && b.trapped === 0, 'caught');
+  me.item = 'whirl'; g.useItem(me); const q = g.traps[g.traps.length - 1]; q.x = a.x + 5; q.y = a.y; a.trapped = 0; g.touch(a, a.x - 9); assert(a.slow > 0 && !q.gone, 'whirlpool slows and stays');
+  assert(!itemPool(5, true, true).includes('jelly') && itemPool(20, false, true).includes('magnet') && !itemPool(20, false, false).includes('magnet'), 'pools');
+  for (const id of Object.keys(TRACKS)) { const [x, y, z] = TIMES[id]; assert(x < y && y < z && timeMedal(id, x) === 0 && timeMedal(id, z + 1) === -1 && timeMedal(id, undefined) === -1, id); }
+  const h = startGame(FishRace, 'stripe_dart', (st) => { st.player.level = 35; }); h.menu = null; h.choose('cup2'); assert(h.cup.tracks.every((t) => CUPS.cup2.tracks.includes(t)), 'new tracks'); stepGame(h, null, 500);
+  assert(h.finished && h.coins >= CUPS.cup2.bonus[3], 'second cup pays');
 });
 
 test('tanks: any level can buy one', () => {
