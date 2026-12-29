@@ -8,6 +8,7 @@ export const DECOR_CATEGORIES = [
   { id: 'rocks', label: 'Rocks & shells' },
   { id: 'structures', label: 'Structures' },
   { id: 'themed', label: 'Themed sets' },
+  { id: 'water', label: 'For special water' },
 ];
 
 export const DECOR_ITEMS = [
@@ -63,6 +64,25 @@ export const DECOR_ITEMS = [
   { type: 'candyCoral',   name: 'Candy coral',      category: 'themed', theme: 'candy', price: { coins: 900, pearls: 6 }, level: 40, desc: 'Striped sugar branches topped with sweets.' },
   { type: 'lollipopKelp', name: 'Lollipop kelp',    category: 'themed', theme: 'candy', price: { coins: 1200, pearls: 10 }, level: 41, desc: 'Swirly lollipops on bendy stalks.' },
   { type: 'candyCane',    name: 'Candy cane',       category: 'themed', theme: 'candy', price: { coins: 1000, pearls: 8 }, level: 43, desc: 'A giant peppermint cane stuck in the sand.' },
+  // for special water (usable everywhere)
+  { type: 'iceCave', name: 'Ice cave', category: 'water', price: { coins: 900 }, level: 16, desc: 'A blue, frosty hiding place with icicles over the door.' },
+  { type: 'snowman', name: 'Sea snowman', category: 'water', price: { coins: 650 }, level: 18, desc: 'How it never melts is a mystery.' },
+  { type: 'frostTree', name: 'Frost tree', category: 'water', price: { coins: 750, pearls: 4 }, level: 22, desc: 'Every twig wears a little ball of ice.' },
+  { type: 'hotSpring', name: 'Hot spring', category: 'water', price: { coins: 800 }, level: 17, desc: 'Warm bubbles rise from a turquoise pool.' },
+  { type: 'parasol', name: 'Beach parasol', category: 'water', price: { coins: 600 }, level: 19, desc: 'For fish who like a holiday.' },
+  { type: 'tikiFace', name: 'Tiki statue', category: 'water', price: { coins: 950, pearls: 5 }, level: 24, desc: 'Grins all day long.' },
+  { type: 'glowMushrooms', name: 'Glowing mushrooms', category: 'water', price: { coins: 850, pearls: 4 }, level: 16, desc: 'They light up dark water in violet and teal.' },
+  { type: 'lanternPost', name: 'Old lantern', category: 'water', price: { coins: 700 }, level: 20, desc: 'Someone still lights it every evening.' },
+  { type: 'moonbells', name: 'Moonbells', category: 'water', price: { coins: 900, pearls: 5 }, level: 25, desc: 'Pale blue bells that shine softly.' },
+  { type: 'rainbowCoral', name: 'Rainbow coral', category: 'water', price: { coins: 800 }, level: 18, desc: 'Six branches, six colours.' },
+  { type: 'prism', name: 'Sun prism', category: 'water', price: { coins: 1100, pearls: 7 }, level: 23, desc: 'Splits the light into a rainbow.' },
+  { type: 'sunflower', name: 'Sea sunflower', category: 'water', price: { coins: 700 }, level: 21, desc: 'Always turns its smile to the light.' },
+  { type: 'waterwheel', name: 'Waterwheel', category: 'water', price: { coins: 1200, pearls: 6 }, level: 20, desc: 'Turns and turns in the current.' },
+  { type: 'pennants', name: 'River pennants', category: 'water', price: { coins: 550 }, level: 17, desc: 'Three flags that flutter in the stream.' },
+  { type: 'riverStones', name: 'River stones', category: 'water', price: { coins: 450 }, level: 16, desc: 'Worn smooth by fast water.' },
+  { type: 'deepVent', name: 'Deep-sea vent', category: 'water', price: { coins: 1300, pearls: 8 }, level: 26, desc: 'Dark smoke, warm water and hungry tube worms.' },
+  { type: 'whaleBones', name: 'Whale bones', category: 'water', price: { coins: 1000, pearls: 5 }, level: 28, desc: 'An old giant sleeps here.' },
+  { type: 'divingBell', name: 'Diving bell', category: 'water', price: { coins: 1500, pearls: 10 }, level: 32, desc: 'A brass bell with a light still on inside.' },
   // contest trophies (won, not bought)
   { type: 'trophyBronze', name: 'Bronze trophy',    category: 'trophies', trophy: true, price: { coins: 200 }, level: 0, desc: 'Won at a fish contest.' },
   { type: 'trophySilver', name: 'Silver trophy',    category: 'trophies', trophy: true, price: { coins: 400 }, level: 0, desc: 'Won at a fish contest.' },

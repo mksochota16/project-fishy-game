@@ -9,6 +9,7 @@ import { clamp } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { HUNGRY_AT } from './fish.js';
+import { DECOR_GLOW3 } from '../render/decorArt3.js';
 import { tankLight, drawBright, drawGlow } from '../render/envArt.js';
 
 const ramp = (h, a, b) => clamp((h - a) / (b - a), 0, 1);
@@ -151,4 +152,5 @@ export const DECOR_GLOW = {
   lighthouse: ['255,240,170', 150, 140],
   iceCrystals: ['200,240,255', 50, 90],
   castle: ['255,220,150', 120, 80],
+  ...DECOR_GLOW3,
 };

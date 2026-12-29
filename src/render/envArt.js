@@ -9,7 +9,7 @@ import { TAU } from '../core/util.js';
 
 const pictures = new Map();
 /** A picture made once: `paint(ctx, w, h)`. */
-function picture(key, w, h, paint) {
+export function picture(key, w, h, paint) {
   let c = pictures.get(key);
   if (c) return c;
   if (pictures.size > 60) pictures.clear();

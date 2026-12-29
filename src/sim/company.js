@@ -96,7 +96,7 @@ export function wishParts(f, ctx) {
   return [...waterParts(sp, ctx.env), ...companyParts(sp, ctx, n)];
 }
 /** What a fish thinks of this tank's water. Settings it needs or likes are never rough for it. */
-function waterParts(sp, env) {
+export function waterParts(sp, env) {
   const out = [], needs = envNeeds(sp), likes = sp.likesEnv || {};
   if (sp.likesEnv && !envMissing(likes, env)) out.push({ label: `Loves ${envWords(Object.fromEntries(Object.keys(likes).map((k) => [k, [levelOf(env, k)]])))}`, value: 6 });
   for (const k of ENV_KEYS) {

@@ -141,8 +141,14 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     } else R.coinWait = 0;
   }
 
+  /** Not the last male or female of its kind (the game warns players about that). */
+  const spare = (f) => st.fish.filter((o) => o.speciesId === f.speciesId && o.sex === f.sex).length > 1;
+
   function socialTick() {
     const cap = game.fishCapacity();
+    // a courtship should never last for long
+    R.courting = game.breeding.courtships?.length ? (R.courting || 0) + 1 : 0;
+    if (R.courting > (R.maxCourting || 0)) { R.maxCourting = R.courting; R.courtingWhy = JSON.stringify(game.breeding.courtships.map((c) => ({ ...c, a: undefined, b: undefined }))).slice(0, 300); }
     // breed one ready couple at a time if there's room for babies
     if (st.fish.length + st.eggs.length < cap - 2 && !game.breeding.courtships?.length) {
       outer: for (const a of st.fish) for (const b of st.fish) {
@@ -152,7 +158,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     // customers: hand over a fitting fish, but keep a pair of each species
     for (const o of [...(st.orders?.list || []), st.orders?.dream]) {
       if (!o) continue;
-      const f = candidates(st, o).fits.find((x) => st.fish.includes(x) && st.fish.filter((y) => y.speciesId === x.speciesId).length > 2);
+      const f = candidates(st, o).fits.find((x) => st.fish.includes(x) && spare(x));
       if (!f) continue;
       const pay = payFor(o, f), plain = fishSaleValue(f);
       if (game.orders.deliver(o.id, f)) { R.orders++; R.orderCoins += pay.coins; R.orderExtra += pay.coins - plain.coins; if (o.dream) R.dreams++; }
@@ -161,13 +167,13 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     // keep the tank from overflowing: sell the cheapest fish (keep a pair of each species)
     while (st.fish.length > cap) {
       const sorted = [...st.fish].sort((a, b) => fishSaleValue(a).coins - fishSaleValue(b).coins);
-      const f = sorted.find((x) => st.fish.filter((y) => y.speciesId === x.speciesId).length > 2) || sorted[0];
+      const f = sorted.find((x) => spare(x) && st.fish.filter((y) => y.speciesId === x.speciesId).length > 2) || sorted[0];
       game.sellFish(f); R.sold++;
     }
     // sell surplus adults of cheap species once we have 3+ of them
     for (const sp of SPECIES) {
       const mine = st.fish.filter((f) => f.speciesId === sp.id && f.growth >= 1 && !sp.breedingOnly);
-      if (mine.length > 3 && st.fish.length > cap - 3) { game.sellFish(mine[mine.length - 1]); R.sold++; }
+      if (mine.length > 3 && st.fish.length > cap - 3) { const f = [...mine].reverse().find(spare); if (f) { game.sellFish(f); R.sold++; } }
     }
     for (const a of ACHIEVEMENTS) if (achStatus(st, a) === 'ready') game.collection.claim(a);
     (st.daily?.tasks || []).forEach((tk, i) => game.daily.claim(i));
@@ -239,7 +245,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   }
   R.final = { h: +(play / 3600).toFixed(1), days: dayN + 1, level: st.player.level, coins: st.player.coins, pearls: st.player.pearls,
     fish: st.fish.length, discovered: st.discovered.length, themes: st.themesOwned.length, helpers: Object.values(st.helpers).filter((h) => h.tier > 0).length,
-    decor: st.decor.length, caps: { ...st.upgrades }, care: R.care, coinsEarned: st.stats.earned, recordPearls: R.recordPearls, orders: R.orders, orderCoins: R.orderCoins, orderExtra: R.orderExtra, dreams: R.dreams };
+    decor: st.decor.length, caps: { ...st.upgrades }, care: R.care, coinsEarned: st.stats.earned, recordPearls: R.recordPearls, orders: R.orders, orderCoins: R.orderCoins, orderExtra: R.orderExtra, dreams: R.dreams, bred: st.stats.bred, maxCourting: R.maxCourting, why: R.courtingWhy };
   return R;
 }
 

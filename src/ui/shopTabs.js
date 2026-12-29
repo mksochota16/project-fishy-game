@@ -2,7 +2,8 @@
  * Shop tabs other than fish: decorations (with storage), premium food packs,
  * the tank (capacity upgrades, themes) and helpers.
  */
-import { ENV, ENV_KEYS, GEAR, ENV_LEVEL } from '../data/environment.js';
+import { homeBonus, dwellersIn } from '../sim/waterLife.js';
+import { ENV, ENV_KEYS, GEAR, ENV_LEVEL, watersOf } from '../data/environment.js';
 import { harmedBy, fansOf, nameList } from '../sim/company.js';
 import { confirmDialog } from './dialogs.js';
 import { ICONS } from './icons.js';
@@ -279,6 +280,18 @@ function envSection(panel, tanks) {
     }
     ul.appendChild(li);
   }
+  // the happy-home bonus, and who moved onto the sand
+  const li = document.createElement('li');
+  li.className = 'item-row env-home';
+  li.innerHTML = `<span class="item-icon icon-box">${ICONS.heart}</span><div class="item-info"><b></b><small></small></div>`;
+  panel.refreshers.push(() => {
+    const b = homeBonus(st), here = watersOf(st.env).filter((w) => dwellersIn(st, w.id)).map((w) => w.dweller.name.toLowerCase());
+    li.classList.toggle('on', b.on);
+    li.querySelector('b').textContent = b.on ? 'Happy home: 15% more treasure' : 'Happy home bonus: 15% more treasure';
+    li.querySelector('small').textContent = [b.on ? 'Everyone here loves this water.' : !b.special ? 'Give this tank special water, with at least three fish who all need or like it.'
+      : b.strangers.length ? `Not everyone feels at home here: ${nameList(b.strangers)}.` : `Room for ${b.missing} more fish who love this water.`, here.length ? `On the sand: ${here.join(', ')}.` : ''].filter(Boolean).join(' ');
+  });
+  ul.prepend(li);
   sec.appendChild(ul);
   return sec;
 }

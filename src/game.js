@@ -46,6 +46,7 @@ import { recordFish, recordBred, rebuildDex } from './sim/dex.js';
 import { FishdexPanel } from './ui/fishdex.js';
 import { DailySystem } from './sim/daily.js';
 import { ContestSystem } from './sim/contests.js';
+import { WaterLife } from './sim/waterLife.js';
 import { VisitorSystem } from './sim/visitors.js';
 import { Tips } from './ui/tips.js';
 import { renderDaily, renderContests, dailyKey, contestsKey } from './ui/playTabs.js';
@@ -119,6 +120,7 @@ export class Game {
     this.fishdex = this.registerPanel(new FishdexPanel(this));
     new DailySystem(this); // sets this.daily
     new ContestSystem(this); // sets this.contests
+    new WaterLife(this); // sets this.waterLife
     new VisitorSystem(this); // sets this.visitors
     new Tips(this); // sets this.tips
     new PhotoSystem(this); // sets this.photos

@@ -1130,3 +1130,4 @@ body.camera canvas { cursor: crosshair; }
 .or-pics { display: flex; justify-content: center; align-items: center; gap: 14px; } .or-pics canvas:first-child { width: 120px; height: 80px; border-radius: 14px; background: #d3f1f8; }
 .play-panel .seg.tabs button { padding: 4px 9px; font-size: 13px; }
 @media (max-width: 700px) { .play-panel .seg.tabs button { padding: 4px 7px; font-size: 12.5px; } }
+.env-home.on { background: #dff5d8; }

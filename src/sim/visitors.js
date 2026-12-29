@@ -3,6 +3,7 @@
  *  - a drifting treasure chest     - a wild school passing through
  *  - a golden bubble storm         - a lost baby asking to stay
  *  - a travelling merchant with special goods
+ *  - in special water: northern lights, a whale… (sim/waterLife.js)
  * Never while a panel, dialog, game or the tutorial is open. Visitors
  * leave on their own; nothing is lost by ignoring them.
  */
@@ -19,6 +20,8 @@ import { markSeen } from './dex.js';
 import { confirmDialog } from '../ui/dialogs.js';
 import { priceHtml } from '../ui/shopTabs.js';
 import { MEDICINE } from './illness.js';
+import { isWaterEvent, startWaterEvent, stepWaterEvent, tapWaterEvent, drawWaterBack, drawWaterFront } from './waterLife.js';
+import { watersOf } from '../data/environment.js';
 import { canLearn, learnNext } from './tricks.js';
 
 export const POTION_PRICE = { pearls: 3 };
@@ -36,6 +39,9 @@ export class VisitorSystem {
     game.visitors = this;
     game.systems.push(this);
     game.drawAboveFish.push((ctx, t) => this.draw(ctx, t));
+    game.drawBehindFish.unshift((ctx, t) => { if (isWaterEvent(this.active?.id)) drawWaterBack(ctx, this.active, t); });
+    game.drawOnGlass.push((ctx, t) => { if (isWaterEvent(this.active?.id)) drawWaterFront(ctx, this.active, t, this.game); });
+    game.events.on('state:loaded', () => { if (isWaterEvent(this.active?.id)) this.finish(); }); // another tank, other water
     this.timer = rand(6, 12) * 60;
     this.active = null;
     game.events.on('tap:down', (w) => this.tap(w));
@@ -54,7 +60,7 @@ export class VisitorSystem {
     this.timer -= simDt;
     if (this.timer > 0 || this.busy()) return;
     const lvl = this.state.player.level;
-    const pool = EVENTS.filter((e) => lvl >= e.level);
+    const pool = [...EVENTS.filter((e) => lvl >= e.level), ...watersOf(this.state.env).map((w) => ({ id: w.id, w: 5 }))];
     let r = rand(0, pool.reduce((s, e) => s + e.w, 0));
     const ev = pool.find((e) => (r -= e.w) <= 0) || pool[0];
     this.start(ev.id);
@@ -69,7 +75,8 @@ export class VisitorSystem {
     const W = this.game.renderer.worldW, st = this.state, lvl = st.player.level;
     const g = this.game;
     st.stats.visitors = (st.stats.visitors || 0) + 1;
-    if (id === 'chest') {
+    if (isWaterEvent(id)) this.active = startWaterEvent(id, g);
+    else if (id === 'chest') {
       this.active = { id, x: rand(W * 0.2, W * 0.8), y: -60, vy: 0, t: 0, landed: false, open: 0 };
       g.toasts.show('A treasure chest is drifting down! Tap it when it lands.', { icon: 'chest', ms: 4000 });
     } else if (id === 'school') {
@@ -126,6 +133,7 @@ export class VisitorSystem {
 
   step(a, dt, t) {
     const W = this.game.renderer.worldW;
+    if (isWaterEvent(a.id)) { if (stepWaterEvent(a, dt, this.game)) this.finish(); return; }
     a.t += dt;
     if (a.id === 'chest') {
       if (!a.landed) {
@@ -180,6 +188,7 @@ export class VisitorSystem {
     const a = this.active;
     if (!a) return false;
     const g = this.game, st = this.state;
+    if (isWaterEvent(a.id)) return tapWaterEvent(a, w, g);
     if (a.id === 'chest' && a.landed && !a.opened && Math.hypot(w.x - a.x, w.y - (a.y - 45)) < 95) {
       a.opened = a.t;
       const lvl = st.player.level, W = g.renderer.worldW;

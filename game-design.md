@@ -508,3 +508,11 @@ The plan for v34 to v41 is in `docs/v34-v41-plan.md`.
 - **Dream order** (from level 8): one at a time, a stat 18 points above the species plus a coloured marking. It can be swapped once a day. Pays at least ten times the species' price and 15 pearls.
 - **Letters** come 8 to 30 minutes after a delivery, with a picture of the fish in its new home. The last 30 are kept.
 - Data in `src/data/customers.js`, rules in `src/sim/orders.js`, screen in `src/ui/ordersTab.js`, drawings in `src/render/customerArt.js` and `src/render/giftArt.js`.
+
+## Life in special water (December 2026, v36)
+Six kinds of special water: icy, warm, dark, bright, fast and deep (`WATERS` in `src/data/environment.js`).
+- **Decorations:** three for each, usable in every tank, in their own shop group. Art in `src/render/decorArt3.js`.
+- **Events:** the timer for visitors can now also bring northern lights (icy), a golden shimmer (warm), glowing plankton (dark), a rainbow (bright), a leaping contest (fast) or a passing whale (deep). Tapping pays a few coins.
+- **Bottom dwellers:** ice shrimp, hermit crabs, glow snails, sun slugs, feather stars and tube worms. The first moves in after 4 minutes of play in the right water, the fourth after 16. No care, no fish space, never eaten. They leave when the water changes.
+- **Happy home:** 15% more treasure while a tank has special water and at least three fish, and every fish needs or likes that water and minds none of it. Bella doesn't count. Shown in Shop → Tank, and it works for tanks not on screen.
+- Rules in `src/sim/waterLife.js`, drawings in `src/render/waterArt.js`.

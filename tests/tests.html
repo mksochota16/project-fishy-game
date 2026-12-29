@@ -122,8 +122,10 @@ import { canProduce } from '../src/sim/treasures.js';
 import { syncFamily, treeOf, treeFacts, childrenOf, relative, checkRecords, normalizeFamily, recordOf, GENERATIONS } from '../src/sim/family.js';
 import { bulkLocked, saleNotes, fishRows, FishManager, SORTS, SHOWS } from '../src/ui/fishManager.js';
 import { layoutTree } from '../src/ui/familyTree.js';
+import { homeBonus, WaterLife, dwellersIn, WATER_EVENTS, startWaterEvent, stepWaterEvent, tapWaterEvent } from '../src/sim/waterLife.js';
+import { GEAR as ENV_GEAR } from '../src/data/environment.js';
 import { OrderSystem, makeOrder, makeDream, orderSpecies, meets, wantText, candidates, normalizeOrders, emptyOrders, fillBoard, letterOf } from '../src/sim/orders.js';
-import { DECOR_BY_TYPE } from '../src/data/decor.js';
+import { DECOR_BY_TYPE, DECOR_ITEMS, DECOR_CATEGORIES } from '../src/data/decor.js';
 import { DECOR_ART } from '../src/render/decorArt.js';
 import { CUSTOMERS, heartsOf } from '../src/data/customers.js';
 import { drawCustomer, drawLetterScene } from '../src/render/customerArt.js';
@@ -2519,6 +2521,44 @@ test('orders: swapping waits five minutes, hearts bring one gift, and it all sur
   assert(gifts === 1 && st.decorStore.toyRobot === 1 && heartsOf(st.orders.points.kid) === 5 && st.orders.mail.length === 30, 'one robot, thirty letters');
   const back = parseImport(JSON.stringify(serialize(st))).state; assert(JSON.stringify(back.orders) === JSON.stringify(normalizeOrders(st.orders)) && back.orders.gifts[0] === 'kid' && back.decorStore.toyRobot === 1, 'saved');
   for (const bad of [null, 5, [], { list: 'x', mail: [{}], dream: {}, points: { kid: 'a' } }, { list: [{ id: 'a', who: 'kid', want: [{ k: 'sp', v: 'nobody' }] }] }]) assert(!normalizeOrders(bad).list.length && !normalizeOrders(bad).mail.length, 'junk');
+});
+
+const waterState = (env, fish) => { const st = newGameState(); st.env = normalizeEnv({ ...env, gear: Object.keys(ENV_GEAR) }); st.fish = fish.map((id) => createFish(id, { growth: 1 })); return st; };
+
+test('happy home: only with special water, three fish, and everyone loving it', () => {
+  const icy = ALL_SPECIES.filter((s) => s.needs?.temp?.includes('icy') && !s.needs.maxFish && Object.keys(s.needs).length === 1).map((s) => s.id), on = (env, fish) => homeBonus(waterState(env, fish)).on;
+  assert(icy.length >= 2, `${icy}`); const three = [icy[0], icy[0], icy[1]];
+  assert(on({ temp: 'icy' }, three) && on({ temp: 'icy' }, [...three, 'bella']), 'icy fish in icy water');
+  assert(!on({ temp: 'normal' }, three) && !on({ temp: 'icy' }, three.slice(1)) && !on({ temp: 'icy' }, [...three, 'stripe_dart']) && !on({}, ['stripe_dart', 'stripe_dart', 'stripe_dart']), 'and not otherwise');
+  assert(!on({ temp: 'icy', depth: 'deep' }, three), 'a second kind of water they find rough spoils it');
+  const st = waterState({ temp: 'icy' }, three), b = homeBonus({ ...st, fish: [...st.fish, createFish('stripe_dart')] }); assert(b.strangers.length === 1 && b.special, 'names the stranger');
+  // measured over a long time away: about 15% more
+  const drops = (extra) => { let n = 0; for (let k = 0; k < 60; k++) { const s = waterState({ temp: 'icy' }, extra ? three.concat('stripe_dart') : three); const now = Date.now(); for (const f of s.fish) f.nextTreasureAt = now; for (let h = 0; h < 40; h++) { catchUpTreasures(s, now + h * 600e3); n += s.treasures.filter((x) => x.fishId !== s.fish[3]?.id).length; s.treasures = []; } } return n; };
+  const r = drops(false) / drops(true); assert(r > 1.09 && r < 1.21, `ratio ${r}`);
+});
+
+test('bottom dwellers: move in, leave when the water changes, are kept per tank and saved', () => {
+  const { g, st } = managerGame(2); g.systems = []; g.drawBehindFish = []; g.xp = () => {}; st.env = normalizeEnv({ temp: 'icy', gear: ['cooler'] }); st.dwell = {};
+  const L = new WaterLife(g), run = (s) => { for (let i = 0; i < s; i++) L.update(1); };
+  run(200); assert(!dwellersIn(st, 'icy'), 'not at once'); run(60); assert(dwellersIn(st, 'icy') === 1 && L.list.filter((d) => d.show > 0.5).length === 1, 'the first'); run(900); assert(dwellersIn(st, 'icy') === 4, 'four');
+  const back = parseImport(JSON.stringify(serialize(st))).state; assert(dwellersIn(back, 'icy') === 4, 'saved');
+  swapTank(st, 1); assert(!dwellersIn(st, 'icy') && !Object.keys(st.dwell).length, 'other tank'); const b2 = parseImport(JSON.stringify(serialize(st))).state; assert(b2.tanks[0].dwell.icy > 900, 'saved in a stored tank'); swapTank(st, 0); assert(dwellersIn(st, 'icy') === 4, 'still there');
+  st.env.temp = 'normal'; L.update(1); assert(!dwellersIn(st, 'icy'), 'leave'); run(3); assert(L.list.every((d) => !d.show), 'gone'); run(700); assert(!st.dwell.icy, 'forgotten');
+  assert(parseImport(JSON.stringify({ ...JSON.parse(JSON.stringify(serialize(newGameState()))), dwell: { icy: 'x', deep: -4, zap: 9 }, checksum: undefined })).state.dwell.deep === undefined, 'junk');
+});
+
+test('water events: each runs to its end, pays when tapped, and never sticks', () => {
+  for (const id of WATER_EVENTS) for (const tapping of [true, false]) {
+    const { g, st } = managerGame(1); g.treasures = { floaters: [] }; st.player.level = 30; const a = startWaterEvent(id, g), coins = st.player.coins; let over = false, s = 0;
+    while (!over && s < 120) { over = stepWaterEvent(a, 1 / 20, g); s += 1 / 20; if (tapping) { const q = id === 'deep' ? (a.x > 200 && a) : a.items.find((i) => i.got === undefined && i.y < 700 && i.x > 0); if (q) tapWaterEvent(a, q, g); } }
+    const got = st.player.coins - coins; assert(over && s > 8, `${id} ends (${s})`); assert(tapping ? got > 60 && got < 700 : got === 0, `${id} pays ${got}`);
+  }
+});
+
+test('every decoration has art, a category and a sensible price', () => {
+  const c = document.createElement('canvas').getContext('2d'); let water = 0;
+  for (const d of DECOR_ITEMS) { const art = DECOR_ART[d.type]; assert(art && art.w > 20 && art.h > 10, d.type); for (const t of [0, 1.7]) { c.save(); art.draw(c, t, 3); c.restore(); } assert(d.trophy || DECOR_CATEGORIES.some((k) => k.id === d.category), d.category); if (d.category === 'water') water++; }
+  assert(water === 18 && new Set(DECOR_ITEMS.map((d) => d.type)).size === DECOR_ITEMS.length, `${water}`);
 });
 
 // ?part=1/3 runs every third test, so the suite can be split over several pages

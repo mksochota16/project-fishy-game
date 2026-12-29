@@ -13,13 +13,14 @@ import { SPECIES_BY_ID } from '../data/species.js';
 import { treasureValue, treasureCapTotal, treasureCapFish } from '../data/economy.js';
 import { newId } from './fish.js';
 import { doubleTreasure, ailing } from './company.js';
+import { homeFactor } from './waterLife.js';
 import { treasureIntervalFactor, treasureUpgradeChance } from './happiness.js';
 import { friendLevel } from '../data/traits.js';
 
 /** A happy fish sometimes drops the next, rarer kind of treasure. */
 const UPGRADE = { coin: 'shell', shell: 'glowstone', glowstone: 'gem', gem: 'goldNugget' };
 
-const intervalMs = (sp, f) => sp.treasure.everyMin * 60000 * (f ? treasureIntervalFactor(f) : 1);
+const intervalMs = (sp, f, home = 1) => sp.treasure.everyMin * 60000 * (f ? treasureIntervalFactor(f) : 1) * home;
 
 export function canProduce(f, state = null) {
   return !(state && ailing(f, state)) && f.growth >= 1 && f.health >= 70 && f.hunger < 100 && f.illness?.id !== 'hiccups';
@@ -64,9 +65,10 @@ const countFor = (state, fishId) => state.treasures.reduce((n, t) => n + (t.fish
  */
 export function catchUpTreasures(state, now = Date.now()) {
   let added = 0;
+  const home = homeFactor(state);
   for (const f of state.fish) {
     const sp = SPECIES_BY_ID[f.speciesId];
-    const iv = intervalMs(sp, f);
+    const iv = intervalMs(sp, f, home);
     if (!f.nextTreasureAt || f.nextTreasureAt - now > iv * 2) f.nextTreasureAt = now + iv * rand(0.5, 1); // unset or clock went back
     if (!canProduce(f, state)) continue;
     let mine = countFor(state, f.id);
@@ -163,10 +165,10 @@ export class TreasureSystem {
     this.checkTimer -= dt;
     if (this.checkTimer <= 0) {
       this.checkTimer = 1;
-      const now = Date.now();
+      const now = Date.now(), home = homeFactor(state);
       for (const f of state.fish) {
         const sp = SPECIES_BY_ID[f.speciesId];
-        const iv = intervalMs(sp, f);
+        const iv = intervalMs(sp, f, home);
         if (!f.nextTreasureAt || f.nextTreasureAt - now > iv * 2) f.nextTreasureAt = now + iv * rand(0.5, 1);
         if (now < f.nextTreasureAt || !canProduce(f, state)) continue;
         const twice = doubleTreasure(f, state) ? 2 : 1;

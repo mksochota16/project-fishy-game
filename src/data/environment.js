@@ -34,6 +34,17 @@ export const ENV = {
 };
 export const ENV_KEYS = Object.keys(ENV);
 
+/** The special kinds of water, and the tiny animals that move in when it suits them (sim/waterLife.js). */
+export const WATERS = [
+  { id: 'icy', key: 'temp', level: 'icy', dweller: { name: 'Ice shrimp', speed: 16, arrive: 'Ice shrimp have moved onto your sand!' } },
+  { id: 'warm', key: 'temp', level: 'warm', dweller: { name: 'Hermit crabs', speed: 12, arrive: 'Hermit crabs have moved onto your sand!' } },
+  { id: 'dark', key: 'light', level: 'dark', dweller: { name: 'Glow snails', speed: 5, arrive: 'Glow snails have moved onto your sand!' } },
+  { id: 'bright', key: 'light', level: 'bright', dweller: { name: 'Sun slugs', speed: 6, arrive: 'Sun slugs have moved onto your sand!' } },
+  { id: 'fast', key: 'current', level: 'strong', dweller: { name: 'Feather stars', speed: 0, arrive: 'Feather stars have settled on your sand!' } },
+  { id: 'deep', key: 'depth', level: 'deep', dweller: { name: 'Tube worms', speed: 0, arrive: 'Tube worms have settled on your sand!' } },
+];
+export const watersOf = (env) => WATERS.filter((w) => env?.[w.key] === w.level);
+
 export const defaultEnv = () => ({ temp: 'normal', light: 'normal', current: 'gentle', depth: 'shallow', gear: [] });
 export const levelOf = (env, key) => env?.[key] || ENV[key].base;
 
