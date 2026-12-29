@@ -11,6 +11,8 @@ import { mixHex } from '../core/util.js';
 import { FISH_ART, FISH_BOUNDS, paletteFor, shiftHex } from './fishArt.js';
 import { eyeScaleNow, setEyeScale, setLook } from './fishKit.js';
 import { traits, TINTS, stripeCount } from '../sim/genes.js';
+import { SEX_ROOM, shownSex } from '../data/sexLooks.js';
+import { paintSex } from './sexArt.js';
 
 const cache = new Map();
 // a species' own dots turn with the body, not the fins: red or pink dots would look like a rash
@@ -134,17 +136,32 @@ function shade(ctx, art, pal, T, fade) {
   if (upright) ctx.fillRect(x0 - 8, to, w + 16, from - to + 8); else ctx.fillRect(x0 - 8, y0 - 8, to - x0 + 8, h + 16);
 }
 
-/** Draw a fish's art with its own looks. The caller has set position, scale and palette. */
-export function paintFish(ctx, sp, pal, anim, f, fade = 1) {
+/**
+ * Draw a fish's art with its own looks. The caller has set position, scale and palette.
+ * `sex`: whose feature to show; adults show their own.
+ */
+export function paintFish(ctx, sp, pal, anim, f, fade = 1, sex = shownSex(f)) {
   const art = FISH_ART[sp.art], T = traits(f), eyes = eyeScaleNow();
   if (T.shape) ctx.scale(1 + T.shape / 100, 1 - T.shape / 100);
   if (T.eye) setEyeScale(eyes * (1 + T.eye / 100 / (eyes * eyes))); // young fish have big eyes already
   setLook(1 + T.finSize / 100, 1 + T.tailSize / 100, T.mark === 'none' ? null : (c) => shade(c, sp.art, pal, T, fade));
-  try { art(ctx, pal, anim); } finally { setLook(); setEyeScale(eyes); }
+  try {
+    if (sex) paintSex(ctx, sp.art, sex, false, pal, anim, fade);
+    art(ctx, pal, anim);
+    if (sex) paintSex(ctx, sp.art, sex, true, pal, anim, fade);
+  } finally { setLook(); setEyeScale(eyes); }
 }
-/** How much smaller a portrait has to be drawn, and how far to the right, so a big tail or fins still fit. */
-export function portraitFit(f) {
+/**
+ * How much smaller a portrait has to be drawn, and how far to move it, so big
+ * fins, a tall crest or a long tail still fit. `w` and `h`: half the size of
+ * the picture, in the units of the drawing.
+ */
+export function portraitFit(f, art, w, h, sex = shownSex(f)) {
   const T = traits(f), tail = Math.max(0, T.tailSize) / 100, fin = Math.max(0, T.finSize) / 100;
-  return { k: 1 / (1 + 0.55 * Math.max(tail, fin) + Math.max(0, T.shape) / 100), dx: 12 * tail };
+  const out = { k: 1 / (1 + 0.55 * Math.max(tail, fin) + Math.max(0, T.shape) / 100), dx: 12 * tail, dy: 0 }, room = SEX_ROOM[art]?.[sex];
+  if (!room) return out;
+  const [x0, y0, x1, y1] = room, k = Math.min(1, (w * 1.9) / (x1 - x0), (h * 1.9) / (y1 - y0)), W = (w * 0.95) / k, H = (h * 0.95) / k;
+  const move = (a, b, lim) => (a < -lim ? -lim - a : b > lim ? lim - b : 0);
+  return { k: out.k * k, dx: Math.max(out.dx, 0) + move(x0, x1, W), dy: move(y0, y1, H) };
 }
 export { FISH_BOUNDS };

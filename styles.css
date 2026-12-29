@@ -866,6 +866,10 @@ body.minigame .toasts { top: calc(78px + var(--safe-t)); }
 .de-top { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 12px; align-items: center; }
 .de-art { border-radius: 16px; background: linear-gradient(#bfeaf5, #8fd6e8); }
 .de-art canvas { width: 100%; height: auto; display: block; }
+.de-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.de-pair canvas { width: 100%; height: auto; display: block; border-radius: 14px; background: linear-gradient(#bfeaf5, #8fd6e8); }
+.de-pair p { display: flex; gap: 5px; margin: 5px 2px 0; font-size: 13px; line-height: 1.25; } .de-pair i { flex: none; width: 17px; height: 17px; } .de-pair svg { width: 100%; height: 100%; display: block; }
+.tile-stats .tile-sex { background: #fff1de; color: #a85b12; }
 .de-name { margin: 0 0 4px; font-size: 20px; }
 .de-desc { margin: 6px 0 0; font-size: 14px; color: #35596b; }
 .de-sec { background: #fff; border-radius: 14px; padding: 8px 12px; }

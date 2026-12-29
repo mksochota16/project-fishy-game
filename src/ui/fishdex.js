@@ -13,6 +13,7 @@ import { RARITY, SPECIES_BY_ID, SECRET_SPECIES } from '../data/species.js';
 import { TEMPER, PERSONALITIES } from '../data/traits.js';
 import { TREASURES } from '../data/economy.js';
 import { drawPortrait } from './portrait.js';
+import { sexNames } from '../data/sexLooks.js';
 import { priceHtml } from './shopTabs.js';
 import { formatDuration } from '../sim/fish.js';
 import { morphName } from '../render/fishArt.js';
@@ -203,6 +204,7 @@ export class FishdexPanel extends SidePanel {
           <p class="de-desc"></p>
         </div>
       </div>
+      <section class="de-sec de-sexes"><h4>Male and female</h4><div class="de-pair"></div></section>
       <section class="de-sec de-how"><h4>How to get it</h4><div class="de-how-body"></div></section>
       <section class="de-sec de-facts"><h4>Facts</h4><dl class="de-dl"></dl></section>
       <section class="de-sec de-stats"><h4>Game stats</h4></section>
@@ -213,6 +215,16 @@ export class FishdexPanel extends SidePanel {
     chip.textContent = r.label;
     chip.style.background = r.color;
     wrap.querySelector('.de-desc').textContent = known ? sp.desc : sp.breedingOnly ? 'A rare fish nobody in your lagoon has seen yet. The clues below tell you how to breed it.' : 'You haven\'t met this fish yet.';
+
+    // what a grown male and female look like
+    const names = known && sexNames(sp);
+    if (!names) wrap.querySelector('.de-sexes').remove();
+    else for (const s of ['m', 'f']) {
+      const cell = document.createElement('div');
+      cell.innerHTML = `<canvas width="280" height="180"></canvas><p><i>${s === 'm' ? ICONS.male : ICONS.female}</i><span><b>${s === 'm' ? 'Male' : 'Female'}:</b> ${names[s]}</span></p>`;
+      drawPortrait(cell.querySelector('canvas'), sp, { sex: s });
+      wrap.querySelector('.de-pair').appendChild(cell);
+    }
 
     // how to get it
     const how = wrap.querySelector('.de-how-body');

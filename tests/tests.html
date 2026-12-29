@@ -87,7 +87,10 @@ import { ownStats as geneStats, speciesStats as plainStats } from '../src/data/s
 import { babyForecast, rollOffspring as rollBaby } from '../src/sim/breeding.js';
 import { createFish as makeFish } from '../src/sim/fish.js';
 import { SPECIES as ALL_SPECIES } from '../src/data/species.js';
-import { BODY, markTint } from '../src/render/geneArt.js';
+import { BODY, markTint, paintFish as paintReal } from '../src/render/geneArt.js';
+import { SEX_LOOKS, SEX_ROOM, shownSex, sexNames } from '../src/data/sexLooks.js';
+import { SEX_BLOCKS } from '../src/render/sexArt.js';
+import { drawPortrait as portraitOf } from '../src/ui/portrait.js';
 import { medalsOf, awardMedals, normalizeMedals } from '../src/data/medals.js';
 import { goodMoves } from '../src/minigames/reefMatch.js';
 import { normalizeLoot } from '../src/data/loot.js';
@@ -2038,6 +2041,66 @@ test('snails: buying up to three, old saves, and the Playful shrimp', async () =
   for (const [count, want] of [[undefined, 1], [0, 1], [99, 3], ['x', 1]]) { const bad = serialize(st); bad.helpers.snail = { tier: 1, on: true, opts: {}, count }; bad.checksum = checksum(bad); const n = load(bad).helpers.snail.count; assert(n === want, `${count} → ${n}`); }
   const raw = JSON.parse(await (await fetch('fixtures/save-v27.json')).text()); raw.helpers = { snail: { tier: 2, on: true, opts: {} } }; raw.checksum = checksum(raw);
   assert(load(raw).helpers.snail.count === 1 && load(raw).helpers.snail.tier === 2, 'older save');
+});
+
+// ---------- version 47: males and females ----------
+const SEX_SHAPES = [...new Map(ALL_SPECIES.filter((s) => s.art !== 'bella').map((s) => [s.art, s])).values()];
+/** Pixels of a fish drawn around the middle of a w × h picture. */
+function fishPixels(sp, sex, k, w, h, f = null, t = 1.2) {
+  const c = fishPixels.c ||= document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#2a7f9c'; g.fillRect(0, 0, w, h); g.translate(w / 2, h / 2); g.scale(k, k);
+  const args = [g, sp, palFor(sp, 0, false), { tail: 0.1, fin: 1, phase: 3, blink: 0, t, sad: 0 }, f, 1];
+  if (sex === undefined) paintReal(...args); else paintReal(...args, sex);
+  return g.getImageData(0, 0, w, h).data;
+}
+const changed = (a, b) => { const out = []; for (let i = 0, p = 0; i < a.length; i += 4, p++) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 70) out.push(p); return out; };
+
+test('male and female: every shape has its own pair, with names', () => {
+  assert(SEX_SHAPES.length === 58 && Object.keys(SEX_LOOKS).length === 58, `${SEX_SHAPES.length} shapes`);
+  const pairs = new Set();
+  for (const sp of SEX_SHAPES) {
+    const L = SEX_LOOKS[sp.art], n = sexNames(sp);
+    assert(L && n.m && n.f && n.m !== n.f, sp.art); pairs.add(`${n.m}|${n.f}`);
+    for (const s of ['m', 'f']) for (const [b] of L[s].draw) assert(SEX_BLOCKS.includes(b.replace('!', '')), `${sp.art} ${b}`);
+  }
+  assert(pairs.size === 58, 'no pair twice');
+  assert(sexNames({ art: 'bella' }) === null, 'Bella has none');
+});
+
+test('male and female: only adults show it', () => {
+  const f = createFish('curly_seahorse', { growth: 1, sex: 'm' });
+  assert(shownSex(f) === 'm' && shownSex({ ...f, sex: 'f' }) === 'f' && shownSex({ ...f, growth: 0.99 }) === null && shownSex(null) === null && shownSex({ growth: 1 }) === null, 'who shows it');
+  const sp = SPECIES_BY_ID.curly_seahorse, px = (o) => fishPixels(sp, undefined, 1, 160, 160, { ...f, genes: null, ...o });
+  assert(changed(px({ growth: 0.5 }), px({ growth: 0.5, sex: 'f' })).length === 0, 'young ones look alike');
+  assert(changed(px({}), px({ sex: 'f' })).length > 100, 'adults do not');
+  const b = SPECIES_BY_ID.bella; assert(changed(fishPixels(b, 'f', 1, 160, 160), fishPixels(b, null, 1, 160, 160)).length === 0, 'Bella stays as she is');
+});
+
+test('male and female: clear at tank size, and in the right place', () => {
+  const weak = [], wrong = []; let least = 1e9;
+  for (const sp of SEX_SHAPES) {
+    const small = Object.fromEntries([null, 'm', 'f'].map((s) => [s, fishPixels(sp, s, 0.45, 110, 90)]));
+    for (const [a, b] of [['m', null], ['f', null], ['m', 'f']]) { const n = changed(small[a], small[b]).length; least = Math.min(least, n); if (n < 14) weak.push(`${sp.art} ${a}-${b} ${n}`); }
+    const plain = fishPixels(sp, null, 1, 280, 240), box = BODY[sp.art], mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2;
+    for (const s of ['m', 'f']) {
+      const ps = changed(fishPixels(sp, s, 1, 280, 240), plain), ok = ps.filter((p) => { const x = p % 280 - 140, y = Math.floor(p / 280) - 120; return s === 'm' ? y < my || x < box[0] + (box[2] - box[0]) * 0.2 : y > my || x > mx; }).length;
+      // the squid swims arms first: its face is at the back
+      if (ok < ps.length * 0.85 && !(sp.art === 'glimmerSquid' && s === 'f')) wrong.push(`${sp.art} ${s} ${Math.round((ok / ps.length) * 100)}%`);
+    }
+  }
+  window.__note = `${window.__note || ''} least pixels ${least}`;
+  assert(!weak.length && !wrong.length, `weak: ${weak.join(', ')}; wrong place: ${wrong.join(', ')}`);
+});
+
+test('male and female: nothing that sticks out is cut off in pictures', () => {
+  const c = document.createElement('canvas'), cut = [];
+  for (const sp of SEX_SHAPES) for (const s of Object.keys(SEX_ROOM[sp.art] || {})) for (const [w, h] of [[240, 140], [96, 64], [96, 72]]) {
+    c.width = w; c.height = h; portraitOf(c, sp, { sex: s });
+    const d = c.getContext('2d').getImageData(0, 0, w, h).data, hit = (x, y) => d[(y * w + x) * 4 + 3] > 150; let n = 0;
+    for (let x = 0; x < w; x++) n += hit(x, 0) + hit(x, h - 1); for (let y = 0; y < h; y++) n += hit(0, y) + hit(w - 1, y);
+    if (n) cut.push(`${sp.art} ${s} ${w}`);
+  }
+  assert(!cut.length, cut.join(', '));
 });
 
 test('fish panel: name first, then the stats, and warnings above the rest', async () => {

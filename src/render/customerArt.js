@@ -106,7 +106,7 @@ export function drawLetterScene(canvas, who, fish, t = 0) {
   for (const [px, c] of [[x + 22, '#4fa860'], [x + 34, '#6fc46a'], [x + w - 24, '#e06a8a']]) { g.strokeStyle = c; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, y + h - 20); g.quadraticCurveTo(px + 9 * Math.sin(t + px), y + h - 48, px + 5 * Math.sin(t * 1.2 + px), y + h - 74); g.stroke(); }
   const sp = SPECIES_BY_ID[fish.speciesId], b = FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 };
   g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x + w / 2 + Math.sin(t * 0.7) * 14, y + h * 0.46 + Math.sin(t * 1.4) * 5);
-  const k = Math.min(128 / (2 * b.rx), 82 / (2 * b.ry)), fit = portraitFit(fish); g.scale(k * fit.k, k * fit.k); g.translate(fit.dx, 0);
+  const k = Math.min(128 / (2 * b.rx), 82 / (2 * b.ry)), fit = portraitFit(fish, sp.art, w / 2 / k, h / 2 / k); g.scale(k * fit.k, k * fit.k); g.translate(fit.dx, fit.dy);
   paintFish(g, sp, fishPalette(sp, fish).pal, { tail: Math.sin(t * 5) * 0.25, fin: t * 4, phase: t * 6, blink: 0, t, sad: 0 }, fish); g.restore();
   for (let i = 0; i < 4; i++) { const p = (t * 0.2 + i / 4) % 1; circle(g, 'rgba(255,255,255,0.6)', x + w - 40 + Math.sin(i * 3 + t) * 7, y + h - 22 - p * (h - 40), 2.5 + i % 2 * 1.5); }
   box(g, 'rgba(255,255,255,0.28)', x + 9, y + 10, 9, h - 40);

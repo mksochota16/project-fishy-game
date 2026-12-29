@@ -239,7 +239,7 @@ export class FishPanel {
     // portrait shows the fish at a readable size, scaled a little by its stage
     const k = 1.25 * (0.75 + 0.25 * Math.min(1, f.growth / BABY_END));
     g.setTransform(k, 0, 0, k, c.width / 2 + 4, c.height / 2);
-    const fit = portraitFit(f); g.scale(fit.k, fit.k); g.translate(fit.dx, 0);
+    const fit = portraitFit(f, sp.art, c.width / 2 / k, c.height / 2 / k); g.scale(fit.k, fit.k); g.translate(fit.dx, fit.dy);
     paintFish(g, sp, fishPalette(sp, f).pal, { tail: 0.15, fin: 0.5, blink: 0, t: 0, sad: 0 }, f);
   }
 

@@ -590,3 +590,8 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 
 ## Tank prices (December 2026, v46)
 - **Each new tank costs more than the last** (`tankPrice` in `src/sim/tanks.js`): 1,000 coins for the 2nd, 1.5 times more for each up to the 5th (3,400), double for each of the 6th to 8th (27,000), then 1.1 times more for each. The 10th costs 32,650 and the 20th 84,750. A flatter curve was tested first: from level 25 a tank then took only 2 to 5 minutes of saving. Tanks already owned count. No limit and no level, as before.
+
+## Males and females look different (December 2026, v47)
+- **The rule:** adult males carry a feature on top or at the tail, adult females one on the face or belly. Every one of the 58 fish shapes has its own pair, listed with names in `src/data/sexLooks.js`. Babies and juveniles look alike. Bella has none.
+- Features are painted by `src/render/sexArt.js` inside `paintFish()`, so they show everywhere a real fish is drawn. They use the fish's own colours where possible. They are not inherited and not saved.
+- The Fishdex shows both side by side. In the shop, choosing Male or Female changes the pictures and names the feature.

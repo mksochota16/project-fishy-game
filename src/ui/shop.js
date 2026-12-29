@@ -7,10 +7,11 @@ import { buyWithCare } from './homeDialog.js';
 import { homeLabel, friendNames } from '../sim/company.js';
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
-import { SPECIES, RARITY } from '../data/species.js';
+import { SPECIES, SPECIES_BY_ID, RARITY } from '../data/species.js';
 import { TREASURES } from '../data/economy.js';
 import { formatDuration } from '../sim/fish.js';
 import { drawPortrait } from './portrait.js';
+import { sexNames } from '../data/sexLooks.js';
 import { renderDecorTab, renderFoodTab, renderTankTab, renderHelpersTab, priceHtml } from './shopTabs.js';
 
 const speedLabel = (s) => (s < 35 ? 'Slow' : s < 55 ? 'Steady' : s < 75 ? 'Quick' : 'Speedy');
@@ -98,7 +99,7 @@ export class ShopPanel extends SidePanel {
       x.classList.toggle('on', on);
       x.setAttribute('aria-checked', String(on));
     });
-    bar.querySelectorAll('[data-sex]').forEach((b) => b.addEventListener('click', () => { this.sex = b.dataset.sex || null; syncSex(); }));
+    bar.querySelectorAll('[data-sex]').forEach((b) => b.addEventListener('click', () => { this.sex = b.dataset.sex || null; syncSex(); this.showSex(); }));
     syncSex();
     this.body.appendChild(bar);
 
@@ -144,11 +145,27 @@ export class ShopPanel extends SidePanel {
       if (!locked && homeLabel(sp)) rows.push(homeLabel(sp));
       if (!locked && sp.friends) rows.push(`Gets along with: ${friendNames(sp).join(', ')}`);
       for (const txt of rows) { const li = document.createElement('li'); li.textContent = txt; stats.appendChild(li); }
-      drawPortrait(tile.querySelector('canvas'), sp, { silhouette: locked });
+      if (locked) drawPortrait(tile.querySelector('canvas'), sp, { silhouette: true });
       grid.appendChild(tile);
       this.tiles.set(sp.id, tile);
     }
     this.body.appendChild(grid);
+    this.showSex();
+  }
+
+  /** Pictures of the chosen sex, with its feature in words. "Surprise" shows the plain fish. */
+  showSex() {
+    for (const [id, tile] of this.tiles) {
+      if (tile.classList.contains('locked')) continue;
+      const sp = SPECIES_BY_ID[id], stats = tile.querySelector('.tile-stats');
+      drawPortrait(tile.querySelector('canvas'), sp, { sex: this.sex });
+      stats.querySelector('.tile-sex')?.remove();
+      if (!this.sex) continue;
+      const li = document.createElement('li');
+      li.className = 'tile-sex';
+      li.textContent = `${this.sex === 'm' ? 'Male' : 'Female'}: ${sexNames(sp)[this.sex]}`;
+      stats.prepend(li);
+    }
   }
 
   /** Update prices/buttons/capacity without rebuilding the tiles. */
