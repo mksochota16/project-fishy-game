@@ -12,7 +12,7 @@ The user asked what else to add or improve. Many tanks and fast breeding give lo
 | 38 (done) | Shipwreck: explore the ship |
 | 39 (done) | Coral garden: grow your own reef |
 | 40 (done) | Kelp forest: maze |
-| 41 | Moon grotto: crystal light puzzles |
+| 41 (done) | Moon grotto: crystal light puzzles |
 
 Each version is built, tested and published before the next one starts. This plan is copied to `docs/v34-v41-plan.md`, with progress ticked off there.
 

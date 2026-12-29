@@ -10,6 +10,7 @@ import { normalizeMedals } from '../data/medals.js';
 import { normalizeDay } from '../data/diner.js';
 import { normalizeGp } from '../data/raceTracks.js';
 import { normalizeLoot } from '../data/loot.js';
+import { normalizeGrotto } from '../data/grotto.js';
 import { normalizeKelp } from '../data/kelp.js';
 import { normalizeCoral } from '../data/coral.js';
 import { normalizeWreck } from '../data/wreck.js';
@@ -88,6 +89,7 @@ export function newGameState(now = Date.now()) {
     wreck: null,
     coral: null,
     kelp: null,
+    grotto: null,
     loot: [],
     gp: null,
     dinerDay: 1,
@@ -408,6 +410,7 @@ export function normalize(data) {
     wreck: normalizeWreck(data.wreck),
     coral: normalizeCoral(data.coral),
     kelp: normalizeKelp(data.kelp),
+    grotto: normalizeGrotto(data.grotto),
     loot: normalizeLoot(data.loot),
     gp: normalizeGp(data.gp),
     dinerDay: normalizeDay(data.dinerDay),

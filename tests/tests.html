@@ -92,6 +92,8 @@ import { start as startGame, step as stepGame } from './sim/gameHarness.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae, AlgaeLayer } from '../src/render/algae.js';
 import { GAME_COUNT, TRIP_IDS } from '../src/data/achievements.js';
+import { MoonGrotto } from '../src/minigames/grotto.js';
+import { LEVELS, loadLevel, shine, solutions, nearest, starsFor, normalizeGrotto } from '../src/data/grotto.js';
 import { KelpMaze } from '../src/minigames/kelp.js';
 import { buildMaze, solvable, sizeOf, distances, normalizeKelp } from '../src/data/kelp.js';
 import { CoralGarden } from '../src/minigames/coral.js';
@@ -1217,6 +1219,25 @@ test('kelp forest: every size can be played to the end without getting stuck', (
   let won = 0;
   for (let k = 0; k < 24; k++) { const g = stepGame(startGame(KelpMaze, 'stripe_dart', (s) => { s.kelp = { level: k % 12 + 1 }; }), (x) => { assert(x.x > 0 && x.y > 0 && x.x < x.maze.cols * 220 && x.y < x.maze.rows * 220, 'inside'); return false; }, 400); assert(g.finished && g.saved >= 1, `forest ${k % 12 + 1}: ${g.saved}`); if (g.won) { won++; assert(g.stars() === 3 && g.state.kelp.level === Math.min(12, g.level + 1), 'grows'); } }
   assert(won >= 20, `${won} of 24`);
+});
+
+test('moon grotto: every level is well drawn and can be solved, but not without doing something', () => {
+  assert(LEVELS.length === 20, '20 levels'); let last = 0;
+  LEVELS.forEach((l, i) => {
+    assert(l.rows.length === 6 && l.rows.every((r) => r.length === 11), `size ${i + 1}`);
+    const lv = loadLevel(i), sols = solutions(lv), all = lv.pieces.map(() => false); assert(shine(lv, all).lit.size === lv.sleepers.length, `${i + 1} is solved as drawn`);
+    assert(shine(lv, lv.start).lit.size < lv.sleepers.length && nearest(lv.start, sols).length >= 1 && Object.values(lv.pools).every((p) => p.length === 2), `${i + 1} starts unsolved`);
+    if (i > 8 && i !== 11) assert(shine(lv, lv.start.map((x) => !x)).lit.size < lv.sleepers.length, `${i + 1}: turning everything once is not enough`);
+    const turned = [...lv.start]; for (const k of nearest(lv.start, sols)) turned[k] = !turned[k]; assert(shine(lv, turned).lit.size === lv.sleepers.length, `${i + 1}: the hints lead to a solution`); last = nearest(lv.start, sols).length;
+  });
+  assert(last >= 5, 'the last one is long'); assert(starsFor(4, 4) === 3 && starsFor(8, 4) === 2 && starsFor(40, 4) === 1, 'stars');
+});
+
+test('moon grotto: playing, stars and saving', () => {
+  const st = { stars: [] };
+  for (let i = 0; i < 20; i++) { const g = startGame(MoonGrotto, 'stripe_dart', (s) => { s.grotto = normalizeGrotto(st); }); if (i < 19) assert(!g.open(i + 1), 'next is locked'); stepGame(g, null, 90); assert(g.finished && g.level === i && g.stars() === 3 && g.coins > 0, `level ${i + 1}`); st.stars = g.state.grotto.stars; if (i === 19) assert(g.all, 'pearls'); g.finish(); assert(!!g.prize === (i >= 4), 'prize from level 5'); }
+  const g = startGame(MoonGrotto); g.play(3); assert(g.buttons[2].text.startsWith('Hint in'), 'later'); stepGame(g, null, 41, () => {}); const b = g.buttons[2]; g.down({ x: b.x + 9, y: b.y + 9 }); assert(g.show >= 0, 'hint');
+  const s = newGameState(); s.grotto = { stars: [3, 2, 9, -1] }; const back = parseImport(JSON.stringify(serialize(s))).state.grotto.stars; assert(back.length === 20 && back[1] === 2 && back[2] === 3 && back[3] === 0, 'saved');
 });
 
 test('reef match: finds runs, collapses, and new boards are fair', () => {

@@ -552,3 +552,11 @@ Replaces the "find five things" picture. The id `kelp`, unlock level 14 and the 
 - **Jellyfish** from size 3 glow and go dim in turns. A glowing one makes the last baby hide where it is; a dim one is harmless. Their rhythm differs from the gates', and they stay out of the babies' corners.
 - Dusk comes after 88 to 231 seconds. Time left gives extra points.
 - Rules in `src/data/kelp.js`, drawings in `src/render/kelpArt.js`.
+
+## Moon grotto: crystal light puzzles (December 2026, v41)
+Replaces the last "find five things" picture (`visit.js` is gone). The id `grotto`, unlock level 26 and the crystals prize stay.
+- **20 hand-made levels** on an 11 × 6 grid, opened one after another. Tap mirrors and splitting crystals to turn them, and wake every sleeper at once.
+- **Pieces:** mirrors, crystals that split a beam, red, green and blue crystals, rocks, and pairs of moon pools that pass a beam on. Some sleepers need their own colour. Some pieces already stand right, so turning everything once is not enough in later levels.
+- **No timer.** Stars depend on taps: three for the fewest possible plus one. After 40 seconds the Hint button shows a piece to turn, and again every 12 seconds.
+- **Pay:** ordinary star coins, plus 15 to 72 coins once for each new star. Waking the whole grotto gives 5 pearls.
+- Levels are drawn in their solved state in `src/data/grotto.js`. The tests solve every one, and `solutions()` finds the fewest taps when a level opens. Stars are saved in `state.grotto.stars`.

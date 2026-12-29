@@ -4,6 +4,7 @@
  * `?minigame=id:seconds&mgDemo=1` and by tests/games-gallery.html; never
  * loaded in normal play.
  */
+import { nearest as nearestTurns } from '../data/grotto.js';
 import { around as kelpAround, allows as kelpAllows } from '../data/kelp.js';
 import { KINDS as CORALS } from '../data/coral.js';
 import { neighbours as wreckNeighbours, doorPoint as wreckDoor } from '../data/wreck.js';
@@ -20,6 +21,11 @@ function wreckStep(g, a, b) {
   return { room: j, far: n };
 }
 export const PILOTS = {
+  grotto(g) {
+    if (g.won || g.time < (g.pilotNext || 0)) return; g.pilotNext = g.time + 0.5;
+    if (!g.lv) { const i = g.pilotLevel ?? Math.max(0, g.save.stars.findIndex((s) => !s)); g.down(g.node(i)); return; }
+    const k = nearestTurns(g.turned, g.sols)[0], q = g.lv.pieces[k]; g.down(g.at(q.x, q.y));
+  },
   kelp(g) {
     if (g.endT) return;
     const M = g.maze, here = g.cellAt(g.x, g.y), lost = g.kids.filter((k) => k.mood === 'lost').map((k) => g.cellAt(k.spot.x, k.spot.y));

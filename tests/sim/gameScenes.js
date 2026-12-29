@@ -18,6 +18,8 @@ import { ROOM_KINDS } from '../../src/data/wreck.js';
 import { CoralGarden } from '../../src/minigames/coral.js';
 import { KINDS, ANIMALS } from '../../src/data/coral.js';
 import { KelpMaze } from '../../src/minigames/kelp.js';
+import { MoonGrotto } from '../../src/minigames/grotto.js';
+import { LEVELS } from '../../src/data/grotto.js';
 import { Fishing } from '../../src/minigames/fishing.js';
 import { FeedingFrenzy } from '../../src/minigames/feedingFrenzy.js';
 
@@ -25,6 +27,15 @@ const TEAM = ['pearlback_grouper', 'sunny_dotfish', 'stripe_dart', 'lantern_tetr
 
 const pond = (rod, level = 30) => (st) => { st.pond = { rod, book: { stripe_dart: { n: 3, best: 21.4 }, moon_disc: { n: 1, best: 30 } } }; st.player.level = level; st.player.coins = 5000; };
 export const SCENES = {
+  grotto(show, log) {
+    const st = (s) => { s.grotto = { stars: LEVELS.map((_, i) => (i < 9 ? 3 - i % 3 : 0)) }; };
+    show('Levels', start(MoonGrotto, 'stripe_dart', st)); const line = [];
+    LEVELS.forEach((l, i) => {
+      const g = start(MoonGrotto, 'stripe_dart', (s) => { s.grotto = { stars: LEVELS.map(() => 1) }; }); g.play(i); line.push(`${i + 1}: ${g.lv.pieces.length}p par ${g.par} sol ${g.sols.length}${g.lit.size === g.lv.sleepers.length ? ' SOLVED AT START' : ''}`);
+      if (i % 3 === 0) show(`${l.name}, start`, g); const h = start(MoonGrotto, 'stripe_dart', (s) => { s.grotto = { stars: LEVELS.map(() => 1) }; }); h.pilotLevel = i; step(h, (x) => x.won > 1.2); show(`${l.name}, solved`, h);
+    });
+    log(line.join(' | '));
+  },
   kelp(show, log) {
     const lv = (n) => (st) => { st.kelp = { level: n }; };
     show('Forest 1', step(start(KelpMaze, 'stripe_dart', lv(1)), null, 2)); show('Forest 6', step(start(KelpMaze, 'stripe_dart', lv(6)), (x) => x.kids.some((k) => k.mood === 'follow'))); show('Forest 12', step(start(KelpMaze, 'moon_disc', lv(12)), (x) => x.kids.filter((k) => k.mood === 'follow').length > 2));

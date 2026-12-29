@@ -311,10 +311,6 @@ function devHooks() {
           if (!demo || mg.phase !== 'play') continue;
           const g = mg.active;
           if (mid === 'chase') { const q = [...g.plankton].sort((u, v) => (v.big - u.big) || (Math.hypot(u.x - g.orb.x, u.y - g.orb.y) - Math.hypot(v.x - g.orb.x, v.y - g.orb.y)))[0]; const p = q ? { x: q.x, y: q.y + 115 } : { x: W / 2, y: 500 }; s < 1 / 29 ? mg.down(p) : mg.move(p); }
-          if (['grotto'].includes(mid) && Math.round(s * 30) % 45 === 0) {
-            const th = g.things.find((x) => x.target && !x.found);
-            if (th) mg.down({ x: th.x, y: th.y });
-          }
           if (mid === 'bubbles' && g.bubbles.length && g.beatT < 0.034) mg.down({ x: g.bubbles[0].x, y: g.bubbles[0].y });
           PILOTS[mid]?.(g);
           if (mid === 'says' && g.phase === 'input' && Math.round(s * 30) % 12 === 0) { const pad = g.pads[g.seq[g.idx]]; mg.down({ x: pad.x, y: pad.y }); }

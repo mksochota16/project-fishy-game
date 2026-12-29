@@ -17,7 +17,7 @@ import { Fishing } from './fishing.js';
 import { Wreck } from './wreck.js';
 import { CoralGarden } from './coral.js';
 import { KelpMaze } from './kelp.js';
-import { VISIT_GAMES } from './visit.js';
+import { MoonGrotto } from './grotto.js';
 
 export const ALL_GAMES = [LightChase, BubblePop, FishRace, ReefMatch, GlassClean, HoopTraining, ShellMemory, CatchFood, FishSays, SharkEscape, FeedingFrenzy, SwimTower, CurrentRush, TreasureDive,
-  Fishing, Wreck, CoralGarden, KelpMaze, ...VISIT_GAMES];
+  Fishing, Wreck, CoralGarden, KelpMaze, MoonGrotto];

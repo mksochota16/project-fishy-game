@@ -8,7 +8,7 @@ export function finishTrip(g, found) {
   const st = g.state, id = g.constructor.id, type = TRIP_PRIZES[id];
   st.stats.trips = (st.stats.trips || 0) + 1;
   st.flags.visitPrize ||= {};
-  if (g.stars() === 3 && !st.flags.visitPrize[id]) {
+  if (g.stars() === 3 && !g.tooEasy && !st.flags.visitPrize[id]) {
     st.flags.visitPrize[id] = true;
     st.decorStore[type] = (st.decorStore[type] || 0) + 1;
     g.prize = type;
@@ -18,7 +18,7 @@ export function finishTrip(g, found) {
 export function prizeLine(g) {
   const id = g.constructor.id;
   if (g.prize) return [`${ICONS.star} First perfect visit! You won: ${DECOR_BY_TYPE[g.prize].name} (Decorate → Stored)`];
-  return g.state.flags.visitPrize?.[id] ? [] : [`Prize for three stars: ${DECOR_BY_TYPE[TRIP_PRIZES[id]].name}`];
+  return g.state.flags.visitPrize?.[id] ? [] : [`Prize for three stars${g.constructor.prizeFrom || ''}: ${DECOR_BY_TYPE[TRIP_PRIZES[id]].name}`];
 }
 /** Break text into lines that fit. */
 export function wrapText(ctx, text, width) {
