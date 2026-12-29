@@ -91,6 +91,8 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
       const h = game.helpers.nextTier?.(id);
       if (h && lvl >= h.level) { out.push({ label: `helper ${id}`, price: h.price, act: () => game.helpers.buy(id) }); break; }
     }
+    const snail = game.helpers.nextSnail();
+    if (snail) out.push({ label: 'another snail', price: snail, rich: 1.5, act: () => game.helpers.addSnail() });
     // upgrade the tank with the priciest unlocked species we can, in pairs
     const best = SPECIES.filter((s) => !s.breedingOnly && s.unlockLevel <= lvl).sort((a, b) => b.price.coins - a.price.coins)[0];
     const bestCount = st.fish.filter((f) => f.speciesId === best.id).length;

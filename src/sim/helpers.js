@@ -2,7 +2,7 @@
  * Helper system: creatures, machines and gadgets bought in Shop → Helpers.
  * Everything here acts only while the game is open (like the rest of care).
  *
- * state.helpers[id] = { tier: 1|2, on: bool, opts: { … } }
+ * state.helpers[id] = { tier: 1|2, on: bool, opts: { … } } (the snail also has count: 1–3)
  */
 import { HELPERS, HELPER_BY_ID } from '../data/helpers.js';
 import { rand, pick } from '../core/rng.js';
@@ -18,6 +18,7 @@ import { PREMIUM_BY_ID } from '../data/upgrades.js';
 import { drawCrab, drawSnail, drawShrimp, drawOctopus, drawNurse, drawFilter, drawFeeder, drawDiver, drawWarmGlow, drawLampGlow } from '../render/helperArt.js';
 import { drawTreasure } from './treasures.js';
 
+const SNAIL_SHELLS = [{}, { shell2: '#ff9ec7', shell: '#c2477f' }, { shell2: '#8fe3d0', shell: '#2f8f8a' }];
 const XP_HELPER = 10;
 /** Auto-feeder: feeds from this hunger on (fish above 50 are too hungry to breed), pieces per check, seconds between treats. */
 export const FEED_FROM = 35;
@@ -35,7 +36,7 @@ export class HelperSystem {
     this.feeder = { x: null, shake: 0, jobs: [], fedAt: 0, treatT: 0 };
     game.events.on('state:loaded', () => { this.feederTimer = 3; this.feeder.jobs = []; this.feeder.fedAt = 0; });
     this.crab = { x: 300, dir: 1, walk: 0, target: null, pause: 0, blink: 0 };
-    this.snail = { x: 500, y: 300, tx: 500, ty: 300, ang: 0, wipeT: 0 };
+    this.snails = [[500, 300], [900, 500], [250, 600]].map(([x, y]) => ({ x, y, ang: 0, goal: null }));
     this.shrimp = { x: 200, y: 600, vx: 0, target: null, stay: 0, timer: 5, flick: 0, facing: 1 };
     this.octo = { timer: 20, wave: 0, blink: 0 };
     this.nurse = { x: 160, y: 200, target: null, timer: 6, facing: 1 };
@@ -84,7 +85,7 @@ export class HelperSystem {
     this.game.xp(XP_HELPER);
     const first = r.tier === 1;
     this.game.toasts.show(first ? `${h.name} joined your tank! ${h.desc}` : `${h.name} upgraded: ${next.effect.toLowerCase()}.`, { icon: 'star', tone: 'good', ms: 5000 });
-    if (id === 'snail') { this.snail.x = rand(200, this.game.renderer.worldW - 200); this.snail.y = rand(200, 600); }
+    if (id === 'snail' && first) this.placeSnail(this.snails[0]);
     this.game.events.emit('helper:bought', id, r.tier);
     this.game.events.emit('upgrade:bought', id);
     this.game.events.emit('save:request');
@@ -120,7 +121,7 @@ export class HelperSystem {
     const busy = !!game.minigames?.active; // creatures stay out of the way during games
     this.updateFeeder(dt);
     if (this.tier('crab') && !busy) this.updateCrab(dt, t);
-    if (this.tier('snail') && !game.wellbeing?.wiping) this.updateSnail(dt, simDt, t);
+    if (this.tier('snail') && !game.wellbeing?.wiping) this.updateSnails(dt, simDt);
     if (this.tier('shrimp') && !busy) this.updateShrimp(dt, t);
     if (this.tier('octopus') && !busy) this.updateOctopus(dt);
     if (this.tier('nurse') && !busy) this.updateNurse(dt);
@@ -236,22 +237,48 @@ export class HelperSystem {
     c.walk += dt * (c.target ? 1.2 : 0.6);
   }
 
-  updateSnail(dt, simDt, t) {
-    const s = this.snail, w = this.game.renderer.worldW, st = this.state;
-    const def = this.tierDef('snail');
-    const clean = st.cleanliness ?? 100;
-    if (clean < 99.5) {
-      const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy);
-      if (d < 10) { s.tx = rand(80, w - 80); s.ty = rand(SWIM_TOP + 20, SAND_Y - 60); }
-      else {
-        const sp = 16 + def.clean * 20;
-        s.x += (dx / d) * sp * dt;
-        s.y += (dy / d) * sp * dt;
-        s.ang = Math.atan2(dy, dx);
+  /** How many snails the player has (0 when none). */
+  snailCount() { const r = this.rec('snail'); return r ? clamp(r.count || 1, 1, this.snails.length) : 0; }
+  /** The snails at work now. */
+  activeSnails() { return this.tier('snail') ? this.snails.slice(0, this.snailCount()) : []; }
+  /** Price of one more snail, or null. */
+  nextSnail() { const n = this.snailCount(); return (n && HELPER_BY_ID.snail.more[n - 1]) || null; }
+
+  addSnail() {
+    const price = this.nextSnail(), tank = this.game.tank;
+    if (!price) return false;
+    const why = tank.cannotAfford(price);
+    if (why) return tank.fail(why);
+    tank.pay(price);
+    const r = this.rec('snail');
+    r.count = this.snailCount() + 1;
+    r.on = true;
+    this.game.xp(XP_HELPER);
+    this.placeSnail(this.snails[r.count - 1]);
+    this.game.toasts.show(`Another snail joined! You now have ${r.count} snails cleaning the glass.`, { icon: 'star', tone: 'good', ms: 5000 });
+    this.game.events.emit('upgrade:bought', 'snail');
+    this.game.events.emit('save:request');
+    return true;
+  }
+
+  placeSnail(s) { s.x = rand(200, this.game.renderer.worldW - 200); s.y = rand(200, 600); s.goal = null; }
+
+  updateSnails(dt, simDt) {
+    const st = this.state, clean = st.cleanliness ?? 100, snails = this.activeSnails(), def = this.tierDef('snail');
+    if (clean < 100) st.cleanliness = Math.min(100, clean + def.clean * snails.length * (simDt / 60));
+    const patches = this.game.wellbeing?.algae?.alive || [];
+    for (const s of snails) {
+      if (!patches.includes(s.goal)) {
+        // the nearest patch no other snail is heading for; none left: rest
+        const free = patches.filter((b) => !snails.some((o) => o !== s && o.goal === b)), far = (b) => Math.hypot(b.x - s.x, b.y - s.y);
+        s.goal = free.length ? free.reduce((p, q) => (far(q) < far(p) ? q : p)) : null;
       }
-      st.cleanliness = Math.min(100, clean + def.clean * (simDt / 60));
-      s.wipeT -= dt;
-      if (s.wipeT <= 0) { s.wipeT = 0.25; this.game.wellbeing?.algae?.wipe(s.x, s.y, 30); }
+      if (!s.goal) continue;
+      const dx = s.goal.x - s.x, dy = s.goal.y - s.y, d = Math.hypot(dx, dy), step = Math.min(d, (60 + def.clean * 4) * dt);
+      if (d < 4) continue;
+      s.x += (dx / d) * step;
+      s.y += (dy / d) * step;
+      s.ang = Math.atan2(dy, dx);
     }
   }
 
@@ -457,15 +484,15 @@ export class HelperSystem {
   }
 
   drawGlass(ctx, t) {
-    if (!this.tier('snail')) return;
-    const s = this.snail;
-    ctx.save();
-    ctx.translate(s.x, s.y);
-    const left = Math.cos(s.ang) < 0;
-    ctx.scale(left ? -1.3 : 1.3, 1.3);
-    ctx.rotate(left ? Math.PI - s.ang : s.ang);
-    drawSnail(ctx, t);
-    ctx.restore();
+    this.activeSnails().forEach((s, i) => {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      const left = Math.cos(s.ang) < 0;
+      ctx.scale(left ? -1.3 : 1.3, 1.3);
+      ctx.rotate(left ? Math.PI - s.ang : s.ang);
+      drawSnail(ctx, t + i * 1.7, SNAIL_SHELLS[i]);
+      ctx.restore();
+    });
   }
 }
 

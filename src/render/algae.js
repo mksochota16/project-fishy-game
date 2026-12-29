@@ -1,6 +1,6 @@
 /**
  * Algae on the front glass. Grows in blotches (from the corners and the bottom
- * first) as tank cleanliness drops. Drawn on a low-resolution offscreen canvas
+ * first) as tank cleanliness drops, and goes where the snails are. Drawn on a low-resolution offscreen canvas
  * so the glass-cleaning minigame can wipe it away with the finger.
  */
 import { makeRng } from '../core/rng.js';
@@ -21,6 +21,7 @@ export class AlgaeLayer {
     this.count = -1;
     this.worldW = 0;
     this.blobs = [];
+    this.alive = []; // the blotches on the glass now
   }
 
   layout(worldW) {
@@ -50,16 +51,27 @@ export class AlgaeLayer {
       for (let j = 0; j < n; j++) {
         circles.push({ x: x + rng.range(-60, 60), y: y + rng.range(-45, 45), r: rng.range(14, 52) });
       }
-      this.blobs.push({ circles, shade: rng.range(0, 1) });
+      this.blobs.push({ circles, shade: rng.range(0, 1), x: clamp(x, 50, worldW - 50), y: clamp(y, 60, 850) });
     }
     this.count = -1;
   }
 
-  /** Redraw for a cleanliness value (only when the visible amount changes). */
-  update(cleanliness, worldW, force = false) {
+  /**
+   * Redraw for a cleanliness value (only when the visible amount changes).
+   * With `eaters` ({x, y} of the snails) the blotch nearest to one of them goes first.
+   */
+  update(cleanliness, worldW, force = false, eaters = []) {
     this.layout(worldW);
     const count = Math.round(algaeLevel(cleanliness) * BLOBS);
     if (count === this.count && !force) return;
+    // a big jump means another tank or a finished cleaning game: start from the usual order
+    if (this.count < 0 || Math.abs(count - this.count) > 5) this.alive = this.blobs.slice(0, count);
+    while (this.alive.length > count) {
+      let at = this.alive.length - 1, best = Infinity;
+      for (const e of eaters) this.alive.forEach((b, i) => { const d = Math.hypot(b.x - e.x, b.y - e.y); if (d < best) { best = d; at = i; } });
+      this.alive.splice(at, 1);
+    }
+    while (this.alive.length < count) this.alive.push(this.blobs.find((b) => !this.alive.includes(b)));
     this.count = count;
     const g = this.ctx;
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -69,8 +81,7 @@ export class AlgaeLayer {
     // soft overall film
     g.fillStyle = `rgba(110,160,70,${0.05 + 0.13 * (count / BLOBS)})`;
     g.fillRect(0, 0, worldW, 900);
-    for (let i = 0; i < count; i++) {
-      const b = this.blobs[i];
+    for (const b of this.alive) {
       const c1 = b.shade < 0.5 ? 'rgba(96,150,62,0.34)' : 'rgba(120,168,74,0.30)';
       g.fillStyle = c1;
       for (const c of b.circles) { g.beginPath(); g.arc(c.x, c.y, c.r, 0, TAU); g.fill(); }

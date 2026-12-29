@@ -5,7 +5,7 @@
 const TIPS = {
   play: 'Games cheer your fish up and build friendship. Daily tasks and contests live here too.',
   fishdex: 'Every fish you meet goes in the Fishdex. Tap a card to see how to get it. Rare fish recipes reveal step by step.',
-  helpers: 'Helpers work while you play: the snail cleans, the crab collects treasures, the octopus plays matchmaker.',
+  helpers: 'Helpers work while you play: snails clean the glass (you can have three), the crab collects treasures, the octopus plays matchmaker.',
   contests: 'Pick a grown-up fish to enter. Happy, friendly fish do best, and shiny or rare ones shine at the Beauty show.',
   night: "It's night in your lagoon! Most fish doze off near the sand. Night fish glow. You can turn this off in Settings.",
   algae: 'Algae is growing on the glass. Play Glass cleaning or get a snail helper to keep fish happy and healthy.',

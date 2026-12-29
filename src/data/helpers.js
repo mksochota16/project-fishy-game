@@ -13,10 +13,11 @@ export const HELPERS = [
   // ---------- creatures ----------
   {
     id: 'snail', group: 'creature', name: 'Glass snail',
-    desc: 'Slowly crawls over the glass, eating algae as it goes.',
+    desc: 'Crawls over the glass and eats the algae. Up to three snails can work together.',
+    more: [{ coins: 600 }, { coins: 1200 }], // prices of the second and third snail
     tiers: [
-      { price: { coins: 300 }, level: 5, effect: 'Eats algae about as fast as it grows', clean: 0.6 },
-      { price: { coins: 900, pearls: 3 }, level: 14, effect: 'Eats algae twice as fast', clean: 1.2 },
+      { price: { coins: 300 }, level: 5, effect: 'Each snail eats algae much faster than it grows', clean: 7.5 },
+      { price: { coins: 900, pearls: 3 }, level: 14, effect: 'Every snail eats twice as fast', clean: 15 },
     ],
   },
   {
@@ -29,7 +30,7 @@ export const HELPERS = [
     ],
   },
   {
-    id: 'shrimp', group: 'creature', name: 'Cleaner shrimp',
+    id: 'shrimp', group: 'creature', name: 'Playful shrimp',
     desc: 'Visits bored fish to play with them and keeps their fun from running low.',
     tiers: [
       { price: { coins: 700 }, level: 10, effect: 'Keeps fun above 50%', every: 14, upTo: 50 },

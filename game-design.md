@@ -118,8 +118,8 @@ Each game lasts 30–90 s on the live tank. Rewards: fun and friendship for the 
 Every helper has tiers and an on/off switch. Helpers only act while the game is open.
 - **Creatures** (living and animated in the tank; they don't count toward fish capacity):
   - Hermit crab: walks the sand and collects treasures.
-  - Snail: eats algae.
-  - Cleaner shrimp: plays with idle fish and keeps their fun topped up.
+  - Glass snail: eats algae. Up to three (v29).
+  - Playful shrimp: plays with idle fish and keeps their fun topped up.
   - Octopus: pairs ready same-species couples. Options: only starred fish; stop when the tank is nearly full.
   - Seahorse nurse: treats sick fish from your medicine stock.
 - **Machines:**
@@ -433,3 +433,11 @@ Eight new activities, all available from level 1 (existing unlock levels are unc
 - **Marking colours:** light, deep, cream, gold, orange, pink, turquoise, blue, violet, dark. If the inherited colour would hardly show on a fish, the next one that does is drawn; the panel names the drawn colour. Large dark areas are not used on bright fish.
 - **Never dots or blotches.** A species' own dots only turn with the body colour.
 - **Auto-feeder:** hangs in the tank and shakes when it feeds. It feeds from hunger 35, the hungriest first and as much as they need (24 pieces a check at most). With the smart timer it slides to each hungry fish. Treats from the bag: one portion every 2 minutes at most. Its shop card shows when it last fed.
+
+## Snails that really clean (December 2026, v29)
+The plan is in `docs/v29-plan.md`.
+- **Speed:** each snail eats 7.5% a minute, 15% when upgraded. With 15 or more fish, a completely green tank takes one basic snail about 15 minutes and three upgraded ones about 2.5.
+- **Up to three snails:** the second costs 600 coins, the third 1,200. The upgrade and the on/off switch apply to all of them.
+- **Visible work:** snails head for the nearest algae, and it disappears where they are. They rest on clean glass.
+- **Glass cleaning** needs green glass, so with snails it is available less often; switching them off brings it back.
+- The **Cleaner shrimp** is now the **Playful shrimp**, because it adds fun and doesn't clean.

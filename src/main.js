@@ -223,8 +223,8 @@ function devHooks() {
     }
     if (params.has('helpers')) {
       for (const tok of (params.get('helpers') || '').split(',')) {
-        const [id, tier] = tok.split(':');
-        if (id) st.helpers[id] = { tier: Number(tier) || 1, on: true, opts: {} };
+        const [id, tier, count] = tok.split(':'); // snail:2:3 = tier 2, three snails
+        if (id) st.helpers[id] = { tier: Number(tier) || 1, on: true, opts: {}, ...(count && { count: Number(count) }) };
       }
     }
     if (params.has('decorAll')) {

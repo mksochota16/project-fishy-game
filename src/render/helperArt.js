@@ -106,7 +106,7 @@ export function drawSnail(ctx, t, a = {}) {
   fillEll(ctx, 'rgba(255,255,255,0.5)', -10, -22, 7, 3.5, -0.4);
 }
 
-/** Cleaner shrimp: curved striped body, long antennae, flicking tail. `a.flick` 0..1. */
+/** Playful shrimp: curved striped body, long antennae, flicking tail. `a.flick` 0..1. */
 export function drawShrimp(ctx, t, a = {}) {
   const flick = a.flick || 0;
   ctx.lineCap = 'round';
@@ -133,7 +133,7 @@ export function drawShrimp(ctx, t, a = {}) {
   ctx.fillStyle = '#ff6f87';
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-16, -10); ctx.lineTo(-18, 2); ctx.lineTo(-14, 10); ctx.closePath(); ctx.fill();
   ctx.restore();
-  // body segments (red with white stripe like a real cleaner shrimp)
+  // body segments (red with white stripe like a real reef shrimp)
   for (let i = 0; i < 5; i++) {
     const x = -18 + i * 9, y = -Math.sin((i / 4) * Math.PI) * 5;
     fillEll(ctx, i % 2 ? '#ff5c78' : '#ff7088', x, y, 8, 8 - Math.abs(i - 2));

@@ -51,6 +51,7 @@ import { DEX_ORDER, DEX_NO, hintStage, nextHintPrice, recordFish, badgeReady, va
 import { updateIllness, illnessRisk } from '../src/sim/illness.js';
 import { morphName, paletteFor as palFor } from '../src/render/fishArt.js';
 import { HelperSystem } from '../src/sim/helpers.js';
+import { HELPERS } from '../src/data/helpers.js';
 import { speciesStats, fishStats } from '../src/data/stats.js';
 import { bestBuddy, BuddySystem, BUDDY_MIN } from '../src/sim/buddy.js';
 import { FoodSystem, ROT_DIRT } from '../src/sim/food.js';
@@ -88,7 +89,7 @@ import { goodMoves } from '../src/minigames/reefMatch.js';
 import { normalizeLoot } from '../src/data/loot.js';
 import { start as startGame, step as stepGame } from './sim/gameHarness.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
-import { visibleAlgae } from '../src/render/algae.js';
+import { visibleAlgae, AlgaeLayer } from '../src/render/algae.js';
 import { GAME_COUNT, TRIP_IDS } from '../src/data/achievements.js';
 import { CATCH_TABLE, rollCatch, catchPool } from '../src/minigames/fishing.js';
 import { findMatches, collapse, hasMove, newBoard, COLS, ROWS, ReefMatch, findRuns, earned, baseGrid, goodSwap, RAINBOW, TURTLE } from '../src/minigames/reefMatch.js';
@@ -1849,6 +1850,50 @@ test('saves from versions 25 and 27 open: stats, family and markings stay, new g
     }
     assert(a.ok && JSON.stringify(a.state.fish.map((f) => [f.genes, f.kin])) === JSON.stringify(b.state.fish.map((f) => [f.genes, f.kin])), 'the same on every load');
   }
+});
+
+const snailTank = (tier, count, fish) => {
+  const st = newGameState(); st.fish = Array.from({ length: fish }, () => createFish('sunny_dotfish', { growth: 1 }));
+  st.helpers.snail = { tier, on: true, opts: {}, count };
+  const g = fakeGame(st); g.drawBehindFish = []; g.drawAboveFish = []; g.drawOnGlass = [];
+  g.wellbeing = { algae: new AlgaeLayer(), wiping: false };
+  return { st, g, hs: new HelperSystem(g) };
+};
+
+test('snails: cleaning times for one to three snails, and algae goes where they are', () => {
+  const want = { 1: [15, 7.5, 4.6], 2: [7, 3.5, 2.4] };
+  for (const tier of [1, 2]) for (const n of [1, 2, 3]) for (const fish of [6, 30]) {
+    const { st, hs } = snailTank(tier, n, fish); st.cleanliness = 0;
+    let s = 0;
+    for (; st.cleanliness < 99.9 && s < 7200; s++) { updateCleanliness(st, 1, 1); hs.updateSnails(1, 1); }
+    assert(Math.abs(s / 60 / want[tier][n - 1] - 1) < 0.2, `tier ${tier}, ${n} snails, ${fish} fish: ${(s / 60).toFixed(1)} min`);
+  }
+  const { st, g, hs } = snailTank(2, 3, 20), al = g.wellbeing.algae; st.cleanliness = 40; al.update(40, 1600);
+  let near = 0, gone = 0;
+  for (let i = 0; i < 1200; i++) {
+    hs.updateSnails(0.1, 0.1);
+    const before = al.alive.slice(); al.update(st.cleanliness, 1600, false, hs.activeSnails());
+    for (const b of before) if (!al.alive.includes(b)) { gone++; if (hs.activeSnails().some((s) => Math.hypot(s.x - b.x, s.y - b.y) < 200)) near++; }
+  }
+  assert(gone > 40 && near / gone > 0.85 && al.alive.length === 0, `${near} of ${gone} near a snail`);
+  const at = hs.snails.map((s) => s.x).join(); hs.updateSnails(1, 1); assert(hs.snails.map((s) => s.x).join() === at, 'they rest on clean glass');
+  // grows back from the corners, and switched-off snails stay away
+  al.update(80, 1600); assert(al.alive.length === visibleAlgae(80) && al.alive[0] === al.blobs[0], 'grows back');
+  hs.setOn('snail', false); assert(!hs.activeSnails().length, 'off');
+});
+
+test('snails: buying up to three, old saves, and the Playful shrimp', async () => {
+  const { st, hs } = snailTank(1, 1, 3); st.player.level = 5; st.player.pearls = 0;
+  st.player.coins = 599; assert(!hs.addSnail() && hs.snailCount() === 1 && st.player.coins === 599, 'too poor');
+  st.player.coins = 2000; assert(hs.addSnail() && st.player.coins === 1400 && hs.addSnail() && st.player.coins === 200, 'prices');
+  st.player.coins = 9999; assert(!hs.addSnail() && hs.snailCount() === 3 && st.player.coins === 9999, 'three at most');
+  st.helpers.shrimp = { tier: 2, on: true, opts: {} };
+  const load = (x) => normalize(migrate(x)).state, back = load(serialize(st));
+  assert(back.helpers.snail.count === 3 && back.helpers.shrimp.tier === 2 && back.helpers.shrimp.count === undefined, 'saved');
+  assert(HELPERS.find((h) => h.id === 'shrimp').name === 'Playful shrimp', 'name');
+  for (const [count, want] of [[undefined, 1], [0, 1], [99, 3], ['x', 1]]) { const bad = serialize(st); bad.helpers.snail = { tier: 1, on: true, opts: {}, count }; bad.checksum = checksum(bad); const n = load(bad).helpers.snail.count; assert(n === want, `${count} → ${n}`); }
+  const raw = JSON.parse(await (await fetch('fixtures/save-v27.json')).text()); raw.helpers = { snail: { tier: 2, on: true, opts: {} } }; raw.checksum = checksum(raw);
+  assert(load(raw).helpers.snail.count === 1 && load(raw).helpers.snail.tier === 2, 'older save');
 });
 
 test('auto-feeder: starts early, hungriest first, quiet when full or off', () => {

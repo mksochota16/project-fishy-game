@@ -167,6 +167,7 @@ function normalizeHelpers(data) {
     const opts = {};
     for (const o of h.options || []) if (r.opts && typeof r.opts[o.id] === 'boolean') opts[o.id] = r.opts[o.id];
     out[id] = { tier, on: r.on !== false, opts };
+    if (h.more) out[id].count = Math.floor(num(r.count, 1, 1, 1 + h.more.length));
   }
   if (data.upgrades?.autoFeeder && !out.feeder) out.feeder = { tier: 1, on: data.settings?.autoFeed !== false, opts: {} };
   return out;

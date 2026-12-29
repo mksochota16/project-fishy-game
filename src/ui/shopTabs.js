@@ -371,6 +371,13 @@ export function renderHelpersTab(panel) {
         const why = tank.cannotAfford(next.price, next.level);
         return { price: next.price, label: owned ? 'Upgrade' : 'Buy', reason: why, locked: st.player.level < next.level };
       }, () => hs.buy(h.id));
+      if (h.more) {
+        liveButton(panel, actions, () => {
+          if (!hs.ownedTier(h.id)) return { done: ' ' };
+          const price = hs.nextSnail();
+          return price ? { price, label: 'Add a snail', reason: tank.cannotAfford(price) } : { done: `All ${h.more.length + 1} snails` };
+        }, () => hs.addSnail());
+      }
       const sw = switchEl();
       const cb = sw.querySelector('input');
       cb.addEventListener('change', () => { hs.setOn(h.id, cb.checked); panel.refresh(); });
@@ -396,6 +403,7 @@ export function renderHelpersTab(panel) {
           : owned ? `${h.tiers.length > 1 ? `Tier ${owned}: ` : ''}${h.tiers[owned - 1].effect}${next ? ` · Next: ${next.effect.toLowerCase()} (level ${next.level})` : ''}`
             : h.tiers[0].effect;
         if (h.id === 'feeder' && hs.feederStatus()) tierEl.textContent += ` · ${hs.feederStatus()}`;
+        if (h.more && owned) tierEl.textContent = `${hs.snailCount()} of ${h.more.length + 1} snails · ${tierEl.textContent}`;
         sw.hidden = !owned;
         const rec = hs.rec(h.id);
         cb.checked = !!rec?.on;

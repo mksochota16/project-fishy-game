@@ -193,7 +193,7 @@ export class WellbeingSystem {
 
   drawAlgae(ctx) {
     if (!this.state) return;
-    if (!this.wiping) this.algae.update(this.state.cleanliness, this.game.renderer.worldW);
+    if (!this.wiping) this.algae.update(this.state.cleanliness, this.game.renderer.worldW, false, this.game.helpers?.activeSnails());
     this.algae.draw(ctx);
   }
 }
