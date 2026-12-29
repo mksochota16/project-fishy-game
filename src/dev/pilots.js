@@ -9,6 +9,22 @@ import { DISHES } from '../data/diner.js';
 import { dishOf } from '../minigames/feedingFrenzy.js';
 import { goodMoves, findRuns, baseGrid } from '../minigames/reefMatch.js';
 export const PILOTS = {
+  fishing(g) {
+    if (g.phase === 'dock') { const r = g.castButton; g.down({ x: r.x + 40, y: r.y + 40 }); g.up(); return; }
+    if (g.phase === 'aim') { g.down({ x: g.worldW * (0.3 + Math.random() * 0.4), y: 600 }); g.up(); return; }
+    if (g.phase === 'fight') { const F = g.fight, hold = F.pull <= 0 && F.warn <= 0.2 && F.tension < 0.72; hold ? g.down({ x: g.hook.x, y: 500 }) : g.up(); return; }
+    if (!['sink', 'wait', 'rise'].includes(g.phase) || g.carry) { g.up(); return; }
+    // aim for a good fish in the deepest water, and stay clear of everything else
+    const H = g.hook, dir = g.phase === 'rise' ? -1 : 1, deep = g.state.pond.rod, v = g.rod.sink * (g.phase === 'rise' ? 1.25 : 1);
+    const worth = (o) => (o.kind === 'fish' && o.layer >= deep ? 3 + o.size * 2 + o.layer : ['pearl', 'decor', 'item', 'coins'].includes(o.kind) && o.layer >= deep ? 3 : g.phase === 'rise' && o.kind === 'fish' ? 1 : -4);
+    let best = { v: -1e9, x: H.x };
+    for (let x = 60; x < g.worldW - 40; x += 60) {
+      let s = -Math.abs(x - H.x) * 0.002;
+      for (const o of g.things) { const dy = (o.y - H.y) * dir; if (dy < -30 || dy > 520) continue; const T = Math.max(0, dy) / v, ox = o.x + o.vx * T, hx = H.x + Math.max(-460 * T, Math.min(460 * T, x - H.x)); if (Math.abs(ox - hx) < o.r + 24) s += worth(o) * (1.4 - dy / 520); }
+      if (s > best.v) best = { v: s, x };
+    }
+    g.touch ? g.move({ x: best.x, y: 500 }) : g.down({ x: best.x, y: 500 });
+  },
   shark(g) {
     if (g.menu) { const r = g.cardRect(g.pilotPick || 0); g.down({ x: r.x + 40, y: r.y + 40 }); return; }
     // follow the free path of the next row, dash through walls, and leave a lane the shark aims at

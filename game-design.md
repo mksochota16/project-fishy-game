@@ -516,3 +516,12 @@ Six kinds of special water: icy, warm, dark, bright, fast and deep (`WATERS` in 
 - **Bottom dwellers:** ice shrimp, hermit crabs, glow snails, sun slugs, feather stars and tube worms. The first moves in after 4 minutes of play in the right water, the fourth after 16. No care, no fish space, never eaten. They leave when the water changes.
 - **Happy home:** 15% more treasure while a tank has special water and at least three fish, and every fish needs or likes that water and minds none of it. Bella doesn't count. Shown in Shop → Tank, and it works for tanks not on screen.
 - Rules in `src/sim/waterLife.js`, drawings in `src/render/waterArt.js`.
+
+## Fishing pond: deep-line fishing (December 2026, v37)
+Replaces the old bobber game. The id `fishing`, the unlock level and old records stay.
+- **Five casts.** Tap to cast, then hold and drag to steer the sinking hook past fish you don't want. At the end of the line it comes up again, with one last chance for a bite. Jellyfish stun the hook for a moment.
+- **The fight:** hold to reel, let go while the fish pulls. A line that is too tight snaps, a loose one lets the fish slip off. Big fish pull longer, fast fish pull more often, and all of them tire.
+- **Four rods** (levels 1, 6, 14, 26; 900, 3,500 and 10,000 coins) reach 10, 25, 50 and 90 metres. Each depth has its own fish. Star limits follow the rod.
+- **Catch book:** how many of each kind and the biggest in cm, in `state.pond`. A new record size gives 5 extra points.
+- Caught fish can stay if they are at most 3 levels ahead of you. Fish with special needs, hunters and stingers are never in the pond.
+- Data in `src/data/pond.js`, drawings in `src/render/pondArt.js`.

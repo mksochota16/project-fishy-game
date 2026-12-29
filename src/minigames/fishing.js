@@ -1,401 +1,305 @@
 /**
- * Fishing pond trip: a wild lagoon with a little jetty. Tap the water to
- * cast, wait for the bobber to dip, tap to hook, then tap while the marker
- * is in the green to reel in (three good taps; two misses and it gets away).
- * Catches: wild fish (keep one if your tank has room, or release it for a
- * few coins), junk, coins and treasure, and now and then a pearl, a
- * decoration or a golden (shiny) fish.
+ * Fishing pond: a deep-line fishing trip with five casts.
+ *  1. Tap where to cast. The hook sinks; hold and drag to steer it past the
+ *     fish you don't want. At the end of the line it comes up again.
+ *  2. A bite: hold to reel, let go while the fish pulls. A line that is too
+ *     tight snaps, one that hangs loose lets the fish slip off.
+ * Better rods reach deeper water with other fish. The catch book keeps the
+ * biggest of every kind. Wild fish can move into your tank.
  */
-import { Minigame } from './base.js';
-import { rand, chance, pick } from '../core/rng.js';
+import { Adventure, FONT } from './adventure.js';
+import { rand, pick } from '../core/rng.js';
 import { clamp, TAU } from '../core/util.js';
 import { WORLD_H } from '../render/background.js';
-import { drawFishAt, drawPopText } from '../render/minigameArt.js';
+import { drawFishAt } from '../render/minigameArt.js';
 import { drawTreasure } from '../sim/treasures.js';
-import { SPECIES, SPECIES_BY_ID, isDemanding } from '../data/species.js';
+import { drawPondWater, drawShore, drawHook, drawJunk, drawJelly, drawTension } from '../render/pondArt.js';
+import { SPECIES_BY_ID } from '../data/species.js';
 import { DECOR_ITEMS, DECOR_BY_TYPE } from '../data/decor.js';
 import { TREASURES } from '../data/economy.js';
+import { LAYERS, LAYER_H, RODS, CASTS, POND_FISH, layerOf, pondPool, rollSize, cmOf, scoreOf, releaseCoins, normalizePond, noteCatch, nextRod, buyRod, metres, layerAt } from '../data/pond.js';
 import { choiceDialog } from '../ui/dialogs.js';
 import { drawPortrait } from '../ui/portrait.js';
 import { tankFull, activeIndex } from '../sim/tanks.js';
 import { ICONS } from '../ui/icons.js';
 
-const SURFACE = 360;
-const JETTY_X = 300;
-const ROD_TIP = { x: 330, y: 180 };
+const JUNK = [{ id: 'boot', name: 'An old boot' }, { id: 'can', name: 'A rusty can' }, { id: 'weed', name: 'A clump of weed' }];
+const TOP = 330;                 // the water surface on screen while the camera is up
+const WAIT = 2;                  // seconds at the end of the line
+export const FIGHTS = { calm: { every: [1.1, 2], long: [0.6, 1] }, jumpy: { every: [0.6, 1.2], long: [0.35, 0.6] }, strong: { every: [1.3, 2.2], long: [1.1, 1.7] } };
 
-/** What a bite can be. Weights sum to 1. */
-export const CATCH_TABLE = [
-  { kind: 'fish', w: 0.43 },
-  { kind: 'junk', w: 0.30 },
-  { kind: 'loot', w: 0.20 },
-  { kind: 'rare', w: 0.045 },
-  { kind: 'golden', w: 0.025 },
-];
-
-const JUNK = [
-  { id: 'boot', name: 'An old boot' },
-  { id: 'can', name: 'A rusty can' },
-  { id: 'weed', name: 'A clump of weed' },
-];
-
-/** Wild fish that can bite: common and uncommon shop species near the player's level. */
-export function catchPool(level) {
-  return SPECIES.filter((s) => !s.breed && !isDemanding(s) && (s.rarity === 'common' || s.rarity === 'uncommon') && s.unlockLevel <= level + 2);
+/** Things and fish between the surface and the end of the line. */
+export function stockPond(rod, level, W, r = Math.random) {
+  const out = [], between = (a, b) => a + r() * (b - a), one = (list) => list[Math.floor(r() * list.length)];
+  for (let L = 0; L <= rod; L++) {
+    const pool = pondPool(L, level);
+    for (let i = 0; i < 7; i++) {
+      const sp = one(pool), size = rollSize(r), dir = r() < 0.5 ? 1 : -1;
+      out.push({ kind: 'fish', speciesId: sp.id, layer: L, size, cm: cmOf(sp, size), shiny: r() < 0.02, morph: Math.floor(r() * 3), x: between(90, W - 90), y: Math.max(110, (L + (i + 0.35 + r() * 0.5) / 7) * LAYER_H), vx: dir * between(45, 90 + L * 18), ph: r() * TAU, r: 26 + 16 * Math.min(1.8, sp.adultSize * size) });
+    }
+    const things = [['junk', 1], ['junk', L < 2 ? 0.6 : 0.3], ['coins', 0.8], ['item', 0.45], ['pearl', 0.05 + L * 0.02], ['decor', 0.035], ['jelly', L ? 0.9 : 0], ['jelly', L > 1 ? 0.7 : 0]];
+    for (const [kind, p] of things) if (r() < p) out.push({ kind, layer: L, x: between(110, W - 110), y: (L + between(0.2, 0.95)) * LAYER_H, vx: kind === 'jelly' ? between(-26, 26) : between(-12, 12), ph: r() * TAU, r: 34, junk: one(JUNK), n: Math.round(between(9, 20) * (1 + L * 0.5)), item: L > 1 ? one(['gem', 'glowstone']) : one(['shell', 'glowstone']) });
+  }
+  return out;
 }
 
-/** Roll one catch. `r` is a random number 0..1 for the table (tests pass their own). */
-export function rollCatch(level, r = Math.random()) {
-  let acc = 0;
-  let kind = 'junk';
-  for (const row of CATCH_TABLE) { acc += row.w; if (r < acc) { kind = row.kind; break; } }
-  if (kind === 'fish' || kind === 'golden') {
-    const sp = pick(catchPool(level));
-    return { kind: 'fish', speciesId: sp.id, shiny: kind === 'golden', score: kind === 'golden' ? 30 : sp.rarity === 'uncommon' ? 9 : 6, weight: sp.adultSize || 1 };
-  }
-  if (kind === 'junk') return { kind: 'junk', junk: pick(JUNK), score: 1, weight: 0.6 };
-  if (kind === 'loot') {
-    if (chance(0.5)) { const n = Math.round(rand(7, 20)); return { kind: 'coins', n, score: n, weight: 0.7 }; }
-    const item = level >= 8 && chance(0.3) ? 'gem' : chance(0.5) ? 'glowstone' : 'shell';
-    return { kind: 'item', item, score: TREASURES[item].sell, weight: 0.7 };
-  }
-  // rare: a pearl, or a decoration you could already buy
-  const decor = DECOR_ITEMS.filter((d) => d.level <= Math.max(2, level) && !d.price.pearls && d.category !== 'themed');
-  if (chance(0.5) && decor.length) return { kind: 'decor', type: pick(decor).type, score: 15, weight: 1.1 };
-  return { kind: 'pearl', score: 12, weight: 0.8 };
-}
-
-export class Fishing extends Minigame {
+export class Fishing extends Adventure {
   static id = 'fishing';
   static title = 'Fishing pond';
-  static blurb = 'Cast a line in a wild lagoon. Fish, treasure… or an old boot.';
-  static howTo = 'Tap the water to cast. When the bobber dips, tap to hook it. Then tap while the marker is in the green zone to reel in: three good taps land the catch, two misses and it gets away. Wild fish can join your tank!';
-  static duration = 60;
+  static blurb = 'Steer your hook past the small ones, down to the big ones. Better rods reach deeper water.';
+  static howTo = 'Tap the water to cast, then hold and drag to steer the hook. When a fish bites, hold to reel it in, and let go while it pulls: a line that is too tight snaps! Five casts. Wild fish can join your tank.';
   static unlockLevel = 1;
+  static solo = false;
+  static pay = 2;
   static tab = 'trips';
   static cannotStart() { return null; }
 
   begin() {
-    this.phase = 'idle';      // idle | flying | wait | bite | reel | landed
-    this.bob = null;          // { x, y, t } bobber
-    this.timer = 0;
-    this.pops = [];
-    this.haul = [];           // reward lines
-    this.fishes = [];         // caught fish waiting for keep / release
-    this.shadows = Array.from({ length: 6 }, () => ({ x: rand(450, this.worldW - 80), y: rand(470, 760), vx: rand(25, 60) * (chance(0.5) ? 1 : -1), s: rand(0.6, 1.3) }));
-    this.ripples = [];
-    this.hint = 'Tap the water to cast';
-  }
-
-  participants() { return []; }
-  starThresholds() { return [8, 20, 36]; }
-
-  down(w) {
-    const W = this.worldW;
-    if (this.phase === 'idle' && w.y > SURFACE - 40) {
-      this.phase = 'flying';
-      this.bob = { x0: ROD_TIP.x, y0: ROD_TIP.y, x: ROD_TIP.x, y: ROD_TIP.y, tx: clamp(w.x, JETTY_X + 140, W - 80), t: 0 };
-      this.hint = 'Wait for a bite…';
-      this.game.events.emit('minigame:tick');
-      return;
-    }
-    if (this.phase === 'wait') {
-      this.pop(this.bob.x, SURFACE - 50, 'Too early!', '#ffd0d0');
-      this.reelBack('Wait for the bobber to dip');
-      return;
-    }
-    if (this.phase === 'bite') {
-      const c = this.catch;
-      const hard = clamp(c.weight, 0.5, 1.6);
-      this.reel = { p: 0, phase: rand(0, TAU), speed: 2.4 + hard * 1.1, zone: rand(0.3, 0.7), width: clamp(0.24 - hard * 0.05, 0.13, 0.22), hits: 0, misses: 0, flash: 0 };
-      this.phase = 'reel';
-      this.hint = 'Tap when the marker is in the green!';
-      return;
-    }
-    if (this.phase === 'reel') {
-      const r = this.reel;
-      if (Math.abs(r.p - r.zone) <= r.width / 2) {
-        r.hits++;
-        r.flash = 0.25;
-        this.game.events.emit('minigame:point');
-        if (r.hits >= 3) { this.land(); return; }
-        r.zone = rand(0.2, 0.8);
-        r.speed *= 1.08;
-      } else {
-        r.misses++;
-        r.flash = -0.25;
-        this.game.events.emit('minigame:miss');
-        if (r.misses >= 2) {
-          this.pop(this.bob.x, SURFACE - 50, 'It got away!', '#ffd0d0');
-          this.reelBack('Tap the water to cast');
-        }
-      }
-    }
-  }
-
-  reelBack(hint) {
-    this.phase = 'idle';
-    this.bob = null;
-    this.reel = null;
-    this.hint = hint;
-  }
-
-  pop(x, y, text, color) { this.pops.push({ x, y, text, t: 1.4, color }); }
-
-  /** A catch is landed: pay out right away, so stopping early keeps it. */
-  land() {
-    const c = this.catch, st = this.state, game = this.game;
-    this.score += c.score;
-    let text = '';
-    switch (c.kind) {
-      case 'fish': {
-        const sp = SPECIES_BY_ID[c.speciesId];
-        this.fishes.push(c);
-        text = c.shiny ? `A golden ${sp.name}!` : `A wild ${sp.name}!`;
-        break;
-      }
-      case 'junk':
-        st.player.coins += 1; st.stats.earned += 1;
-        text = `${c.junk.name} (+1)`;
-        this.haul.push(`${ICONS.coin} ${c.junk.name}: 1 coin`);
-        break;
-      case 'coins':
-        st.player.coins += c.n; st.stats.earned += c.n;
-        text = `+${c.n} coins`;
-        this.haul.push(`${ICONS.coin} A pouch of ${c.n} coins`);
-        break;
-      case 'item':
-        st.inventory[c.item] = (st.inventory[c.item] || 0) + 1;
-        text = TREASURES[c.item].name;
-        this.haul.push(`${ICONS.bag || ICONS.star} ${TREASURES[c.item].name} (in your bag)`);
-        break;
-      case 'pearl':
-        st.player.pearls += 1;
-        text = 'A pearl!';
-        this.haul.push(`${ICONS.pearl || ICONS.star} A pearl`);
-        break;
-      case 'decor':
-        st.decorStore[c.type] = (st.decorStore[c.type] || 0) + 1;
-        text = DECOR_BY_TYPE[c.type].name;
-        this.haul.push(`${ICONS.star} ${DECOR_BY_TYPE[c.type].name} (in Decorate → Stored)`);
-        break;
-      default: break;
-    }
-    this.landed = { c, t: 0, x: this.bob.x };
-    this.pop(this.bob.x, SURFACE - 70, text, c.kind === 'fish' && c.shiny ? '#ffe680' : undefined);
-    this.phase = 'landed';
-    this.timer = 1.3;
-    this.reel = null;
-    game.events.emit('fishing:caught', c);
+    this.state.pond = this.state.pond || normalizePond(null);
+    this.coins = 0; this.pops = []; this.bits = [];
+    this.casts = CASTS; this.cam = 0; this.caught = []; this.haul = []; this.things = [];
+    this.book = false; this.touch = null; this.records = 0;
+    this.phase = 'dock';                  // dock | aim | sink | wait | rise | fight | landed
+    this.hook = { x: this.worldW * 0.5, y: 0 };
     this.hint = '';
+  }
+  get rod() { return RODS[this.state.pond.rod]; }
+  get reach() { return (this.state.pond.rod + 1) * LAYER_H; }
+  participants() { return []; }
+  starThresholds() { const p = LAYERS[this.state.pond?.rod || 0].points; return [1.6, 3.2, 4.7].map((k) => Math.round(k * p)); }
+
+  // ---------- the jetty ----------
+  rodRect(i) { const W = this.worldW, w = Math.min(300, (W - 90) / 4 - 22); return { x: W / 2 + (i - 1.5) * (w + 22) - w / 2, y: 250, w, h: 300 }; }
+  get castButton() { return { x: this.worldW / 2 + 20, y: 610, w: 330, h: 110 }; }
+  get bookButton() { return { x: this.worldW / 2 - 350, y: 610, w: 330, h: 110 }; }
+  onDock(w) {
+    const hit = (r) => w.x > r.x && w.x < r.x + r.w && w.y > r.y && w.y < r.y + r.h;
+    if (this.book) { this.book = false; this.emit('minigame:pop'); return; }
+    if (hit(this.bookButton)) { this.book = true; this.emit('minigame:pop'); return; }
+    if (hit(this.castButton)) { this.phase = 'aim'; this.hint = 'Tap the water to cast'; this.emit('minigame:pop'); return; }
+    const n = nextRod(this.state);
+    if (n && hit(this.rodRect(n.index))) {
+      if (buyRod(this.state)) { this.emit('helper:bought'); this.game.events.emit('save:request'); } else this.emit('minigame:bonk');
+    }
+  }
+
+  // ---------- fishing ----------
+  down(w) {
+    if (this.phase === 'dock') { this.onDock(w); return; }
+    this.touch = { x: w.x };
+    if (this.phase === 'aim') {
+      this.casts--;
+      this.hook = { x: clamp(w.x, 60, this.worldW - 60), y: 0 };
+      this.things = stockPond(this.state.pond.rod, this.state.player.level, this.worldW);
+      this.phase = 'sink'; this.hint = 'Hold and drag to steer the hook'; this.empty = false;
+      this.emit('minigame:splash');
+      this.touch = null;
+    }
+  }
+  move(w) { if (this.touch) this.touch.x = w.x; }
+  up() { this.touch = null; }
+
+  touches(o) { return Math.hypot(o.x - this.hook.x, o.y - this.hook.y) < o.r + 14; }
+  steerHook(dt, vmax) {
+    if (this.touch) this.hook.x += clamp((this.touch.x - this.hook.x) * 7, -vmax, vmax) * dt;
+    this.hook.x = clamp(this.hook.x, 40, this.worldW - 40);
+  }
+
+  bite(o) {
+    this.things.splice(this.things.indexOf(o), 1);
+    if (o.kind === 'jelly') {
+      this.emit('minigame:bonk'); this.popAt(o.x, o.y - 40, 'Zap!', '#ffd0ff'); this.burst(o.x, o.y, '#e6b3ff', 14);
+      this.zapped = 0.9;
+      return;
+    }
+    if (o.kind !== 'fish') { this.carry = o; this.phase = 'rise'; this.fast = true; this.hint = ''; this.emit('minigame:point'); this.popAt(o.x, o.y - 40, 'Got something!'); return; }
+    const sp = SPECIES_BY_ID[o.speciesId], style = o.size > 1.2 || sp.adultSize > 1.25 ? 'strong' : sp.speed >= 65 ? 'jumpy' : 'calm';
+    this.fight = { o, style, tension: 0.35, pull: 0, warn: 0, next: rand(0.5, 1), slack: 0, power: clamp(0.75 + 0.35 * sp.adultSize * o.size, 0.8, 1.5) };
+    this.phase = 'fight'; this.touch = null;
+    this.hint = '';
+    this.emit('minigame:tick'); this.popAt(o.x, o.y - 50, 'A bite!', '#ffe680');
+  }
+
+  stepFight(dt) {
+    const F = this.fight, R = this.rod, S = FIGHTS[F.style], hold = !!this.touch;
+    if (F.pull > 0) { F.pull -= dt; if (F.pull <= 0) F.next = rand(...S.every); }
+    else if (F.warn > 0) { F.warn -= dt; if (F.warn <= 0) F.pull = rand(...S.long) * (0.4 + 0.6 * Math.max(0, 1 - (F.t || 0) / 16)); }
+    else if ((F.next -= dt) <= 0) { F.warn = 0.38; this.emit('minigame:tick'); }
+    const pulling = F.pull > 0, fresh = Math.max(0, 1 - (F.t = (F.t || 0) + dt) / 16); // a fish tires
+    F.tension += (hold ? (pulling ? 1.0 : 0.15) * F.power / R.line : pulling ? -0.12 : -0.42) * dt;
+    this.hook.y += (hold ? (pulling ? -R.reel * 0.15 : -R.reel / Math.sqrt(F.power)) : R.reel * fresh * (pulling ? 0.45 * F.power : 0.15)) * dt;
+    this.hook.y = clamp(this.hook.y, 0, this.reach + 60);
+    this.hook.x = clamp(this.hook.x + Math.sin(this.time * (pulling ? 9 : 3)) * (pulling ? 170 : 50) * dt, 60, this.worldW - 60);
+    F.slack = F.tension <= 0 ? F.slack + dt : 0;
+    F.tension = Math.max(0, F.tension);
+    if (F.tension >= 1) this.lose('The line snapped!'); else if (F.slack > 1.8) this.lose('It slipped off!');
+    else if (this.hook.y <= 0) this.land(F.o);
+  }
+  lose(text) {
+    this.emit('minigame:miss'); this.popAt(this.hook.x, this.hook.y - 60, text, '#ffd0d0');
+    this.burst(this.hook.x, this.hook.y, '#d8f4ff', 12);
+    this.fight = null; this.phase = 'rise'; this.fast = true; this.empty = true; this.hint = '';
+  }
+
+  /** A catch reaches the surface: it counts right away, so stopping early keeps it. */
+  land(o) {
+    const st = this.state;
+    let text = '', sub = '', pts = 1;
+    this.fight = null; this.carry = null;
+    if (o.kind === 'fish') {
+      const sp = SPECIES_BY_ID[o.speciesId], first = !st.pond.book[o.speciesId], record = noteCatch(st, o.speciesId, o.cm);
+      pts = scoreOf(o.layer, o.size, o.shiny); this.caught.push(o);
+      text = `${o.shiny ? 'Golden ' : ''}${sp.name}, ${o.cm} cm`; sub = first ? 'New in your catch book!' : record ? 'Your biggest one yet!' : o.size > 1.25 ? 'What a giant!' : '';
+      if (record) { this.records++; pts += 5; }
+    } else if (o.kind === 'junk') { this.addCoins(1); text = o.junk.name; sub = '+1 coin'; }
+    else if (o.kind === 'coins') { this.addCoins(o.n); pts = Math.round(o.n / 3); text = `A pouch of ${o.n} coins`; }
+    else if (o.kind === 'item') { st.inventory[o.item] = (st.inventory[o.item] || 0) + 1; pts = Math.round(LAYERS[o.layer].points * 0.7); text = TREASURES[o.item].name; sub = 'In your bag'; this.haul.push(`${ICONS.bag || ICONS.star} ${text} (in your bag)`); }
+    else if (o.kind === 'pearl') { st.player.pearls++; pts = LAYERS[o.layer].points; text = 'A pearl!'; this.haul.push(`${ICONS.pearl || ICONS.star} A pearl`); }
+    else {
+      const type = pick(DECOR_ITEMS.filter((d) => !d.trophy && d.level <= Math.max(2, st.player.level) && !d.price.pearls && !['themed', 'water'].includes(d.category))).type;
+      st.decorStore[type] = (st.decorStore[type] || 0) + 1; pts = LAYERS[o.layer].points; text = DECOR_BY_TYPE[type].name; sub = 'In Decorate, under Stored'; this.haul.push(`${ICONS.star} ${text} (in Decorate → Stored)`);
+    }
+    this.score += pts;
+    this.landed = { o, text, sub, pts, t: 0 };
+    this.phase = 'landed'; this.hook.y = 0; this.hint = '';
+    this.emit('minigame:point'); this.emit('minigame:splash');
+    this.game.events.emit('fishing:caught', o);
+  }
+
+  nextCast() {
+    this.landed = null; this.carry = null; this.things = []; this.touch = null;
+    if (this.casts <= 0) { this.finished = true; return; }
+    this.phase = 'aim'; this.hint = 'Tap the water to cast';
   }
 
   update(dt, t) {
-    const W = this.worldW;
-    for (const s of this.shadows) {
-      s.x += s.vx * dt;
-      if (s.x < JETTY_X + 120 || s.x > W - 40) { s.vx = -s.vx; s.x = clamp(s.x, JETTY_X + 120, W - 40); }
+    this.fade(dt);
+    const W = this.worldW, H = this.hook, R = this.rod;
+    for (const o of this.things) {
+      o.x += o.vx * dt * (1 + 0.25 * Math.sin(this.time * 1.3 + o.ph));
+      if (o.kind === 'jelly') o.y += Math.sin(this.time * 1.1 + o.ph) * 18 * dt;
+      if (o.x < 60 || o.x > W - 60) { o.vx = -o.vx; o.x = clamp(o.x, 60, W - 60); }
     }
-    for (let i = this.pops.length - 1; i >= 0; i--) { this.pops[i].t -= dt; if (this.pops[i].t <= 0) this.pops.splice(i, 1); }
-    for (let i = this.ripples.length - 1; i >= 0; i--) { this.ripples[i].t += dt; if (this.ripples[i].t > 1.2) this.ripples.splice(i, 1); }
-    if (dt <= 0) return;
-    const b = this.bob;
-    switch (this.phase) {
-      case 'flying': {
-        b.t = Math.min(1, b.t + dt * 1.8);
-        b.x = b.x0 + (b.tx - b.x0) * b.t;
-        b.y = b.y0 + (SURFACE - b.y0) * b.t - Math.sin(b.t * Math.PI) * 160;
-        if (b.t >= 1) {
-          b.y = SURFACE;
-          this.phase = 'wait';
-          this.timer = rand(1.2, 3.6);
-          this.ripples.push({ x: b.x, t: 0 });
-        }
-        break;
-      }
-      case 'wait':
-        this.timer -= dt;
-        b.y = SURFACE + Math.sin(t * 3) * 2;
-        if (this.timer <= 0) {
-          this.catch = rollCatch(this.state.player.level);
-          this.phase = 'bite';
-          this.timer = 1.25;
-          this.hint = 'Bite! Tap now!';
-          this.ripples.push({ x: b.x, t: 0 });
-          this.game.events.emit('minigame:tick');
-        }
-        break;
-      case 'bite':
-        this.timer -= dt;
-        b.y = SURFACE + 10 + Math.sin(t * 22) * 7;
-        if (this.timer <= 0) { this.pop(b.x, SURFACE - 50, 'Too slow…', '#ffd0d0'); this.reelBack('Tap the water to cast'); }
-        break;
-      case 'reel': {
-        const r = this.reel;
-        r.phase += dt * r.speed;
-        r.p = 0.5 + 0.5 * Math.sin(r.phase);
-        r.flash = r.flash > 0 ? Math.max(0, r.flash - dt) : Math.min(0, r.flash + dt);
-        b.y = SURFACE + 6 + Math.sin(t * 14) * 5;
-        break;
-      }
-      case 'landed':
-        this.landed.t += dt;
-        this.timer -= dt;
-        if (this.timer <= 0) { this.landed = null; this.reelBack('Tap the water to cast'); }
-        break;
-      default: break;
-    }
+    this.zapped = Math.max(0, (this.zapped || 0) - dt);
+    if (this.phase === 'sink') {
+      if (!this.zapped) { this.steerHook(dt, 460); H.y += R.sink * dt; }
+      if (H.y >= this.reach) { H.y = this.reach; this.phase = 'wait'; this.waitT = WAIT; this.hint = 'End of the line!'; }
+    } else if (this.phase === 'wait') { this.steerHook(dt, 460); if ((this.waitT -= dt) <= 0) { this.phase = 'rise'; this.fast = false; this.hint = 'Coming up. Last chance for a bite!'; } }
+    else if (this.phase === 'rise') {
+      if (!this.zapped) { this.steerHook(dt, 460); H.y -= (this.fast ? 1500 : R.sink * 1.25) * dt; }
+      if (H.y <= 0) { H.y = 0; if (this.carry) this.land(this.carry); else { this.popAt(H.x, 0, this.empty ? 'Better luck next time' : 'Nothing this time', '#d8f4ff'); this.nextCast(); } }
+    } else if (this.phase === 'fight') this.stepFight(dt);
+    else if (this.phase === 'landed') { this.landed.t += dt; if (this.landed.t > 1.9) this.nextCast(); }
+    if (dt > 0 && !this.zapped && !this.carry && !this.empty && ['sink', 'wait', 'rise'].includes(this.phase)) { const o = this.things.find((q) => this.touches(q)); if (o) this.bite(o); }
+    const want = ['sink', 'wait', 'rise', 'fight'].includes(this.phase) ? Math.max(0, H.y - (this.phase === 'fight' ? 230 : this.phase === 'rise' ? 300 : 30)) : 0;
+    this.cam += (want - this.cam) * Math.min(1, dt * (this.fast && this.phase === 'rise' ? 14 : 7));
   }
 
   extraRewards() {
-    const lines = [...this.haul];
-    if (this.fishes.length) lines.push(`${ICONS.heart} ${this.fishes.length} wild fish caught`);
+    const lines = [...super.extraRewards(), ...this.haul];
+    if (this.caught.length) { const b = this.caught.reduce((a, o) => (o.cm > a.cm ? o : a)); lines.push(`${ICONS.heart} ${this.caught.length} wild fish, the biggest ${b.cm} cm`); }
+    if (this.records) lines.push(`${ICONS.star} ${this.records} new size record${this.records > 1 ? 's' : ''}`);
     return lines;
   }
 
   /** Keep or release each fish that was caught. */
   async settle() {
     const game = this.game, st = this.state;
-    for (const c of this.fishes) {
-      const sp = SPECIES_BY_ID[c.speciesId];
-      const full = tankFull(st, activeIndex(st));
+    for (const c of this.caught) {
+      const sp = SPECIES_BY_ID[c.speciesId], full = tankFull(st, activeIndex(st)), n = releaseCoins(c.layer);
+      const young = sp.unlockLevel > st.player.level + 3;
       const body = document.createElement('div');
       body.className = 'catch-card';
-      body.innerHTML = `<canvas width="240" height="160"></canvas><p></p>`;
-      drawPortrait(body.querySelector('canvas'), sp, { shiny: c.shiny });
-      body.querySelector('p').textContent = full
-        ? `You caught a ${c.shiny ? 'golden ' : ''}${sp.name}, but this tank is full. Release it for 7 coins?`
-        : `You caught a ${c.shiny ? 'golden ' : ''}${sp.name}! Keep it in your tank, or let it swim free for 7 coins?`;
-      const choice = await choiceDialog({
-        title: c.shiny ? 'A golden catch!' : 'A wild fish!',
-        body,
-        choices: full ? [{ label: 'Release (+7)', value: 'release', tone: 'primary' }]
-          : [{ label: 'Release (+7)', value: 'release' }, { label: 'Keep', value: 'keep', tone: 'primary' }],
-        dismiss: 'release',
-      });
+      body.innerHTML = '<canvas width="240" height="160"></canvas><p></p>';
+      drawPortrait(body.querySelector('canvas'), sp, { shiny: c.shiny, morph: c.morph });
+      body.querySelector('p').textContent = `A ${c.shiny ? 'golden ' : ''}${sp.name}, ${c.cm} cm. ${young ? `It is too wild for your lagoon until level ${sp.unlockLevel - 3}` : full ? 'This tank is full' : 'Keep it in your tank'}, ${young || full ? 'so let it swim free' : 'or let it swim free'} for ${n} coins${young || full ? '.' : '?'}`;
+      const free = { label: `Release (+${n})`, value: 'release', ...(young || full ? { tone: 'primary' } : {}) };
+      const choice = await choiceDialog({ title: c.shiny ? 'A golden catch!' : 'A wild fish!', body, choices: young || full ? [free] : [free, { label: 'Keep', value: 'keep', tone: 'primary' }], dismiss: 'release' });
       if (choice === 'keep' && !tankFull(st, activeIndex(st))) {
-        const f = game.spawn(c.speciesId, { growth: rand(0.35, 0.8), shiny: c.shiny, hunger: 30 });
+        const f = game.spawn(c.speciesId, { growth: rand(0.35, 0.8), shiny: c.shiny, hunger: 30, morph: c.morph });
         f.origin = 'caught';
         st.stats.caught = (st.stats.caught || 0) + 1;
         if (c.shiny) st.stats.shiny = (st.stats.shiny || 0) + 1;
         game.events.emit('fish:caught', f);
         game.toasts.show(`${f.name} the ${sp.name} joined your tank!`, { icon: 'heart', tone: 'good' });
-      } else {
-        st.player.coins += 7; st.stats.earned += 7;
-      }
+      } else { st.player.coins += n; st.stats.earned += n; }
     }
   }
 
+  // ---------- drawing ----------
   draw(ctx, t) {
-    const W = this.worldW, H = WORLD_H;
-    // sky
-    const sky = ctx.createLinearGradient(0, 0, 0, SURFACE);
-    sky.addColorStop(0, '#8fd6ff');
-    sky.addColorStop(1, '#e6f8ff');
-    ctx.fillStyle = sky;
-    ctx.fillRect(-2, -2, W + 4, SURFACE + 2);
-    ctx.fillStyle = '#fff3b0';
-    ctx.beginPath(); ctx.arc(W - 220, 120, 56, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    for (let i = 0; i < 4; i++) {
-      const cx = ((i * 430 + t * 12) % (W + 300)) - 150, cy = 90 + (i % 2) * 70;
-      ctx.beginPath(); ctx.ellipse(cx, cy, 70, 26, 0, 0, TAU); ctx.ellipse(cx + 50, cy - 14, 46, 24, 0, 0, TAU); ctx.ellipse(cx - 46, cy - 6, 40, 20, 0, 0, TAU); ctx.fill();
+    const W = this.worldW, off = TOP - this.cam, H = this.hook, busy = ['sink', 'wait', 'rise', 'fight'].includes(this.phase);
+    drawPondWater(ctx, W, this.cam - TOP, this.reach, t);
+    ctx.save(); ctx.translate(0, off);
+    const tip = drawShore(ctx, W, this.cam, t, { bend: this.fight ? this.fight.tension : 0, casts: this.casts });
+    for (const o of this.things) if (o.y > this.cam - TOP - 120 && o.y < this.cam + WORLD_H - TOP + 120) this.drawThing(ctx, o, t);
+    if (busy) {
+      const tight = this.fight ? this.fight.tension : 0.2;
+      ctx.strokeStyle = tight > 0.75 ? '#ffb3a6' : 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.quadraticCurveTo((tip.x + H.x) / 2 + (1 - tight) * 40, H.y * 0.4, H.x, H.y - 18); ctx.stroke();
+      if (this.fight) this.drawThing(ctx, { ...this.fight.o, x: H.x, y: H.y + 20, onHook: true }, t); else if (this.carry) this.drawThing(ctx, { ...this.carry, x: H.x, y: H.y + 24 }, t);
+      if (!this.fight) drawHook(ctx, H.x, H.y, t, this.zapped > 0);
     }
-    // far shore with palms
-    ctx.fillStyle = '#7fc97a';
-    ctx.beginPath(); ctx.moveTo(W * 0.45, SURFACE); ctx.quadraticCurveTo(W * 0.7, SURFACE - 70, W + 10, SURFACE - 40); ctx.lineTo(W + 10, SURFACE); ctx.fill();
-    // water
-    const water = ctx.createLinearGradient(0, SURFACE, 0, H);
-    water.addColorStop(0, '#3cc3d6');
-    water.addColorStop(1, '#126c8f');
-    ctx.fillStyle = water;
-    ctx.fillRect(-2, SURFACE, W + 4, H - SURFACE + 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    for (let i = 0; i < 16; i++) { const x = (i * 113 + t * 18) % (W + 40) - 20; ctx.fillRect(x, SURFACE + 4 + (i % 3) * 22 + Math.sin(t * 2 + i) * 3, 34, 3); }
-    // sand and weed
-    ctx.fillStyle = '#e8cf95';
-    ctx.beginPath(); ctx.moveTo(-2, H - 70); ctx.quadraticCurveTo(W / 2, H - 110, W + 2, H - 60); ctx.lineTo(W + 2, H + 2); ctx.lineTo(-2, H + 2); ctx.fill();
-    // fish shadows below
-    for (const s of this.shadows) {
-      ctx.fillStyle = 'rgba(8,50,70,0.28)';
-      ctx.beginPath(); ctx.ellipse(s.x, s.y, 46 * s.s, 18 * s.s, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(s.x - Math.sign(s.vx) * 40 * s.s, s.y); ctx.lineTo(s.x - Math.sign(s.vx) * 66 * s.s, s.y - 14 * s.s); ctx.lineTo(s.x - Math.sign(s.vx) * 66 * s.s, s.y + 14 * s.s); ctx.fill();
-    }
-    // jetty
-    ctx.fillStyle = '#8a5a35';
-    for (const px of [60, 170, 270]) ctx.fillRect(px, SURFACE - 70, 22, 260);
-    ctx.fillStyle = '#b97c4b';
-    ctx.fillRect(-10, SURFACE - 84, JETTY_X + 10, 30);
-    ctx.fillStyle = '#9c653c';
-    for (let x = 0; x < JETTY_X; x += 46) ctx.fillRect(x, SURFACE - 84, 3, 30);
-    // bucket with the haul count
-    ctx.fillStyle = '#5fb3e8';
-    ctx.beginPath(); ctx.moveTo(70, SURFACE - 150); ctx.lineTo(150, SURFACE - 150); ctx.lineTo(140, SURFACE - 84); ctx.lineTo(80, SURFACE - 84); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = '900 26px ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(String(this.score), 110, SURFACE - 108);
-    // rod
-    ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 8; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(200, SURFACE - 86); ctx.lineTo(ROD_TIP.x, ROD_TIP.y); ctx.stroke();
-    ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.arc(222, SURFACE - 110, 10, 0, TAU); ctx.fill();
-    // line and bobber
-    const b = this.bob;
-    if (b) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(ROD_TIP.x, ROD_TIP.y);
-      ctx.quadraticCurveTo((ROD_TIP.x + b.x) / 2, Math.max(ROD_TIP.y, b.y) + (this.phase === 'reel' ? 0 : 60), b.x, b.y); ctx.stroke();
-      ctx.fillStyle = '#ff5d5d'; ctx.beginPath(); ctx.arc(b.x, b.y - 6, 13, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.x, b.y - 6, 13, 0, Math.PI); ctx.fill();
-      if (this.phase === 'bite') drawPopText(ctx, b.x, b.y - 46, '!', 1, '#ffe680');
-    }
-    for (const r of this.ripples) {
-      ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - r.t / 1.2)})`; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(r.x, SURFACE + 2, 20 + r.t * 70, 6 + r.t * 14, 0, 0, TAU); ctx.stroke();
-    }
-    // the catch leaping out of the water
     if (this.landed) {
-      const { c, t: lt, x } = this.landed;
-      const k = Math.min(1, lt / 0.6);
-      const y = SURFACE - Math.sin(k * Math.PI * 0.9) * 150;
-      if (c.kind === 'fish') drawFishAt(ctx, { speciesId: c.speciesId, shiny: c.shiny, morph: 0, growth: 1 }, x, y, 1.3, -1, t, { roll: -0.5 + k });
-      else if (c.kind === 'item') drawTreasure(ctx, c.item, x, y, 1.8, t);
-      else if (c.kind === 'coins') drawTreasure(ctx, 'coin', x, y, 1.8, t);
-      else if (c.kind === 'pearl') drawTreasure(ctx, 'pearl', x, y, 1.8, t);
-      else if (c.kind === 'decor') drawPopText(ctx, x, y, '★', 1, '#ffe680');
-      else drawJunk(ctx, c.junk.id, x, y);
+      const q = Math.min(1, this.landed.t / 0.5), y = -Math.sin(q * Math.PI * 0.75) * 170;
+      this.drawThing(ctx, { ...this.landed.o, x: W * 0.55, y, onHook: false, big: true }, t);
     }
-    // reel meter
-    const r = this.reel;
-    if (r) {
-      const bw = 640, bx = W / 2 - bw / 2, by = H - 150;
-      ctx.fillStyle = 'rgba(10,40,60,0.55)';
-      ctx.fillRect(bx - 10, by - 10, bw + 20, 60);
-      ctx.fillStyle = r.flash < 0 ? '#ff8080' : '#ffffff55';
-      ctx.fillRect(bx, by, bw, 40);
-      ctx.fillStyle = r.flash > 0 ? '#b6ff9e' : '#5fd36a';
-      ctx.fillRect(bx + (r.zone - r.width / 2) * bw, by, r.width * bw, 40);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(bx + r.p * bw - 5, by - 12, 10, 64);
-      ctx.font = '900 24px ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`${'●'.repeat(r.hits)}${'○'.repeat(3 - r.hits)}   misses ${r.misses}/2`, W / 2, by + 86);
+    this.drawBits(ctx);
+    for (const p of this.pops) this.drawPop(ctx, p, 1.5);
+    ctx.restore();
+    if (this.landed && this.landed.t > 0.25) {
+      ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(6,40,60,0.72)'; ctx.fillRect(W * 0.55 - 330, 400, 660, this.landed.sub ? 150 : 104);
+      ctx.fillStyle = '#fff'; ctx.font = `900 42px ${FONT}`; ctx.fillText(`${this.landed.text}  +${this.landed.pts}`, W * 0.55, 465, 630);
+      ctx.fillStyle = '#ffe680'; ctx.font = `800 32px ${FONT}`; ctx.fillText(this.landed.sub, W * 0.55, 520, 630);
     }
-    for (const p of this.pops) drawPopText(ctx, p.x, p.y - (1.4 - p.t) * 30, p.text, Math.min(1, p.t * 2), p.color);
+    if (busy) this.drawDepth(ctx, W);
+    if (this.fight) drawTension(ctx, W, this.fight, t);
+    if (this.phase === 'aim') { ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = `900 40px ${FONT}`; ctx.fillText(`${this.casts} cast${this.casts === 1 ? '' : 's'} left`, W / 2, 620); }
+    if (this.phase === 'dock') this.book ? this.drawBook(ctx, W, t) : this.drawDock(ctx, W, t);
   }
-}
 
-function drawJunk(ctx, id, x, y) {
-  ctx.save();
-  ctx.translate(x, y);
-  if (id === 'boot') {
-    ctx.fillStyle = '#6b4a2a';
-    ctx.beginPath(); ctx.moveTo(-10, -34); ctx.lineTo(12, -34); ctx.lineTo(12, 4); ctx.lineTo(34, 8); ctx.quadraticCurveTo(40, 22, 30, 24); ctx.lineTo(-12, 24); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#4a3220'; ctx.fillRect(-14, 20, 50, 6);
-  } else if (id === 'can') {
-    ctx.fillStyle = '#9aa8b0'; ctx.fillRect(-16, -24, 32, 48);
-    ctx.fillStyle = '#c4513f'; ctx.fillRect(-16, -10, 32, 18);
-    ctx.fillStyle = '#7d8a96'; ctx.fillRect(-16, -26, 32, 5);
-  } else {
-    ctx.strokeStyle = '#4f8a3c'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 6, 20); ctx.quadraticCurveTo(i * 16, -10, i * 10, -34); ctx.stroke(); }
+  drawThing(ctx, o, t) {
+    if (o.kind === 'fish') {
+      const k = 0.62 + 0.5 * o.size;
+      drawFishAt(ctx, { speciesId: o.speciesId, shiny: o.shiny, morph: o.morph, growth: 1 }, o.x, o.y, o.big ? 1.5 : k, o.onHook ? 1 : Math.sign(o.vx) || 1, t + o.ph, { roll: o.onHook ? -1.2 : 0 });
+    } else if (o.kind === 'jelly') drawJelly(ctx, o.x, o.y, t + o.ph);
+    else if (o.kind === 'junk') drawJunk(ctx, o.junk.id, o.x, o.y);
+    else if (o.kind === 'decor') { drawTreasure(ctx, 'goldNugget', o.x, o.y, 2, t); }
+    else drawTreasure(ctx, o.kind === 'coins' ? 'coin' : o.kind === 'pearl' ? 'pearl' : o.item, o.x, o.y, 2, t);
   }
-  ctx.restore();
+
+  drawDepth(ctx, W) {
+    const x = W - 46, y0 = 150, h = 560, k = this.hook.y / this.reach;
+    ctx.fillStyle = 'rgba(6,40,60,0.45)'; ctx.fillRect(x - 12, y0, 24, h); ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    for (let i = 1; i <= this.state.pond.rod; i++) ctx.fillRect(x - 12, y0 + h * i / (this.state.pond.rod + 1) - 2, 24, 4);
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(x, y0 + h * k, 17, 0, TAU); ctx.fill();
+    ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = `900 34px ${FONT}`; ctx.fillText(`${metres(this.hook.y)} m`, x - 28, y0 + h * k + 12);
+    ctx.font = `800 26px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillText(LAYERS[layerAt(this.hook.y)].name, x + 20, y0 + h + 42);
+  }
+
+  drawDock(ctx, W) {
+    const st = this.state, n = nextRod(st);
+    ctx.fillStyle = 'rgba(6,30,50,0.55)'; ctx.fillRect(-2, -2, W + 4, WORLD_H + 4); ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff'; ctx.font = `900 50px ${FONT}`; ctx.fillText('Your fishing rods', W / 2, 205);
+    RODS.forEach((r, i) => {
+      const q = this.rodRect(i), cx = q.x + q.w / 2, have = i <= st.pond.rod, mine = i === st.pond.rod, next = n?.index === i;
+      ctx.fillStyle = mine ? '#dff5d8' : have || next ? '#fff' : '#a9b9c6'; ctx.fillRect(q.x, q.y, q.w, q.h);
+      ctx.save(); ctx.translate(cx, q.y + 92); ctx.rotate(-0.6); ctx.lineCap = 'round'; ctx.strokeStyle = ['#d9b45a', '#4f9a5c', '#3f7fd0', '#7a4fd0'][i]; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(-84, 0); ctx.lineTo(-20, 0); ctx.stroke(); ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.quadraticCurveTo(50, -2, 96, 12); ctx.stroke(); ctx.fillStyle = '#4a5568'; ctx.beginPath(); ctx.arc(-34, 13, 13, 0, TAU); ctx.fill(); ctx.restore();
+      ctx.fillStyle = '#123a52'; ctx.font = `900 34px ${FONT}`; ctx.fillText(r.name, cx, q.y + 196, q.w - 16);
+      ctx.fillStyle = '#4a6b80'; ctx.font = `800 27px ${FONT}`; ctx.fillText(`Down to ${LAYERS[i].to} m`, cx, q.y + 232, q.w - 16);
+      ctx.fillStyle = next && st.player.coins >= r.price && st.player.level >= r.level ? '#c4661a' : mine ? '#2e8b3a' : '#4a6b80'; ctx.font = `900 29px ${FONT}`;
+      ctx.fillText(mine ? 'In your hand' : have ? 'Yours' : st.player.level < r.level ? `Level ${r.level}` : next ? `Buy: ${r.price.toLocaleString('en')} coins` : `${r.price.toLocaleString('en')} coins`, cx, q.y + 274, q.w - 16);
+    });
+    const button = (q, c, text) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(q.x, q.y, q.w, q.h, 34); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `900 40px ${FONT}`; ctx.fillText(text, q.x + q.w / 2, q.y + 69, q.w - 30); };
+    button(this.bookButton, '#3f8fd0', `Catch book  ${Object.keys(st.pond.book).length}/${POND_FISH.length}`); button(this.castButton, '#ff9a3c', 'Go fishing!');
+  }
+
+  drawBook(ctx, W, t) {
+    ctx.fillStyle = '#fff8e6'; ctx.fillRect(40, 110, W - 80, 770); ctx.textAlign = 'center'; ctx.fillStyle = '#123a52'; ctx.font = `900 42px ${FONT}`; ctx.fillText('Catch book', W / 2, 164);
+    const per = Math.ceil(POND_FISH.length / 4), cw = (W - 110) / per;
+    POND_FISH.forEach((sp, i) => {
+      const L = layerOf(sp.id), row = POND_FISH.filter((s) => layerOf(s.id) === L), k = row.indexOf(sp), x = 55 + cw * (k + 0.5), y = 186 + L * 170, b = this.state.pond.book[sp.id];
+      ctx.fillStyle = ['#e2f7fb', '#dcf2e4', '#d6e6f8', '#dcdcf4'][L]; ctx.fillRect(x - cw / 2 + 4, y, cw - 8, 160);
+      if (b) { drawFishAt(ctx, { speciesId: sp.id, morph: 0, growth: 1 }, x, y + 56, Math.min(0.75, 0.75 / sp.adultSize), 1, t); ctx.fillStyle = '#123a52'; ctx.font = `800 21px ${FONT}`; ctx.fillText(sp.name, x, y + 122, cw - 16); ctx.fillStyle = '#4a6b80'; ctx.fillText(`${b.best} cm, caught ${b.n}`, x, y + 148, cw - 16); } else { ctx.fillStyle = '#8fa9b8'; ctx.font = `900 60px ${FONT}`; ctx.fillText('?', x, y + 78); ctx.font = `800 21px ${FONT}`; ctx.fillText(`${LAYERS[L].from} to ${LAYERS[L].to} m`, x, y + 130, cw - 16); }
+    });
+  }
 }

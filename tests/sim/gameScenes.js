@@ -13,11 +13,20 @@ import { TreasureDive, DEPTH } from '../../src/minigames/treasureDive.js';
 import { FishRace } from '../../src/minigames/race.js';
 import { TRACKS } from '../../src/data/raceTracks.js';
 import { dayTarget } from '../../src/data/diner.js';
+import { Fishing } from '../../src/minigames/fishing.js';
 import { FeedingFrenzy } from '../../src/minigames/feedingFrenzy.js';
 
 const TEAM = ['pearlback_grouper', 'sunny_dotfish', 'stripe_dart', 'lantern_tetra'];
 
+const pond = (rod, level = 30) => (st) => { st.pond = { rod, book: { stripe_dart: { n: 3, best: 21.4 }, moon_disc: { n: 1, best: 30 } } }; st.player.level = level; st.player.coins = 5000; };
 export const SCENES = {
+  fishing(show, log) {
+    show('Rods', start(Fishing, 'stripe_dart', pond(1))); { const b = start(Fishing, 'stripe_dart', pond(1)); b.book = true; show('Catch book', b); }
+    show('Cast', step(start(Fishing, 'stripe_dart', pond(3)), (x) => x.phase === 'aim'));
+    for (const [r, y] of [[0, 350], [1, 1500], [2, 2500], [3, 3700]]) { const g = step(start(Fishing, 'stripe_dart', pond(r)), (x) => x.phase === 'sink'); g.hook.y = y; g.cam = y - 30; g.things = g.things.filter((o) => Math.hypot(o.x - g.hook.x, o.y - y) > 220); step(g, null, 0.4, () => {}); show(`Sinking, rod ${r + 1}`, g); }
+    show('Fight', step(start(Fishing, 'stripe_dart', pond(3)), (x) => x.fight && x.hook.y > 900)); show('Pulling', step(start(Fishing, 'stripe_dart', pond(2)), (x) => x.fight?.pull > 0.1)); show('Landed', step(start(Fishing, 'stripe_dart', pond(1)), (x) => x.landed?.t > 0.4));
+    for (let r = 0; r < 4; r++) log(`rod ${r + 1}: ${trials(Fishing, ['stripe_dart'], 60, (g) => ({ fish: g.caught.length, left: g.casts, biggest: Math.max(0, ...g.caught.map((o) => o.size)), snaps: g.log['minigame:miss'] || 0 }), pond(r, [2, 8, 16, 30][r]))[0]}`);
+  },
   shark(show, log) {
     for (const id of Object.keys(PLACES)) {
       const g = start(SharkEscape); g.places = [id, id, id]; g.rows = []; g.items = []; g.nextAt = 1300; g.prevRow = null; g.fill();

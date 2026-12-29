@@ -92,7 +92,9 @@ import { start as startGame, step as stepGame } from './sim/gameHarness.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae, AlgaeLayer } from '../src/render/algae.js';
 import { GAME_COUNT, TRIP_IDS } from '../src/data/achievements.js';
-import { CATCH_TABLE, rollCatch, catchPool } from '../src/minigames/fishing.js';
+import { Fishing, stockPond } from '../src/minigames/fishing.js';
+import { POND_FISH, layerOf, pondPool, scoreOf, metres, normalizePond, buyRod, noteCatch } from '../src/data/pond.js';
+import { isDemanding as isDemandingSp } from '../src/data/species.js';
 import { findMatches, collapse, hasMove, newBoard, COLS, ROWS, ReefMatch, findRuns, earned, baseGrid, goodSwap, RAINBOW, TURTLE } from '../src/minigames/reefMatch.js';
 import { cruiseSpeed } from '../src/minigames/race.js';
 import { momentsFor } from '../src/sim/photos.js';
@@ -1117,17 +1119,27 @@ test('breeding guide: finds a ready male + female of one species', () => {
 });
 
 
-test('fishing: catch table, pool and every roll is well formed', () => {
-  near(CATCH_TABLE.reduce((a, r) => a + r.w, 0), 1, 1e-9, 'weights sum to 1');
-  const pool = catchPool(1);
-  assert(pool.length >= 2 && pool.every((s) => !s.breed && ['common', 'uncommon'].includes(s.rarity)), 'wild fish are common shop fish');
-  for (let i = 0; i < 400; i++) {
-    const c = rollCatch(5, i / 400);
-    assert(c.score > 0 && c.weight > 0, `catch ${c.kind} has score and weight`);
-    if (c.kind === 'fish') assert(SPECIES_BY_ID[c.speciesId], 'real species');
+test('fishing: every depth has its own ordinary fish, and the water is stocked', () => {
+  assert(POND_FISH.length >= 16 && POND_FISH.every((s) => !isDemandingSp(s) && !s.breedingOnly && !s.secret && !s.hunts && !s.harms), 'only ordinary shop fish');
+  for (let L = 0; L < 4; L++) { assert(POND_FISH.filter((s) => layerOf(s.id) === L).length >= 4, `depth ${L}`); for (const lv of [1, 10, 25, 50]) { const p = pondPool(L, lv); assert(p.length && p.every((s) => layerOf(s.id) === L), 'pool'); } }
+  assert(pondPool(0, 1).every((s) => s.unlockLevel <= 4), 'beginners meet beginner fish');
+  for (let k = 0; k < 200; k++) for (const o of stockPond(k % 4, 30, k % 2 ? 1948 : 1200)) { assert(o.y >= 0 && o.y <= (k % 4 + 1) * 1000 && o.x > 0 && o.r > 0, 'in the water'); if (o.kind === 'fish') assert(o.cm > 3 && o.cm < 120 && scoreOf(o.layer, o.size, o.shiny) > 0, `${o.cm}`); }
+  assert(metres(0) === 0 && metres(1000) === 10 && metres(4000) === 90 && metres(2500) > metres(2400), 'metres');
+});
+
+test('fishing: whole trips with every rod, rods, the catch book and saving', () => {
+  for (const W2 of [0, 1, 2, 3]) for (let k = 0; k < 6; k++) {
+    const g = stepGame(startGame(Fishing, 'stripe_dart', (st) => { st.pond = normalizePond({ rod: W2 }); }), null, 400);
+    assert(g.finished && g.casts === 0 && g.time < 300 && g.score >= 0, `rod ${W2} ends: ${g.time}`);
+    assert(Object.values(g.state.pond.book).reduce((n, b) => n + b.n, 0) === g.caught.length && (g.log['fishing:caught'] || 0) >= g.caught.length, 'all in the book');
   }
-  assert(rollCatch(5, 0.999).shiny === true, 'the last slice is a golden fish');
-  assert(rollCatch(5, 0.1).kind === 'fish', 'first slice is a fish');
+  // idle hands: nothing gets stuck and a hooked fish leaves
+  const idle = startGame(Fishing); idle.phase = 'aim'; idle.casts = 5; stepGame(idle, null, 400, (g) => { if (g.phase === 'aim') { g.down({ x: 700, y: 600 }); g.up(); } }); assert(idle.finished && !idle.caught.length, 'idle');
+  const held = startGame(Fishing); held.phase = 'aim'; stepGame(held, null, 400, (g) => { g.down({ x: 700, y: 600 }); }); assert(held.finished, 'always holding');
+  const st = newGameState(); st.player.coins = 5000; st.player.level = 5; assert(!buyRod(st), 'level'); st.player.level = 20; assert(buyRod(st) && buyRod(st) && st.player.coins === 600 && !buyRod(st) && st.pond.rod === 2, 'buy');
+  assert(!noteCatch(st, 'stripe_dart', 20) && noteCatch(st, 'stripe_dart', 22) && !noteCatch(st, 'stripe_dart', 21), 'records');
+  const back = parseImport(JSON.stringify(serialize(st))).state; assert(back.pond.rod === 2 && back.pond.book.stripe_dart.best === 22 && back.pond.book.stripe_dart.n === 3, 'saved');
+  assert(normalizePond({ rod: 9, book: { nobody: { n: 1 }, stripe_dart: { n: -1 } } }).rod === 0 && !Object.keys(normalizePond({ book: 5 }).book).length, 'junk');
 });
 
 test('reef match: finds runs, collapses, and new boards are fair', () => {
@@ -2192,7 +2204,7 @@ test('company: every choice in the warning dialog works', async () => {
 });
 
 test('company: new fish stay out of the pond, prices pay back, and the v30 save opens unchanged', async () => {
-  for (let l = 1; l <= 50; l++) assert(catchPool(l).every((s) => !s.picky), 'pond');
+  for (let l = 1; l <= 50; l++) assert(POND_FISH.every((s) => !s.picky), 'pond');
   for (const s of PICKY) { const h = s.price.coins / incomePerHour(s); assert(h >= 0.8 && h <= 4, `${s.id} pays back in ${h.toFixed(1)} h`); assert(BODY[s.art] && palFor(s, 2, true), s.id); }
   for (const name of ['25', '27', '30', '32']) {
     const text = await (await fetch(`fixtures/save-v${name}.json`)).text(), raw = JSON.parse(text), a = parseImport(text);
@@ -2296,7 +2308,7 @@ test('needs: every kind of tank has at least four fish, two of them with only th
   assert(SPECIES.filter((s) => s.needs?.maxFish === 6).length === 4 && SPECIES.filter((s) => s.hunts).length === 4 && SPECIES.filter((s) => s.harms).length === 4, 'quiet, hunters, stingers');
   assert(STRICT8.map((s) => s.id).sort().join() === 'abyss_king,lantern_angler,leafy_drifter,phoenix_wrasse,snowdrift_angel,solar_sunfloat,velvet_manta,zebra_glider', 'the eight older ones');
   assert(DEX_ORDER.slice(50, 64).every((s) => s.picky && !s.since) && DEX_ORDER.slice(64).length === 12 && DEX_ORDER.slice(64).every((s) => s.since === 33) && DEX_NO.razor_piranha === 51 && DEX_NO.emperor_arowana === 64, 'Fishdex numbers stay');
-  for (let l = 1; l <= 50; l++) assert(catchPool(l).every((s) => !s.needs), 'pond');
+  for (let l = 1; l <= 50; l++) assert(POND_FISH.every((s) => !s.needs), 'pond');
 });
 
 test('needs: a busy tank harms only the four quiet fish', () => {
