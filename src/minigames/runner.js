@@ -79,12 +79,18 @@ export const MISSIONS = [
   { id: 'dodge', n: [3, 5], text: (n) => `Dodge ${n} shark lunges`, of: (r) => r.dodged },
   { id: 'power', n: [3, 5], text: (n) => `Grab ${n} power-ups`, of: (r) => r.powers },
   { id: 'turtle', n: [2, 2], text: (n) => `Ride a turtle ${n} times`, of: (r) => r.turtles },
+  { id: 'shield', n: [1, 2], text: (n) => `Grab ${n === 1 ? 'a shield' : `${n} shields`}`, of: (r) => r.shields },
+  { id: 'pulled', n: [15, 30], text: (n) => `Pull in ${n} coins with a magnet`, of: (r) => r.pulled },
+  { id: 'leaps', n: [2, 4], text: (n) => `Leap over the waves ${n} times`, of: (r) => r.leaps },
+  { id: 'walls', n: [3, 6], text: (n) => `Dash through ${n} full walls`, of: (r) => r.walls },
+  { id: 'places', n: [4, 8], text: (n) => `Swim through ${n} places`, of: (r) => r.places },
+  { id: 'decoy', n: [1, 2], text: (n) => (n === 1 ? 'Fool the shark with a wind-up fish' : `Fool the shark ${n} times`), of: (r) => r.decoys },
   { id: 'home', n: [1, 2], text: (n) => (n === 1 ? 'Reach the safe cave' : `Reach the safe cave ${n} times`), of: (r) => r.home },
 ];
 export const MISSION_BY_ID = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 export const missionText = (m) => MISSION_BY_ID[m.id].text(m.n);
 
-export const newRunCounters = () => ({ smashed: 0, clams: 0, coins: 0, metres: 0, cleanest: 0, flips: 0, dodged: 0, powers: 0, turtles: 0, home: 0 });
+export const newRunCounters = () => ({ smashed: 0, clams: 0, coins: 0, metres: 0, cleanest: 0, flips: 0, dodged: 0, powers: 0, turtles: 0, home: 0, shields: 0, pulled: 0, leaps: 0, walls: 0, places: 0, decoys: 0 });
 
 function rollMission(taken) {
   const def = pick(MISSIONS.filter((m) => !taken.includes(m.id)));

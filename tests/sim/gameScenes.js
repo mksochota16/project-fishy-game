@@ -31,6 +31,12 @@ export const SCENES = {
     show('Cave ahead', step(start(SharkEscape), (x) => x.pos > CAVE_M * PX_PER_M - 700));
     show('Safe', step(start(SharkEscape), (x) => x.home > 1.5));
     const c = start(SharkEscape); step(c, (x) => x.metres >= 40); c.hearts = 1; c.inv = 0; c.shield = false; c.leap = null; c.power.turtle = 0; c.bump('Bonk!'); step(c, (x) => x.caught > 0.3); show('Caught', c);
+    const deep = (st) => { st.medals = ['shark1']; }, dive = (sp) => { const g = start(SharkEscape, sp, deep); g.pilotPick = 1; return g; };
+    show('Routes', start(SharkEscape, 'stripe_dart', deep));
+    show('Two sharks', step(dive('stripe_dart'), (x) => x.lunge?.lanes?.length > 1 && x.lunge.t > 0.6)); show('Two lunges', step(dive('stripe_dart'), (x) => x.lunge?.lanes?.length > 1 && x.lunge.state === 'dash' && x.lunge.t > 0.4));
+    { const d = start(SharkEscape); step(d, (x) => x.metres >= 30); d.power.decoy = 7; step(d, (x) => x.metres >= 36); show('Decoy', d); }
+    show('Deep cave', step(dive('stripe_dart'), (x) => x.home > 1.5));
+    for (const sp of TEAM) { let n = 0, got = 0, secs = 0, coins = 0; for (; n < 12; n++) { const g = step(dive(sp), null, 400); got += g.reached ? 1 : 0; secs += g.time; coins += g.coins; } log(`deep ${sp}: reached ${got}/${n}, ${(secs / n).toFixed(0)} s, ${(coins / n).toFixed(0)} coins`); }
     trials(SharkEscape, TEAM, 20, (g) => ({ bumps: g.maxHearts - g.hearts })).forEach(log);
   },
 

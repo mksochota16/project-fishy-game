@@ -3,7 +3,8 @@
  * three lanes with the shark snapping behind it: swipe up or down to change
  * lane, right to dash through anything with a golden ring, left to brake.
  * A run crosses three random places, with a leap over the waves between
- * them, and ends at a safe cave after 600 m. Bumps cost a heart and let the
+ * them, and ends at a safe cave after 600 m. Reaching it opens the deep route:
+ * five places, a second shark and a cave at 1,000 m. Bumps cost a heart and let the
  * shark catch up; clean swimming pulls ahead again.
  * Speed pulls away faster, agility changes lanes faster, stamina gives hearts.
  */
@@ -13,7 +14,7 @@ import { clamp, damp, lerp, TAU } from '../core/util.js';
 import { WORLD_H } from '../render/background.js';
 import { statLerp } from '../data/stats.js';
 import { drawShark, drawWarn, drawFishAt, drawHearts } from '../render/minigameArt.js';
-import { drawPlace, drawObstacle, drawPower, drawTurtle, drawSky, drawSurface, drawBoat, drawCave } from '../render/runnerArt.js';
+import { drawPlace, drawObstacle, drawPower, drawTurtle, drawSky, drawSurface, drawBoat, drawCave, drawDecoy, drawRouteCard } from '../render/runnerArt.js';
 import { drawTreasure } from '../sim/treasures.js';
 import { ICONS } from '../ui/icons.js';
 import { SwipeReader, makeRow, ensureMissions, missionHave, missionText, bookRun, newRunCounters, MISSION_REWARD } from './runner.js';
@@ -26,16 +27,25 @@ export const PLACES = {
   kelp:  { name: 'Kelp forest',    solid: ['log', 'rock'],       breakable: 'tangle', mover: 'jelly' },
   vents: { name: 'Volcano vents',  solid: ['spire', 'steam'],    breakable: 'crust' },
   city:  { name: 'Sunken city',    solid: ['column', 'statue'],  breakable: 'vase',   mover: 'jelly' },
+  ice:   { name: 'Icy sea',        solid: ['berg', 'icicle'],    breakable: 'iceblock', mover: 'jelly' },
+  night: { name: 'Night city',     solid: ['lamp', 'taxi'],      breakable: 'neon',   mover: 'jelly' },
 };
 
 export const PX_PER_M = 90;
 export const PLACE_M = 200;               // metres per place
 export const CAVE_M = PLACE_M * 3;
+/** The two routes: how many places, metres for 1, 2 and 3 stars, and coins for reaching the cave. */
+export const ROUTES = {
+  home: { name: 'Safe cave', places: 3, stars: [200, 400, 600], bonus: 0 },
+  deep: { name: 'Deep cave', places: 5, stars: [250, 550, 1000], bonus: 50 },
+};
+const TWO_SHARKS_M = 300;                 // the second shark joins here on the deep route
 const LANE_Y = [330, 500, 670];
 const LEAP_PX = 1900;                     // length of the jump over the waves
 const LUNGE_PX = 2300;                    // clear water for a shark lunge
 const LEAP_CAM = 620;                     // how far the camera rises
-const POWER_TIME = { magnet: 8, turtle: 5 };
+const POWER_TIME = { magnet: 8, turtle: 5, decoy: 8 };
+const POWER_TEXT = { magnet: 'Coin magnet!', turtle: 'Turtle ride!', decoy: 'Go get it, shark!' };
 const DASH_TIME = 0.45, DASH_WAIT = 1;
 const FLIP_COINS = 3;
 
@@ -43,12 +53,24 @@ export class SharkEscape extends Adventure {
   static id = 'shark';
   static title = 'Shark escape';
   static blurb = 'Race through the open sea with a shark on your tail. Can you reach the safe cave?';
-  static howTo = 'Swipe up or down to change lanes. Swipe right to dash through things with a golden ring, and left to brake. When a red "!" shows, the shark is about to lunge along that lane: get out! Reach the cave at 600 m. You keep the coins you pick up.';
+  static howTo = 'Swipe up or down to change lanes. Swipe right to dash through things with a golden ring, and left to brake. When a red "!" shows, the shark is about to lunge along that lane: get out! A wind-up fish keeps the shark busy for a while. Reach the cave at 600 m to open the deep route. You keep the coins you pick up.';
   static statHint = 'Speed pulls away from the shark, agility changes lanes faster, stamina gives extra hearts.';
   static unlockLevel = 8;
 
   begin() {
     this.setup();
+    this.route = 'home';
+    this.reached = false;
+    if ((this.state.medals || []).includes('shark1')) {
+      this.openMenu('Which way?', Object.entries(ROUTES).map(([id, r]) => ({ id, name: r.name, note: `${r.places * PLACE_M} m${id === 'deep' ? ', two sharks!' : ''}`, art: (ctx, x, y, w) => drawRouteCard(ctx, id, x, y, w) })));
+    } else this.startRun();
+  }
+
+  startRun() {
+    const n = ROUTES[this.route].places;
+    this.bumps = 0;
+    this.wasOpen = (this.state.medals || []).includes('shark1');
+    this.shark2 = { y: LANE_Y[1], in: 0 };   // in: 0 = out of sight, 1 = joined the chase
     // a long run: one heart more than the short games give
     this.hearts = this.maxHearts = heartsFor(this.stats.stamina) + 1;
     this.swipe = new SwipeReader();
@@ -59,7 +81,7 @@ export class SharkEscape extends Adventure {
     this.sharkY = this.y;
     this.inv = 0; this.dash = 0; this.dashWait = 0; this.brake = 0;
     this.shield = false;
-    this.power = { magnet: 0, turtle: 0 };
+    this.power = { magnet: 0, turtle: 0, decoy: 0 };
     this.run = newRunCounters();
     this.cleanFrom = 0;
     this.lunge = null;
@@ -69,34 +91,33 @@ export class SharkEscape extends Adventure {
     this.rows = []; this.items = [];
     this.missions = ensureMissions(this.state).list.map((m) => ({ ...m, told: false }));
     this.done = [];
-    this.places = Object.keys(PLACES).sort(() => Math.random() - 0.5).slice(0, 3);
+    this.places = Object.keys(PLACES).sort(() => Math.random() - 0.5).slice(0, n);
     const P = PLACE_M * PX_PER_M;
     // stretches without obstacles, where something special happens
-    this.zones = [
-      { kind: 'lunge', at: P * 0.55, len: LUNGE_PX },
-      { kind: 'leap', at: P, len: LEAP_PX },
-      { kind: 'lunge', at: P * rand(1.35, 1.45), len: LUNGE_PX },
-      { kind: 'lunge', at: P * rand(1.7, 1.75), len: LUNGE_PX },
-      { kind: 'leap', at: P * 2, len: LEAP_PX },
-      { kind: 'lunge', at: P * rand(2.3, 2.4), len: LUNGE_PX },
-      { kind: 'lunge', at: P * rand(2.62, 2.7), len: LUNGE_PX },
-      { kind: 'cave', at: P * 3 - 700, len: 1e9 },
-    ];
+    this.zones = [{ kind: 'lunge', at: P * 0.55, len: LUNGE_PX }];
+    for (let i = 1; i < n; i++) {
+      this.zones.push({ kind: 'leap', at: P * i, len: LEAP_PX });
+      this.zones.push({ kind: 'lunge', at: P * (i + rand(0.35, 0.45)), len: LUNGE_PX });
+      this.zones.push({ kind: 'lunge', at: P * (i + rand(0.66, 0.73)), len: LUNGE_PX });
+    }
+    this.zones.push({ kind: 'cave', at: P * n - 700, len: 1e9 });
     this.nextAt = 1300;
     this.nextPower = rand(3500, 5000);
     this.prevRow = null;
     this.fill();
   }
 
-  starThresholds() { return [PLACE_M, PLACE_M * 2, CAVE_M]; }
+  /** Metres to the cave on this route. */
+  get goal() { return ROUTES[this.route || 'home'].places * PLACE_M; }
+  get deep() { return this.route === 'deep'; }
+  starThresholds() { return ROUTES[this.route || 'home'].stars; }
   /** Stars are for distance only, so coins can't stand in for reaching the cave. */
   stars() {
-    const m = this.metres;
-    return m >= CAVE_M ? 3 : m >= PLACE_M * 2 ? 2 : m >= PLACE_M ? 1 : 0;
+    return this.starThresholds().filter((m) => this.metres >= m).length;
   }
 
   get fx() { return this.worldW * 0.36; }
-  get metres() { return Math.min(CAVE_M, Math.floor((this.pos || 0) / PX_PER_M)); }
+  get metres() { return Math.min(this.goal, Math.floor((this.pos || 0) / PX_PER_M)); }
   get safe() { return this.power.turtle > 0 || !!this.leap || this.home > 0; }
   screenX(at) { return at - this.pos + this.fx; }
 
@@ -111,7 +132,7 @@ export class SharkEscape extends Adventure {
         continue;
       }
       const hard = clamp(at / (CAVE_M * PX_PER_M), 0, 1);
-      const place = this.places[Math.min(2, Math.floor(at / (PLACE_M * PX_PER_M)))];
+      const place = this.places[Math.min(this.places.length - 1, Math.floor(at / (PLACE_M * PX_PER_M)))];
       const row = makeRow(PLACES[place], this.prevRow, hard);
       row.at = at;
       row.blocks.forEach((b) => { b.ph = rand(0, TAU); });
@@ -119,7 +140,7 @@ export class SharkEscape extends Adventure {
       const step = 660 - 160 * hard;
       // a trail of coins, or now and then a power-up, leads through to the next gap
       if (at > this.nextPower) {
-        this.items.push({ kind: pick(['magnet', 'shield', 'turtle']), at: at + step / 2, y: LANE_Y[row.path] });
+        this.items.push({ kind: pick(['magnet', 'shield', 'turtle', 'decoy']), at: at + step / 2, y: LANE_Y[row.path] });
         this.nextPower = at + rand(6500, 9000);
       } else if (chance(0.62)) {
         for (let i = 0; i < 4; i++) this.items.push({ kind: 'coin', at: at + step * 0.26 + i * 72, y: LANE_Y[row.path] });
@@ -131,9 +152,12 @@ export class SharkEscape extends Adventure {
 
   // ---------- controls ----------
 
-  down(w) { this.swipe.down(w); }
-  move(w) { const dir = this.swipe.move(w); if (dir) this.act(dir); }
-  up() { this.swipe.up(); }
+  down(w) {
+    if (this.menu) { const id = this.menuTap(w); if (id) { this.route = id; this.startRun(); } return; }
+    this.swipe.down(w);
+  }
+  move(w) { if (this.menu) return; const dir = this.swipe.move(w); if (dir) this.act(dir); }
+  up() { this.swipe?.up(); }
 
   act(dir) {
     if (this.home > 0 || this.caught > 0) return;
@@ -157,12 +181,13 @@ export class SharkEscape extends Adventure {
   }
 
   pop(text, color) { this.popAt(this.fx, this.y - 80, text, color); }
-  addCoins(n) { super.addCoins(n); this.run.coins += n; }
+  addCoins(n) { super.addCoins(n); this.run.coins += n; if (this.power.magnet > 0) this.run.pulled += n; }
 
   // ---------- the run ----------
 
   update(dt, t) {
     if (this.gone() || dt <= 0) return;
+    if (this.menu) { this.time = 0; return; }
     this.fade(dt);
     if (this.caught > 0) {
       this.caught += dt;
@@ -172,7 +197,7 @@ export class SharkEscape extends Adventure {
     if (this.home > 0) { this.goHome(dt); return; }
 
     const hard = clamp(this.pos / (CAVE_M * PX_PER_M), 0, 1);
-    let v = 540 + 120 * hard;
+    let v = 540 + 120 * hard + 60 * clamp((this.pos / PX_PER_M - CAVE_M) / 400, 0, 1);
     if (this.leap) v = 700;
     else if (this.power.turtle > 0) v *= 1.45;
     else if (this.dash > 0) v *= 1.5;
@@ -183,10 +208,14 @@ export class SharkEscape extends Adventure {
     this.dash = Math.max(0, this.dash - dt);
     this.dashWait = Math.max(0, this.dashWait - dt);
     if (!this.leap) for (const k of Object.keys(this.power)) this.power[k] = Math.max(0, this.power[k] - dt);
-    this.gap = Math.min(1, this.gap + statLerp(this.stats.speed, 0.015, 0.05) * dt);
+    this.gap = Math.min(1, this.gap + (statLerp(this.stats.speed, 0.015, 0.05) + (this.power.decoy > 0 ? 0.3 : 0)) * dt);
     if (this.brake > 0) { this.brake -= dt; this.gap -= 0.16 * dt; }
     if (!this.leap) this.y = damp(this.y, LANE_Y[this.lane], statLerp(this.stats.agility, 8, 17), dt);
     this.sharkY = damp(this.sharkY, this.lunge ? LANE_Y[this.lunge.lane] : this.y, this.lunge ? 9 : 2.2, dt);
+
+    const s2 = this.shark2;
+    s2.in = clamp(s2.in + (this.deep && this.metres >= TWO_SHARKS_M ? 0.7 : -1) * dt, 0, 1);
+    s2.y = damp(s2.y, this.lunge?.lanes[1] !== undefined ? LANE_Y[this.lunge.lanes[1]] : LANE_Y[1] + Math.sin(t * 0.9) * 150, this.lunge ? 9 : 2, dt);
 
     this.startZones();
     if (this.leap) this.updateLeap(dt);
@@ -200,11 +229,14 @@ export class SharkEscape extends Adventure {
     this.run.metres = m;
     this.run.cleanest = Math.max(this.run.cleanest, (this.pos - this.cleanFrom) / PX_PER_M);
     this.score = m + this.coins;
-    const place = PLACES[this.places[Math.min(2, Math.floor(m / PLACE_M))]].name;
-    this.hint = m < 12 ? 'Swipe up or down to change lanes' : `${place} · ${CAVE_M - m} m to the cave`;
+    const place = PLACES[this.places[Math.min(this.places.length - 1, Math.floor(m / PLACE_M))]].name;
+    this.run.places = Math.min(this.places.length, 1 + Math.floor(m / PLACE_M));
+    this.hint = m < 12 ? 'Swipe up or down to change lanes' : `${place} · ${this.goal - m} m to the cave`;
     this.checkMissions();
-    if (this.pos >= CAVE_M * PX_PER_M) {
+    if (this.pos >= this.goal * PX_PER_M) {
       this.home = 0.001;
+      this.reached = true;
+      if (ROUTES[this.route].bonus) { this.addCoins(ROUTES[this.route].bonus); this.pop(`+${ROUTES[this.route].bonus} coins`, '#ffe680'); }
       this.lunge = null;
       this.run.home = 1;
       this.checkMissions();
@@ -221,11 +253,15 @@ export class SharkEscape extends Adventure {
       this.leap = { from: this.pos, y0: this.y, k: 0, flip: 0 };
       this.dash = this.brake = 0;
       this.lunge = null;
+      this.run.leaps++;
       this.boats = [z.at + LEAP_PX * 0.5, z.at + LEAP_PX * 0.5 + rand(620, 760)];
       for (let i = 0; i < 9; i++) this.items.push({ kind: 'coin', air: true, at: this.pos + LEAP_PX * (0.24 + i * 0.065), y: this.leapY(0.24 + i * 0.065, this.y) });
       this.emit('minigame:splash');
-    } else if (this.power.turtle <= 0.8) {
-      this.lunge = { lane: this.lane, t: 0, state: 'warn', hit: false };
+    } else if (this.power.turtle <= 0.8 && this.power.decoy <= 0.8) {
+      // two sharks take two lanes, but a lane next to the fish always stays free
+      const lanes = [this.lane];
+      if (this.shark2.in >= 1) lanes.push(this.lane === 1 ? pick([0, 2]) : 2 - this.lane);
+      this.lunge = { lane: this.lane, lanes, t: 0, state: 'warn', hit: false };
       this.emit('minigame:bonk');
     }
   }
@@ -257,7 +293,7 @@ export class SharkEscape extends Adventure {
     if (l.state === 'warn' && l.t > 1.1) { l.state = 'dash'; l.t = 0; }
     if (l.state === 'dash') {
       const k = Math.min(1, l.t / 0.9);
-      if (!l.hit && k > 0.25 && k < 0.75 && Math.abs(this.y - LANE_Y[l.lane]) < 80) { l.hit = true; this.bump('Chomp!'); }
+      if (!l.hit && k > 0.25 && k < 0.75 && l.lanes.some((q) => Math.abs(this.y - LANE_Y[q]) < 80)) { l.hit = true; this.bump('Chomp!'); }
       if (k >= 1) {
         if (!l.hit) { this.run.dodged++; this.gap = Math.min(1, this.gap + 0.12); this.pop('Dodged!', '#bfefff'); }
         this.lunge = null;
@@ -278,7 +314,7 @@ export class SharkEscape extends Adventure {
       if (Math.abs(x - this.fx) > 88 || this.leap) continue;
       for (const b of r.blocks) {
         if (b.gone || Math.abs(this.blockY(b, t) - this.y) > 82) continue;
-        if (this.power.turtle > 0 || (b.breakable && this.dash > 0)) this.smash(b, x, t);
+        if (this.power.turtle > 0 || (b.breakable && this.dash > 0)) { if (r.wall && b.breakable && !b.gone) this.run.walls++; this.smash(b, x, t); }
         else if (this.inv <= 0) { this.bump('Bonk!'); if (b.breakable) this.smash(b, x, t, false); }
       }
     }
@@ -306,11 +342,12 @@ export class SharkEscape extends Adventure {
       this.items.splice(i, 1);
       if (it.kind === 'coin') { this.addCoins(1); this.emit('minigame:point'); continue; }
       this.run.powers++;
-      if (it.kind === 'shield') { this.shield = true; this.pop('Shield!', '#bfefff'); }
+      if (it.kind === 'shield') { this.shield = true; this.run.shields++; this.pop('Shield!', '#bfefff'); }
       else {
         this.power[it.kind] = POWER_TIME[it.kind];
         if (it.kind === 'turtle') this.run.turtles++;
-        this.pop(it.kind === 'turtle' ? 'Turtle ride!' : 'Coin magnet!', '#d6ffbf');
+        if (it.kind === 'decoy') { this.run.decoys++; this.lunge = null; }
+        this.pop(POWER_TEXT[it.kind], '#d6ffbf');
       }
       this.emit('minigame:point');
     }
@@ -323,6 +360,7 @@ export class SharkEscape extends Adventure {
     this.emit('minigame:bonk');
     if (this.shield) { this.shield = false; this.pop('Shield popped!', '#bfefff'); return; }
     this.hearts--;
+    this.bumps++;
     this.gap = Math.max(0.05, this.gap - 0.35);
     this.pop(text, '#ffb3b3');
     if (this.hearts <= 0) {
@@ -364,6 +402,7 @@ export class SharkEscape extends Adventure {
 
   extraRewards() {
     const out = super.extraRewards();
+    if (this.reached && !(this.wasOpen ?? true)) out.push(`${ICONS.star} The deep route is open!`);
     for (const m of this.done) out.push(`${ICONS.star} ${missionText(m)}: +${MISSION_REWARD.coins} coins`);
     return out;
   }
@@ -371,6 +410,7 @@ export class SharkEscape extends Adventure {
   // ---------- drawing ----------
 
   draw(ctx, t) {
+    if (this.menu) { drawPlace(ctx, 'reef', this.worldW, t * 60, t); this.drawMenu(ctx); return; }
     if (!this.rows) return;
     const W = this.worldW, fx = this.fx, cam = this.camY;
     ctx.save();
@@ -378,16 +418,16 @@ export class SharkEscape extends Adventure {
     const P = PLACE_M * PX_PER_M;
     // the next place takes over at the top of the leap, while the lanes are out of view
     const at = this.leap ? this.pos + (this.leap.k > 0.5 ? P / 2 : -P / 2) : this.pos;
-    drawPlace(ctx, this.places[clamp(Math.floor(at / P), 0, 2)], W, this.pos, t);
+    drawPlace(ctx, this.places[clamp(Math.floor(at / P), 0, this.places.length - 1)], W, this.pos, t);
     if (this.leap) {
       drawSky(ctx, W, this.pos, t);
       for (const b of this.boats) { const x = this.screenX(b); if (x > -250 && x < W + 250) drawBoat(ctx, x, t); }
       drawSurface(ctx, W, this.pos, t);
     } else this.drawLanes(ctx, W, t);
 
-    const caveX = this.screenX(CAVE_M * PX_PER_M) + 60;
+    const caveX = this.screenX(this.goal * PX_PER_M) + 60;
     const cave = caveX < W + 200;
-    if (cave) drawCave(ctx, caveX, W, t, false);
+    if (cave) drawCave(ctx, caveX, W, t, false, ROUTES[this.route].name);
     for (const r of this.rows) {
       const x = this.screenX(r.at);
       if (x < W + 150) for (const b of r.blocks) if (!b.gone) drawObstacle(ctx, b.kind, x, this.blockY(b, t), t + b.ph, b.breakable);
@@ -420,7 +460,7 @@ export class SharkEscape extends Adventure {
     ctx.setLineDash([]);
     if (this.lunge) {
       ctx.fillStyle = `rgba(255,70,70,${0.2 + Math.sin(t * 16) * 0.08})`;
-      ctx.fillRect(0, LANE_Y[this.lunge.lane] - 82, W, 164);
+      for (const q of this.lunge.lanes) ctx.fillRect(0, LANE_Y[q] - 82, W, 164);
     }
   }
 
@@ -433,8 +473,19 @@ export class SharkEscape extends Adventure {
     if (l?.state === 'dash') { const k = Math.min(1, l.t / 0.9); x = lerp(x0, fx + 330, Math.sin(k * Math.PI)); open = 0.8; dash = 1; }
     if (this.caught > 0) { x = Math.min(fx - 90, x0 + this.caught * 900); open = this.caught < 0.4 ? 1 : 0; }
     if (this.home > 0.9) { x = fx - 235; dizzy = 1; }
+    if (this.power.decoy > 0 && !this.home) {
+      // both sharks are busy with the wind-up fish
+      x = x0 - 60; open = 0.5 + Math.sin(t * 16) * 0.5;
+      drawDecoy(ctx, x + 215 + Math.sin(t * 5) * 26, this.sharkY + Math.sin(t * 7) * 24, 1.15, t);
+    }
+    const s2 = this.shark2.in;
+    if (s2 > 0) {
+      const far = x0 - 150 - (1 - s2) * 700, two = l?.lanes[1] !== undefined;
+      const x2 = two && l.state === 'dash' ? lerp(far, fx + 330, Math.sin(Math.min(1, l.t / 0.9) * Math.PI)) : far + (two ? 60 + Math.sin(t * 37) * 5 : 0);
+      drawShark(ctx, x2, this.shark2.y, 1.45, 1, t + 0.6, { open: two ? 1 : 0.2 + Math.sin(t * 6) * 0.2, dash: two && l.state === 'dash' ? 1 : 0, dizzy });
+    }
     drawShark(ctx, x, this.sharkY, 1.75, 1, t, { open, dash, dizzy });
-    if (l?.state === 'warn') { ctx.save(); ctx.translate(fx - 150, LANE_Y[l.lane]); ctx.scale(2.6, 2.6); drawWarn(ctx, 0, 0, t); ctx.restore(); }
+    if (l?.state === 'warn') for (const q of l.lanes) { ctx.save(); ctx.translate(fx - 150, LANE_Y[q]); ctx.scale(2.6, 2.6); drawWarn(ctx, 0, 0, t); ctx.restore(); }
   }
 
   drawHero(ctx, t, fx) {
@@ -460,7 +511,7 @@ export class SharkEscape extends Adventure {
     drawHearts(ctx, 60, 215, this.hearts, this.maxHearts);
     // power-ups that are running, with the time left as a ring
     let ix = 74;
-    for (const k of ['magnet', 'turtle']) {
+    for (const k of ['magnet', 'turtle', 'decoy']) {
       if (this.power[k] <= 0) continue;
       ctx.fillStyle = 'rgba(8,40,62,0.6)';
       ctx.beginPath(); ctx.arc(ix, 290, 38, 0, TAU); ctx.fill();
@@ -469,14 +520,14 @@ export class SharkEscape extends Adventure {
       ctx.beginPath(); ctx.arc(ix, 290, 38, -Math.PI / 2, -Math.PI / 2 + TAU * (this.power[k] / POWER_TIME[k])); ctx.stroke();
       ix += 100;
     }
-    // the route: three places, then the cave
-    const bw = Math.min(900, W * 0.5), bx = W / 2 - bw / 2, by = 862, k = clamp(this.pos / (CAVE_M * PX_PER_M), 0, 1);
+    // the route: its places, then the cave
+    const bw = Math.min(900, W * 0.5), bx = W / 2 - bw / 2, by = 862, k = clamp(this.pos / (this.goal * PX_PER_M), 0, 1), n = this.places.length;
     ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(10,40,60,0.45)'; ctx.lineWidth = 20;
     ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.stroke();
     ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 11;
     ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw * k, by); ctx.stroke();
-    for (const i of [1, 2, 3]) { ctx.fillStyle = k >= i / 3 ? '#ffd34d' : '#ffffff'; ctx.beginPath(); ctx.arc(bx + (bw * i) / 3, by, 13, 0, TAU); ctx.fill(); }
+    for (let i = 1; i <= n; i++) { ctx.fillStyle = k >= i / n ? '#ffd34d' : '#ffffff'; ctx.beginPath(); ctx.arc(bx + (bw * i) / n, by, 13, 0, TAU); ctx.fill(); }
     if (this.fish) drawFishAt(ctx, this.fish, bx + bw * k, by - 4, 0.5, 1, t);
     // the missions, for the first few seconds
     const a = clamp(6 - this.time, 0, 1);

@@ -9,11 +9,12 @@ import { dishOf } from '../minigames/feedingFrenzy.js';
 import { goodMoves, findRuns, baseGrid } from '../minigames/reefMatch.js';
 export const PILOTS = {
   shark(g) {
+    if (g.menu) { const r = g.cardRect(g.pilotPick || 0); g.down({ x: r.x + 40, y: r.y + 40 }); return; }
     // follow the free path of the next row, dash through walls, and leave a lane the shark aims at
     const row = g.rows.filter((r) => g.screenX(r.at) > g.fx - 95).sort((u, v) => u.at - v.at)[0];
     const near = row && g.screenX(row.at) - g.fx;
     let lane = row && near < 900 ? row.path : g.lane;
-    if (g.lunge && lane === g.lunge.lane) lane = lane === 1 ? 0 : 1;
+    if (g.lunge?.lanes.includes(lane)) { const free = [0, 1, 2].filter((l) => !g.lunge.lanes.includes(l)).sort((a, b) => Math.abs(a - g.lane) - Math.abs(b - g.lane)); lane = free[0]; }
     if (g.leap ? g.leap.k > 0.4 && !g.leap.flip : lane !== g.lane) g.act(lane < g.lane ? 'up' : 'down');
     else if (row?.wall && near < 230) g.act('right');
   },

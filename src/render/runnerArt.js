@@ -17,6 +17,8 @@ const LOOK = {
   kelp:  { top: '#6fcf9c', bottom: '#17705f', far: '#3a9c7c', near: '#247f63', floor: '#b9b27a', dot: '#9a935c' },
   vents: { top: '#8a4d63', bottom: '#2b1b33', far: '#55303f', near: '#3d2331', floor: '#4a3440', dot: '#ff8a3c' },
   city:  { top: '#6f8fe0', bottom: '#2b3a86', far: '#5470c4', near: '#4159a8', floor: '#cfc6b0', dot: '#afa58c' },
+  ice:   { top: '#c9f1ff', bottom: '#4a9cc9', far: '#9ed6ec', near: '#7cc0df', floor: '#eaf7ff', dot: '#c5e2f0' },
+  night: { top: '#2a2560', bottom: '#120f33', far: '#3a2f78', near: '#241d54', floor: '#3b3560', dot: '#6a5fa8' },
 };
 
 /** Stable pseudo-random 0..1 for tile i. */
@@ -77,6 +79,22 @@ const SHAPES = {
       ctx.beginPath(); ctx.arc(0, -h * 1.7, 74, Math.PI, 0); ctx.fill();
       ctx.fillRect(-5, -h * 1.7 - 120, 10, 60);
     }
+  },
+  ice(ctx, i, h) {
+    // jagged bergs with a lit side
+    poly(ctx, [[-190, 0], [-150, -h * 0.9], [-90, -h * 1.5], [-20, -h * 0.9], [40, -h * 1.8], [120, -h * 0.8], [190, 0]]);
+    const c = ctx.fillStyle; ctx.fillStyle = 'rgba(255,255,255,0.32)';
+    poly(ctx, [[-90, -h * 1.5], [-20, -h * 0.9], [-60, 0], [-110, 0]]); poly(ctx, [[40, -h * 1.8], [120, -h * 0.8], [90, 0], [30, 0]]);
+    ctx.fillStyle = c;
+  },
+  night(ctx, i, h) {
+    // towers with lit windows and coloured roof lights
+    const hh = h * (1.7 + hash(i, 6)), w = 74 + hash(i, 7) * 40;
+    ctx.fillRect(-w, -hh, w * 2, hh); ctx.fillRect(-w * 0.45, -hh - 60, w * 0.9, 62);
+    const c = ctx.fillStyle;
+    for (let r = 0; r < Math.floor(hh / 44) - 1; r++) for (let k = 0; k < 4; k++) if (hash(i * 7 + r, k) > 0.45) { ctx.fillStyle = hash(i + r, k + 3) > 0.5 ? 'rgba(255,222,120,0.75)' : 'rgba(130,230,255,0.6)'; ctx.fillRect(-w + 18 + k * (w * 2 - 36) / 4, -hh + 24 + r * 44, 18, 22); }
+    ctx.fillStyle = ['#ff5fa8', '#5ff0ff', '#b06bff'][Math.abs(i) % 3]; ctx.fillRect(-w * 0.45, -hh - 66, w * 0.9, 8);
+    ctx.fillStyle = c;
   },
 };
 
@@ -200,6 +218,39 @@ const OBSTACLE = {
     ctx.fillStyle = '#2f2a4a'; ctx.fillRect(-48, 0, 96, 10); ctx.fillRect(-48, 22, 96, 6);
     ctx.fillStyle = '#ffd59a'; ctx.fillRect(-28, -62, 56, 9);
   },
+  berg(ctx) {
+    ctx.fillStyle = '#8fc9e8'; poly(ctx, [[-66, 50], [-56, -14], [-22, -66], [6, -32], [34, -58], [66, 4], [54, 60], [-20, 68]]);
+    ctx.fillStyle = '#e6f8ff'; poly(ctx, [[-22, -66], [6, -32], [-8, 20], [-48, 10], [-56, -14]]); poly(ctx, [[34, -58], [66, 4], [30, 14], [14, -26]]);
+    ctx.fillStyle = '#6aaed4'; poly(ctx, [[-8, 20], [30, 14], [54, 60], [-20, 68]]);
+  },
+  icicle(ctx) {
+    ctx.fillStyle = '#a9dcf5'; ctx.fillRect(-62, -78, 124, 26);
+    for (const [x, h, w] of [[-42, 88, 20], [0, 138, 25], [42, 104, 20]]) { ctx.fillStyle = '#a9dcf5'; poly(ctx, [[x - w, -56], [x + w, -56], [x, -66 + h]]); ctx.fillStyle = '#f2fcff'; poly(ctx, [[x - w * 0.6, -56], [x - w * 0.1, -56], [x - 2, -76 + h]]); }
+  },
+  iceblock(ctx) {
+    ctx.fillStyle = 'rgba(150,220,250,0.9)'; ctx.fillRect(-56, -56, 112, 112); ctx.fillStyle = 'rgba(235,252,255,0.9)'; ctx.fillRect(-56, -56, 112, 16); ctx.fillRect(-56, -56, 16, 112);
+    // somebody's lunch is frozen inside
+    fillEll(ctx, '#ff9a5c', 2, 8, 27, 16); ctx.fillStyle = '#ff9a5c'; poly(ctx, [[-20, 8], [-40, -8], [-40, 24]]); circle(ctx, '#1f2a3a', 16, 3, 4);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(30, -44); ctx.lineTo(44, -26); ctx.moveTo(14, 46); ctx.lineTo(44, 20); ctx.stroke();
+  },
+  lamp(ctx, t) {
+    ctx.fillStyle = `rgba(255,226,130,${0.24 + Math.sin(t * 9) * 0.04})`; circle(ctx, ctx.fillStyle, 0, -42, 62);
+    ctx.strokeStyle = '#8a7fd0'; ctx.lineWidth = 15; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 68); ctx.lineTo(0, -12); ctx.stroke(); ctx.fillStyle = '#8a7fd0'; ctx.fillRect(-34, 58, 68, 14);
+    ctx.fillStyle = '#fff0b0'; poly(ctx, [[-24, -68], [24, -68], [32, -18], [-32, -18]]); ctx.fillStyle = '#6a5fb8'; poly(ctx, [[-34, -66], [0, -90], [34, -66]]); ctx.fillRect(-36, -20, 72, 9);
+  },
+  taxi(ctx, t) {
+    ctx.fillStyle = 'rgba(255,240,160,0.35)'; poly(ctx, [[-62, 10], [-150, -14], [-150, 46]]);
+    ctx.fillStyle = '#ffc51f'; ctx.beginPath(); ctx.moveTo(-70, 38); ctx.lineTo(-68, 0); ctx.lineTo(-42, -6); ctx.lineTo(-22, -42); ctx.lineTo(34, -42); ctx.lineTo(54, -6); ctx.lineTo(70, 0); ctx.lineTo(70, 38); ctx.fill();
+    ctx.fillStyle = '#bfefff'; poly(ctx, [[-32, -8], [-17, -34], [2, -34], [2, -8]]); poly(ctx, [[10, -8], [10, -34], [29, -34], [43, -8]]);
+    ctx.fillStyle = '#1f2a3a'; for (let i = 0; i < 9; i++) ctx.fillRect(-66 + i * 15, 4 + (i % 2) * 8, 8, 8);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(-16, -60, 40, 18); circle(ctx, '#fff6c0', -66, 12, 8);
+    for (const x of [-36, 36]) { circle(ctx, '#1f2a3a', x, 40, 18); circle(ctx, '#aab6c4', x, 40, 8); }
+  },
+  neon(ctx, t) {
+    ctx.fillStyle = '#1b1740'; ctx.fillRect(-60, -50, 120, 100); ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.strokeStyle = Math.sin(t * 11) > -0.85 ? '#ff5fa8' : '#6a2f55'; ctx.strokeRect(-52, -42, 104, 84);
+    ctx.strokeStyle = '#5ff0ff'; ctx.beginPath(); ctx.ellipse(-4, 0, 26, 15, 0, 0, TAU); ctx.moveTo(22, 0); ctx.lineTo(38, -14); ctx.lineTo(38, 14); ctx.lineTo(22, 0); ctx.stroke();
+  },
 };
 export const OBSTACLE_KINDS = Object.keys(OBSTACLE);
 
@@ -222,7 +273,7 @@ export function drawObstacle(ctx, kind, x, y, t, breakable = false) {
 
 // ---------- power-ups and friends ----------
 
-/** kind: magnet | shield | turtle, in a big bubble (or bare for the timer icons). */
+/** kind: magnet | shield | turtle | decoy, in a big bubble (or bare for the timer icons). */
 export function drawPower(ctx, kind, x, y, s, t, bubble = true) {
   ctx.save();
   ctx.translate(x, y);
@@ -238,8 +289,29 @@ export function drawPower(ctx, kind, x, y, s, t, bubble = true) {
   } else if (kind === 'shield') {
     ctx.fillStyle = '#4fb3e8'; ctx.beginPath(); ctx.moveTo(0, -26); ctx.quadraticCurveTo(14, -16, 24, -16); ctx.quadraticCurveTo(24, 14, 0, 28); ctx.quadraticCurveTo(-24, 14, -24, -16); ctx.quadraticCurveTo(-14, -16, 0, -26); ctx.fill();
     ctx.fillStyle = '#c9ecff'; ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(0, 18); ctx.quadraticCurveTo(-16, 8, -16, -9); ctx.fill();
-  } else drawTurtle(ctx, 0, 2, 0.3, t);
+  } else if (kind === 'decoy') drawDecoy(ctx, 0, 0, 0.62, t);
+  else drawTurtle(ctx, 0, 2, 0.3, t);
   ctx.restore();
+}
+
+/** The wind-up toy fish that keeps the shark busy. */
+export function drawDecoy(ctx, x, y, s, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(Math.sin(t * 12) * 0.12);
+  ctx.fillStyle = '#d8503f'; poly(ctx, [[-28, 0], [-54, -24 + Math.sin(t * 20) * 6], [-54, 24 + Math.sin(t * 20) * 6]]);
+  fillEll(ctx, '#ff7a5c', 0, 0, 38, 24); ctx.fillStyle = '#ffe26b'; ctx.fillRect(-8, -23, 9, 46);
+  circle(ctx, '#ffffff', 19, -5, 9); circle(ctx, '#1f2a3a', 21, -5, 4);
+  ctx.save(); ctx.translate(-2, -30); ctx.scale(Math.cos(t * 9), 1); ctx.strokeStyle = '#c9d5de'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -6); ctx.stroke(); ctx.beginPath(); ctx.arc(-10, -13, 9, 0, TAU); ctx.moveTo(19, -13); ctx.arc(10, -13, 9, 0, TAU); ctx.stroke(); ctx.restore();
+  ctx.restore();
+}
+
+/** Pictures for the route cards. */
+export function drawRouteCard(ctx, id, x, y, w) {
+  const deep = id === 'deep', g = ctx.createLinearGradient(0, y - 130, 0, y + 130);
+  g.addColorStop(0, deep ? '#2f5aa8' : '#7fe3f0'); g.addColorStop(1, deep ? '#141a4a' : '#2f9fc4');
+  ctx.fillStyle = g; ctx.fillRect(x - w / 2, y - 130, w, 260);
+  ctx.fillStyle = deep ? '#3b4468' : '#5c6b82'; ctx.beginPath(); ctx.moveTo(x - 120, y + 132); ctx.quadraticCurveTo(x - 90, y - 80, x + 20, y - 86); ctx.quadraticCurveTo(x + 130, y - 70, x + 150, y + 132); ctx.fill();
+  circle(ctx, deep ? '#b48cff' : '#ffe9a8', x + 14, y + 50, 62); circle(ctx, deep ? '#5b3f9a' : '#e0a94f', x + 14, y + 62, 40);
+  for (let i = 0; i < (deep ? 2 : 1); i++) { ctx.fillStyle = '#6f8ba3'; const fx = x - w * 0.3 + i * w * 0.56, fy = y - 88 + i * 18; poly(ctx, [[fx - 34, fy + 30], [fx + 4, fy - 24], [fx + 20, fy + 30]]); }
 }
 
 /** A sea turtle facing right, about 230 wide at scale 1. */
@@ -303,7 +375,7 @@ export function drawBoat(ctx, x, t) {
 }
 
 /** The safe cave; x is its mouth. Draw the back half, then the fish, then the front half. */
-export function drawCave(ctx, x, W, t, front) {
+export function drawCave(ctx, x, W, t, front, name = 'Safe cave') {
   ctx.save();
   if (!front) {
     ctx.fillStyle = '#5c6b82';
@@ -316,7 +388,7 @@ export function drawCave(ctx, x, W, t, front) {
     circle(ctx, '#fff6cf', x + 300, 370, 18 + Math.sin(t * 4) * 2);
     ctx.fillStyle = '#a9743f'; ctx.fillRect(x + 90, 185, 300, 70);
     ctx.fillStyle = '#fff6e0'; ctx.font = '900 44px ui-rounded, "Nunito", system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('Safe cave', x + 240, 235);
+    ctx.fillText(name, x + 240, 235);
   } else {
     ctx.fillStyle = '#4a586e';
     ctx.beginPath(); ctx.moveTo(x + 330, WORLD_H); ctx.quadraticCurveTo(x + 330, 640, x + 440, 510); ctx.quadraticCurveTo(x + 500, 330, x + 460, 140); ctx.lineTo(W + 700, 60); ctx.lineTo(W + 700, WORLD_H); ctx.fill();
