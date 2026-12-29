@@ -101,11 +101,14 @@ export const SCENES = {
     show('Level 1', at(0, (g) => g.moves < 12));
     const s = at(3); s.grid[24] = 12; s.grid[25] = 21; s.grid[17] = 33; s.grid[31] = 5; show('Special pieces', s);
     show('Seaweed', at(16)); show('Ice', at(10));
+    show('Chests and weed', at(22, (g) => g.moves < 21)); show('Ink', at(29, (g) => g.moves < 20));
+    { const g = start(ReefMatch, 'stripe_dart', (st) => { st.reefStars = Array(24).fill(2); }); show('Map 2', g); }
+    { const g = at(21); g.grid[24] = 13; g.grid[25] = 33; g.trySwap(24, 25); step(g, (x) => x.time > 0.1); show('Triple cross', g); }
     show('Beam', at(8, (g) => g.beams.some((b) => b.dir !== 'o' && b.t > 0.25)));
     const a = at(5, (g) => g.moves < 15); a.charge = 30; a.usePower(); show('Aiming', a);
     for (let k = 0; k < 40; k++) { const g = at(0, (x) => x.phase === 'won' && x.endT > 1); if (g.phase === 'won') { show('Won', g); break; } }
     REEF_LEVELS.forEach((L, i) => {
-      const n = 30, st = [0, 0, 0, 0]; let secs = 0, coins = 0;
+      const n = 24, st = [0, 0, 0, 0]; let secs = 0, coins = 0;
       for (let k = 0; k < n; k++) { const g = step(at(i, null, TEAM[k % 4]), null, 400); st[g.stars()]++; secs += g.time / n; coins += g.coins / n; }
       log(`level ${i + 1}: stars 0-3 ${st.join('/')}, coins ${coins.toFixed(0)}`);
     });

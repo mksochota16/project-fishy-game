@@ -9,6 +9,10 @@ const PLACE = [
   { top: '#a6e6bf', bottom: '#2c8a7c', sand: '#d8cf98', coral: ['#5cc46b', '#ffd34d', '#ff8a5c'] },
   { top: '#d5f0fb', bottom: '#5a97cc', sand: '#e6eef4', coral: ['#7fb8ff', '#c9a5ff', '#ff9ccb'] },
   { top: '#c3b4ee', bottom: '#4a4a94', sand: '#cdbd9c', coral: ['#ffc23d', '#ff6f91', '#5fd6c4'] },
+  { top: '#9fd8d2', bottom: '#2d6f7d', sand: '#cbb28a', coral: ['#ffb04d', '#5fd0ff', '#ff7a6a'] },
+  { top: '#b9a6e6', bottom: '#38306e', sand: '#a99cc2', coral: ['#c77dff', '#7ff0d8', '#ff8fc0'] },
+  { top: '#ffd3e0', bottom: '#b0568f', sand: '#ffe3cf', coral: ['#ff5d8f', '#ffd34d', '#ff9c6a'] },
+  { top: '#7d8fe0', bottom: '#1f2560', sand: '#c8cbe8', coral: ['#fff0a8', '#9ec7ff', '#d3a6ff'] },
 ];
 const FADED = '#a9b4ba';
 
@@ -58,6 +62,24 @@ export function drawPiece(ctx, kind, x, y, cell, t) {
     fillEll(ctx, '#8fd16a', -28, 24 + s, 13, 9); fillEll(ctx, '#8fd16a', 20, 26 - s, 13, 9); circle(ctx, '#8fd16a', 36, 4, 17); eye(ctx, 40, 0, 7, 0);
     ctx.fillStyle = '#4f9a5a'; ctx.beginPath(); ctx.arc(-4, 14, 36, Math.PI, 0); ctx.fill(); ctx.fillRect(-42, 12, 76, 8); ctx.fillStyle = '#86c77a'; ctx.beginPath(); ctx.arc(-4, 8, 15, Math.PI, 0); ctx.fill(); circle(ctx, '#86c77a', -26, 4, 6); circle(ctx, '#86c77a', 18, 4, 6);
   }
+  ctx.restore();
+}
+
+/** A locked treasure chest. */
+export function drawLock(ctx, x, y, c) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(c / 104, c / 104);
+  ctx.fillStyle = '#8a5a35'; ctx.fillRect(-42, -8, 84, 44); ctx.fillStyle = '#a97044'; ctx.beginPath(); ctx.moveTo(-42, -8); ctx.quadraticCurveTo(-40, -42, 0, -42); ctx.quadraticCurveTo(40, -42, 42, -8); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(-42, -12, 84, 9); ctx.fillRect(-30, -34, 9, 70); ctx.fillRect(21, -34, 9, 70); circle(ctx, '#ffd23f', 0, 4, 15); circle(ctx, '#5a3a1c', 0, 1, 5); ctx.fillStyle = '#5a3a1c'; ctx.fillRect(-2.5, 2, 5, 10);
+  ctx.restore();
+}
+
+/** A grumpy blob of ink. */
+export function drawInk(ctx, x, y, c, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(c / 104, c / 104);
+  ctx.fillStyle = '#4a2f73'; ctx.beginPath();
+  for (let i = 0; i <= 20; i++) { const a = i * TAU / 20, r = 42 + Math.sin(a * 5 + t * 2) * 6; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill();
+  circle(ctx, 'rgba(255,255,255,0.22)', -16, -20, 9); eye(ctx, -13, -2, 10, 0); eye(ctx, 13, -2, 10, 0);
+  ctx.strokeStyle = '#d3b6ff'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 27, 10, Math.PI + 0.4, -0.4); ctx.stroke();
   ctx.restore();
 }
 

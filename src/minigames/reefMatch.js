@@ -17,7 +17,7 @@ import { SPECIES_BY_ID } from '../data/species.js';
 import { REEF_LEVELS, REEF_PLACES, normalizeReef, reefOpen } from '../data/reefLevels.js';
 import { drawFishAt } from '../render/minigameArt.js';
 import { drawTreasure } from '../sim/treasures.js';
-import { drawReefScene, drawPiece, drawWeed, drawIce, drawPatch } from '../render/reefArt.js';
+import { drawReefScene, drawPiece, drawWeed, drawIce, drawPatch, drawLock, drawInk } from '../render/reefArt.js';
 import { ICONS } from '../ui/icons.js';
 
 export const COLS = 7;
@@ -103,14 +103,16 @@ export function newBoard(cols = COLS, rows = ROWS) {
   }
 }
 
-export const RAINBOW = 5, TURTLE = 6;
+export const RAINBOW = 5, TURTLE = 6, CHEST = 7, INK = 8;
+const solid = (v) => v === TURTLE || v === CHEST || v === INK;   // never swapped, never part of a match
+const MAX_INK = 12, PER_PAGE = 20;
 const POWER_NEED = 30;
 const special = (v) => Math.floor((v % 100) / 10);
 const frozen = (v) => v >= 100;
 const loose = (v) => v >= 0 && v < KINDS.length;          // an ordinary piece
 
-/** The board as findMatches sees it: pearls and turtles never match anything. */
-export const baseGrid = (grid) => grid.map((v, i) => (v < 0 ? -1 : v === RAINBOW || v === TURTLE ? 1000 + i : v % 10));
+/** The board as findMatches sees it: pearls, turtles, chests and ink never match anything. */
+export const baseGrid = (grid) => grid.map((v, i) => (v < 0 ? -1 : v === RAINBOW || solid(v) ? 1000 + i : v % 10));
 
 /** Horizontal and vertical runs of three or more: [{ cells, dir, kind }]. */
 export function findRuns(base, cols = COLS, rows = ROWS) {
@@ -147,7 +149,10 @@ export function earned(runs, hot = []) {
 export function goodSwap(grid, a, b) {
   const va = grid[a], vb = grid[b];
   if (frozen(va) || frozen(vb) || va < 0 || vb < 0) return false;
+  if ([va, vb].some((v) => v === CHEST || v === INK)) return false;
   if ((va === RAINBOW && vb !== TURTLE) || (vb === RAINBOW && va !== TURTLE)) return true;
+  // a baby turtle may always swim straight down
+  if (Math.abs(a - b) === COLS && grid[Math.min(a, b)] === TURTLE && grid[Math.max(a, b)] !== TURTLE) return true;
   if (special(va) && special(vb)) return true;
   const g = baseGrid(grid);
   [g[a], g[b]] = [g[b], g[a]];
@@ -173,7 +178,7 @@ export class ReefMatch extends Adventure {
   static id = 'reef';
   static title = 'Reef Rescue';
   static blurb = 'Puzzle levels that bring a faded reef back to life.';
-  static howTo = 'Swap two neighbouring treasures to line up three or more. Reach the goals before your moves run out! Four in a row, five in a row and corners make special pieces. Tap your fish when its power is charged.';
+  static howTo = 'Swap two neighbouring treasures to line up three or more. Reach the goals before your moves run out! Four in a row, five in a row and corners make special pieces, and swapping two special pieces makes a huge blast. A baby turtle can always be swapped straight down. Match beside a chest to open it, and beside ink before it spreads. Tap your fish when its power is charged.';
   static statHint = 'Fast fish clear a row, sturdy fish smash an area, rare fish shuffle luckily.';
   static unlockLevel = 1;
 
@@ -182,6 +187,8 @@ export class ReefMatch extends Adventure {
     this.power = fishPower(this.fish, this.stats);
     this.saved = this.state.reefStars = normalizeReef(this.state.reefStars);
     this.phase = 'map';             // map → play → won / lost
+    const next = this.saved.findIndex((s) => !s);
+    this.page = next < 0 ? 0 : Math.floor(next / PER_PAGE);
     this.hint = 'Choose a patch of reef';
     this.x0 = this.worldW / 2 - (COLS * CELL) / 2 + 170;
     this.y0 = WORLD_H / 2 - (ROWS * CELL) / 2 + 40;
@@ -194,9 +201,13 @@ export class ReefMatch extends Adventure {
   // ---------- map ----------
 
   nodePos(i) {
+    i %= PER_PAGE;
     const per = 10, row = Math.floor(i / per), k = row % 2 ? per - 1 - (i % per) : i % per, W = this.worldW;
     return { x: 110 + k * (W - 220) / (per - 1), y: 380 + row * 290 + Math.sin(k * 1.3 + row) * 50 };
   }
+
+  hasPage(d) { return this.page + d >= 0 && (this.page + d) * PER_PAGE < REEF_LEVELS.length; }
+  arrowPos(d) { return { x: this.worldW / 2 + d * Math.min(560, this.worldW * 0.4), y: 208 }; }
 
   startLevel(i) {
     const L = REEF_LEVELS[i];
@@ -211,6 +222,10 @@ export class ReefMatch extends Adventure {
     for (let k = 0; k < (L.turtles || 0); k++) this.grid[Math.round((k + 0.5) * COLS / L.turtles - 0.5)] = TURTLE;
     this.goals = [];
     for (const [k, n] of Object.entries(L.collect || {})) this.goals.push({ id: 'collect', kind: Number(k), need: n, have: 0 });
+    cells(L.chests).forEach((n, k) => { if (n) this.grid[k] = CHEST; });
+    cells(L.ink).forEach((n, k) => { if (n) this.grid[k] = INK; });
+    for (const [id, v] of [['chest', CHEST], ['ink', INK]]) { const n = this.grid.filter((q) => q === v).length; if (n) this.goals.push({ id, need: n, have: 0 }); }
+    this.inkHit = true;
     if (L.weed) this.goals.push({ id: 'weed', need: this.weed.reduce((a, b) => a + b, 0), have: 0 });
     if (L.ice) this.goals.push({ id: 'ice', need: this.grid.filter(frozen).length, have: 0 });
     if (L.turtles) this.goals.push({ id: 'turtle', need: L.turtles, have: 0 });
@@ -237,7 +252,8 @@ export class ReefMatch extends Adventure {
 
   down(w) {
     if (this.phase === 'map') {
-      const i = REEF_LEVELS.findIndex((_, k) => { const p = this.nodePos(k); return Math.hypot(w.x - p.x, w.y - p.y) < 85; });
+      for (const d of [-1, 1]) { const a = this.arrowPos(d); if (this.hasPage(d) && Math.hypot(w.x - a.x, w.y - a.y) < 80) { this.page += d; this.emit('minigame:tick'); return; } }
+      const i = REEF_LEVELS.findIndex((_, k) => { if (Math.floor(k / PER_PAGE) !== this.page) return false; const p = this.nodePos(k); return Math.hypot(w.x - p.x, w.y - p.y) < 85; });
       if (i < 0) return;
       if (!reefOpen(this.saved, i)) { this.emit('minigame:bonk'); return; }
       this.emit('minigame:pop');
@@ -285,17 +301,34 @@ export class ReefMatch extends Adventure {
     }
     this.moves--;
     this.chain = 0;
+    this.inkHit = !this.goal('ink');   // ink spreads after a move that clears none of it
     const va = g[a], vb = g[b];
     [g[a], g[b]] = [vb, va];
     this.hot = [a, b];
     if (va === RAINBOW || vb === RAINBOW) {
       // the pearl clears the kind it was swapped with (two pearls clear everything)
       const other = va === RAINBOW ? vb : va, set = new Set([va === RAINBOW ? b : a]);
-      g.forEach((v, i) => { if (v >= 0 && v !== TURTLE && (other === RAINBOW || (v !== RAINBOW && v % 10 === other % 10))) set.add(i); });
+      g.forEach((v, i) => { if (v >= 0 && v !== TURTLE && (other === RAINBOW || (!solid(v) && v !== RAINBOW && v % 10 === other % 10))) set.add(i); });
+      // swapped with a special piece: every piece of that kind becomes one too
+      if (special(other)) { for (const i of set) if (loose(g[i])) g[i] += special(other) * 10; this.popAt(this.x0 + COLS * CELL / 2, this.y0 + 90, 'Wow!', '#ffe680'); }
       g[va === RAINBOW ? b : a] = 0;   // spent: it must not go off a second time
       this.clear(set);
-    } else if (special(va) && special(vb) && !findMatches(baseGrid(g)).size) this.clear(new Set([a, b]));
+    } else if (special(va) && special(vb)) this.combine(a, b, special(va), special(vb));
     else this.resolve();
+  }
+
+  /** Two special pieces swapped: one big blast where they meet. */
+  combine(a, b, s, z) {
+    const g = this.grid, r = Math.floor(b / COLS), c = b % COLS, set = new Set([a, b]), balls = (s === 3) + (z === 3);
+    const wide = balls === 1 ? 1 : 0;             // a line and a pufferfish: three lines each way
+    for (let k = 0; k < g.length; k++) {
+      const dr = Math.abs(Math.floor(k / COLS) - r), dc = Math.abs((k % COLS) - c);
+      if (balls === 2 ? dr + dc <= 4 : dr <= wide || dc <= wide) set.add(k);
+    }
+    g[a] = g[b] = g[b] % 10;                     // spent: the blast already covers them
+    if (balls === 2) this.beams.push({ dir: 'o', i: b, t: 0.6 }); else this.beams.push({ dir: 'h', i: b, t: 0.5 }, { dir: 'v', i: b, t: 0.5 });
+    this.popAt(this.center(b).x, this.center(b).y - 60, balls === 2 ? 'Mega blast!' : wide ? 'Triple cross!' : 'Cross blast!', '#ffe680');
+    this.clear(set);
   }
 
   center(i) { return { x: this.x0 + (i % COLS) * CELL + CELL / 2, y: this.y0 + Math.floor(i / COLS) * CELL + CELL / 2 }; }
@@ -338,6 +371,8 @@ export class ReefMatch extends Adventure {
       at.forEach((i, k) => { this.grid[i] = vals[k]; });
       if (!findMatches(baseGrid(this.grid)).size && goodMoves(this.grid).length) break;
     }
+    // too much ink or too many chests to play on: some of the ink dries up
+    if (!goodMoves(this.grid).length && this.grid.includes(INK)) { const i = this.grid.indexOf(INK); this.grid[i] = 0; this.count('ink'); if (this.shuffles++ < 60) { this.shuffle(); return; } }
     this.offY?.fill(-1.5);
     this.popAt(this.x0 + (COLS * CELL) / 2, this.y0 + 60, 'Shuffle!', '#ffffff');
   }
@@ -367,8 +402,25 @@ export class ReefMatch extends Adventure {
     this.chain = 0; this.hot = [];
     if (this.goals.every((q) => q.have >= q.need)) { this.win(); return; }
     if (this.moves <= 0) { this.phase = 'lost'; this.endT = 0; this.hint = 'So close! Try again.'; this.emit('minigame:bonk'); return; }
-    if (!goodMoves(this.grid).length) this.shuffle();
+    this.spreadInk();
+    if (!goodMoves(this.grid).length) { this.shuffles = 0; this.shuffle(); }
   }
+
+  /** After a move that cleared no ink, one blob takes over a neighbour. */
+  spreadInk() {
+    if (this.inkHit) return;
+    this.inkHit = true;
+    const g = this.grid, blobs = g.map((v, i) => (v === INK ? i : -1)).filter((i) => i >= 0);
+    if (!blobs.length || blobs.length >= MAX_INK) return;
+    const next = blobs.flatMap((i) => this.beside(i)).filter((i) => loose(g[i]));
+    if (!next.length) return;
+    const i = next[randInt(0, next.length - 1)], p = this.center(i);
+    g[i] = INK;
+    this.goal('ink').need++;
+    this.popAt(p.x, p.y, 'The ink spreads!', '#e3c8ff');
+    this.emit('minigame:bonk');
+  }
+  beside(i) { return [i - COLS, i + COLS, i % COLS ? i - 1 : -1, i % COLS < COLS - 1 ? i + 1 : -1].filter((k) => k >= 0 && k < this.grid.length); }
 
   /** Clear cells, setting off any special pieces among them, and leave `gifts` behind. */
   clear(set, gifts = new Map()) {
@@ -382,14 +434,18 @@ export class ReefMatch extends Adventure {
       if (s === 1) { this.beams.push({ dir: 'h', i, t: 0.4 }); for (let k = 0; k < COLS; k++) add(r * COLS + k); }
       if (s === 2) { this.beams.push({ dir: 'v', i, t: 0.4 }); for (let k = 0; k < ROWS; k++) add(k * COLS + c); }
       if (s === 3) { this.beams.push({ dir: 'o', i, t: 0.4 }); for (let k = 0; k < g.length; k++) if (Math.abs(Math.floor(k / COLS) - r) + Math.abs((k % COLS) - c) <= 2) add(k); }
-      if (s === 4) { const kind = randInt(0, KINDS.length - 1); g.forEach((q, k) => { if (q !== TURTLE && q !== RAINBOW && q >= 0 && q % 10 === kind) add(k); }); }
+      if (s === 4) { const kind = randInt(0, KINDS.length - 1); g.forEach((q, k) => { if (!solid(q) && q !== RAINBOW && q >= 0 && q % 10 === kind) add(k); }); }
     }
+    // chests and ink beside a cleared piece give way too
+    for (const i of [...set]) if (g[i] >= 0 && !solid(g[i])) for (const k of this.beside(i)) if (g[k] === CHEST || g[k] === INK) set.add(k);
     this.chain++;
     let n = 0, sx = 0, sy = 0;
     for (const i of set) {
       const v = g[i], p = this.center(i);
       if (this.weed[i] > 0) { this.weed[i]--; this.count('weed'); }
       if (v < 0 || v === TURTLE) continue;
+      if (v === CHEST) { g[i] = -1; this.count('chest'); this.addCoins(3); this.popAt(p.x, p.y - 20, 'Open! +3', '#ffe680'); this.burst(p.x, p.y, '#ffd23f', 10, { left: 220, right: 220 }); continue; }
+      if (v === INK) { g[i] = -1; this.count('ink'); this.inkHit = true; this.burst(p.x, p.y, '#5a3a86', 6, { left: 180, right: 180 }); continue; }
       n++; sx += p.x; sy += p.y;
       this.burst(p.x, p.y, '#fff6be', 3, { left: 160, right: 160 });
       if (frozen(v)) { g[i] = v - 100; this.count('ice'); continue; }
@@ -471,7 +527,9 @@ export class ReefMatch extends Adventure {
       if (v < 0) continue;
       const p = this.center(i), y = p.y + this.offY[i] * CELL, sel = i === this.sel;
       if (sel) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(p.x, y, CELL * 0.44, 0, TAU); ctx.stroke(); }
-      if (v === RAINBOW || v === TURTLE) drawPiece(ctx, v === TURTLE ? 'turtle' : 'rainbow', p.x, y, CELL, t);
+      if (v === CHEST) drawLock(ctx, p.x, y, CELL);
+      else if (v === INK) drawInk(ctx, p.x, y, CELL, t + i);
+      else if (v === RAINBOW || v === TURTLE) drawPiece(ctx, v === TURTLE ? 'turtle' : 'rainbow', p.x, y, CELL, t);
       else {
         const s = special(v);
         if (s) drawPiece(ctx, ['', 'row', 'col', 'puffer'][s], p.x, y, CELL, t);
@@ -509,6 +567,8 @@ export class ReefMatch extends Adventure {
       const y = 340 + i * 66, done = g.have >= g.need;
       if (g.id === 'collect') drawTreasure(ctx, KINDS[g.kind], x + 60, y, 1.5, t);
       else if (g.id === 'turtle') drawPiece(ctx, 'turtle', x + 60, y, 66, t);
+      else if (g.id === 'chest') drawLock(ctx, x + 60, y, 62);
+      else if (g.id === 'ink') drawInk(ctx, x + 60, y, 62, t);
       else if (g.id === 'weed') drawWeed(ctx, x + 32, y - 28, 56, 1, t); else { drawIce(ctx, x + 60, y, 60); }
       ctx.textAlign = 'left'; ctx.font = `900 36px ${FONT}`; ctx.fillStyle = done ? '#2f9e5f' : '#123a52';
       ctx.fillText(done ? '✓ done' : `${g.have} / ${g.need}`, x + 112, y + 13);
@@ -522,21 +582,27 @@ export class ReefMatch extends Adventure {
   }
 
   drawMap(ctx, t) {
-    const W = this.worldW, won = this.saved.filter(Boolean).length;
-    drawReefScene(ctx, W, 0, won / REEF_LEVELS.length, t);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.font = `900 54px ${FONT}`; ctx.fillText(`Reef Rescue: ${won} of ${REEF_LEVELS.length} patches`, W / 2, 225);
+    const W = this.worldW, won = this.saved.filter(Boolean).length, from = this.page * PER_PAGE;
+    const all = REEF_LEVELS.map((_, i) => i).slice(from, from + PER_PAGE);
+    drawReefScene(ctx, W, this.page * 4, all.filter((i) => this.saved[i]).length / all.length, t);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.font = `900 ${Math.min(54, W * 0.036)}px ${FONT}`; ctx.fillText(`Reef Rescue: ${won} of ${REEF_LEVELS.length} patches`, W / 2, 225);
+    for (const d of [-1, 1]) if (this.hasPage(d)) {
+      const a = this.arrowPos(d);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(a.x, a.y, 46, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#1f7fa8'; ctx.beginPath(); ctx.moveTo(a.x + d * 22, a.y); ctx.lineTo(a.x - d * 12, a.y - 22); ctx.lineTo(a.x - d * 12, a.y + 22); ctx.fill();
+    }
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.setLineDash([2, 28]); ctx.beginPath();
-    REEF_LEVELS.forEach((_, i) => { const p = this.nodePos(i); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.stroke(); ctx.setLineDash([]);
-    REEF_LEVELS.forEach((_, i) => {
+    for (const i of all) { const p = this.nodePos(i); i > from ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke(); ctx.setLineDash([]);
+    for (const i of all) {
       const p = this.nodePos(i), s = this.saved[i], open = reefOpen(this.saved, i), next = open && !s;
       drawPatch(ctx, p.x, p.y - 34, Math.floor(i / 5), s ? 1 : 0, i, t);
       ctx.fillStyle = s ? '#ff8a5c' : open ? '#ffffff' : '#8fa6b5'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7;
       ctx.beginPath(); ctx.arc(p.x, p.y, 46 + (next ? Math.sin(t * 5) * 5 : 0), 0, TAU); ctx.fill(); ctx.stroke();
       ctx.fillStyle = s ? '#ffffff' : open ? '#123a52' : '#dbe5ec'; ctx.font = `900 42px ${FONT}`; ctx.fillText(String(i + 1), p.x, p.y + 15);
       ctx.font = `900 34px ${FONT}`; ctx.fillStyle = '#ffd23f'; if (s) ctx.fillText('★'.repeat(s), p.x, p.y + 86);
-    });
-    const at = this.nodePos(Math.min(REEF_LEVELS.length - 1, won));
-    drawFishAt(ctx, this.hero, at.x, at.y - 100 + Math.sin(t * 3) * 8, 0.9, 1, t);
+    }
+    const next = this.saved.findIndex((s) => !s), here = next < 0 ? REEF_LEVELS.length - 1 : next;
+    if (Math.floor(here / PER_PAGE) === this.page) { const at = this.nodePos(here); drawFishAt(ctx, this.hero, at.x, at.y - 100 + Math.sin(t * 3) * 8, 0.9, 1, t); }
   }
 }
 

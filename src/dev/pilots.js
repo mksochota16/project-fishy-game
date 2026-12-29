@@ -94,7 +94,7 @@ export const PILOTS = {
     g.down({ x: s.x, y: 590 });
   },
   reef(g) {
-    if (g.phase === 'map') { const i = g.saved.findIndex((x) => !x); g.down(g.nodePos(Math.max(0, i))); return; }
+    if (g.phase === 'map') { const i = g.saved.findIndex((x) => !x); g.page = Math.floor(Math.max(0, i) / 20); g.down(g.nodePos(Math.max(0, i))); return; }
     if (g.phase !== 'play' || g.busy > 0) return;
     if (g.charge >= 30) { g.usePower(); if (g.aiming) { g.aiming = false; const w = g.weed.map((n, i) => [n + (g.grid[i] >= 100 ? 1 : 0), i]).sort((a, b) => b[0] - a[0])[0]; g.firePower(w[1]); } return; }
     // one move ahead, favouring what the goals still need
@@ -103,7 +103,9 @@ export const PILOTS = {
     for (const [a, b] of goodMoves(g.grid)) {
       const c = [...g.grid]; [c[a], c[b]] = [c[b], c[a]];
       let v = c[a] === 5 || c[b] === 5 ? 9 : 0;
-      for (const r of findRuns(baseGrid(c))) for (const i of r.cells) v += 1 + (r.cells.length - 3) + (need('collect', r.kind) ? 2 : 0) + (g.weed[i] ? 3 : 0) + (c[i] >= 100 ? 3 : 0) + (g.grid.some((q, k) => q === 6 && k % 7 === i % 7 && k < i) ? 5 : 0);
+      if (c[a] % 100 > 9 && c[b] % 100 > 9) v += 12;
+      if (b - a === 7 && g.grid[a] === 6) v += 5;
+      for (const r of findRuns(baseGrid(c))) for (const i of r.cells) v += 1 + (r.cells.length - 3) + (need('collect', r.kind) ? 2 : 0) + (g.weed[i] ? 3 : 0) + g.beside(i).filter((k) => g.grid[k] === 7 || g.grid[k] === 8).length * 4 + (c[i] >= 100 ? 3 : 0) + (g.grid.some((q, k) => q === 6 && k % 7 === i % 7 && k < i) ? 5 : 0);
       if (!best || v > best.v) best = { v, a, b };
     }
     if (best) g.trySwap(best.a, best.b);

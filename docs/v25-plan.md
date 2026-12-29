@@ -82,8 +82,8 @@ Swipe feel, sound timing and fun still need the user's own playtest.
 
 ## Progress
 - [x] Heredity (`src/sim/genes.js`, `src/render/geneArt.js`, `tests/family-gallery.html`)
-- [ ] Medals
-- [ ] Reef Rescue
+- [x] Medals (`src/data/medals.js`)
+- [x] Reef Rescue (also: a baby turtle can always be swapped straight down, because the turtle levels felt stuck)
 - [ ] Swim tower
 - [ ] Shark escape
 - [ ] Current rush

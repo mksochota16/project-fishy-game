@@ -3,6 +3,7 @@
  * input capture, results card and rewards (fun, friendship, coins, XP).
  * Playing the same game again within 5 minutes gives half rewards.
  */
+import { awardMedals, MEDAL_COINS } from '../data/medals.js';
 import { confirmDialog, choiceDialog } from '../ui/dialogs.js';
 import { ICONS } from '../ui/icons.js';
 import { addFun, addFriendship } from '../sim/happiness.js';
@@ -209,6 +210,7 @@ export class MinigameManager {
     st.player.coins += coins;
     st.stats.earned += coins;
     game.xp(Math.round(XP[stars] * k));
+    const medals = awardMedals(st, g);
     this.cleanup();
     await g.settle();
     game.events.emit('minigame:finished', id, { score: g.score, stars, coins });
@@ -224,6 +226,8 @@ export class MinigameManager {
         <li>${ICONS.heart} Friendship +${Math.round(friend)}</li>` : ''}
         <li>${ICONS.coin} ${coins} coins</li>
         ${pearl ? `<li>${ICONS.pearl || ICONS.star} 1 pearl for the new record</li>` : ''}
+        ${medals.list.map((x) => `<li class="mg-medal">${ICONS.trophy} Medal: ${x.text} (+${MEDAL_COINS} coins)</li>`).join('')}
+        ${medals.pearls ? `<li class="mg-medal">${ICONS.pearl || ICONS.star} All three medals: +${medals.pearls} pearls</li>` : ''}
         ${g.extraRewards().map((h) => `<li>${h}</li>`).join('')}
       </ul>${k < 1 ? '<p class="note">Rewards were halved because you played this recently.</p>' : ''}`;
     body.querySelector('.mg-final b').textContent = g.scoreText();

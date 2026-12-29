@@ -83,6 +83,8 @@ import { babyForecast, rollOffspring as rollBaby } from '../src/sim/breeding.js'
 import { createFish as makeFish } from '../src/sim/fish.js';
 import { SPECIES as ALL_SPECIES } from '../src/data/species.js';
 import { bodyMap } from '../src/render/geneArt.js';
+import { medalsOf, awardMedals, normalizeMedals } from '../src/data/medals.js';
+import { goodMoves } from '../src/minigames/reefMatch.js';
 import { start as startGame, step as stepGame } from './sim/gameHarness.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae } from '../src/render/algae.js';
@@ -1618,6 +1620,35 @@ test('heredity: every species has room for markings, and hybrids inherit too', (
   for (const sp of ALL_SPECIES) { const m = bodyMap(sp); assert(m.dots.length >= 2 && m.bars.length >= 1, `${sp.id}: ${m.dots.length} dots, ${m.bars.length} stripes`); }
   const st = newGameState(), baby = rollBaby(st, makeFish('puffer_pom', { growth: 1, sex: 'm' }), makeFish('spotted_boxfish', { growth: 1, sex: 'f' }));
   assert(baby.genes.a.length === GENES.length, 'hybrid baby');
+});
+
+test('Reef Rescue: chests, spreading ink and combined blasts', () => {
+  const g = startGame(ReefMatch); g.startLevel(20);
+  const c = g.grid.indexOf(7); g.clear(new Set([c + 1]));
+  assert(g.goal('chest').have === 1, 'a chest opens when a piece beside it goes');
+  const h = startGame(ReefMatch); h.startLevel(25); const n = h.grid.filter((v) => v === 8).length;
+  h.inkHit = false; h.settle0();
+  assert(h.grid.filter((v) => v === 8).length === n + 1 && h.goal('ink').need === n + 1, 'ink spreads');
+  h.inkHit = false; const k = h.grid.indexOf(8); h.clear(new Set([k])); assert(h.inkHit && h.goal('ink').have >= 1, 'cleared ink does not spread');
+  const m = startGame(ReefMatch); m.startLevel(0); m.goals[0].need = 999; const at = 24;
+  m.grid[at] = 13; m.grid[at + 1] = 21; m.trySwap(at, at + 1);
+  assert(m.charge >= 12, `cross blast clears a row and a column: ${m.charge}`);
+  const tu = startGame(ReefMatch); tu.startLevel(3); const at2 = tu.grid.indexOf(6);
+  assert(goodSwap(tu.grid, at2, at2 + COLS), 'turtles can always swim down');
+  // a board full of ink can always be played again
+  const f = startGame(ReefMatch); f.startLevel(25); f.grid.fill(8); f.shuffles = 0; f.shuffle();
+  assert(goodMoves(f.grid).length > 0, 'never locked up');
+});
+
+test('medals: every game has three, each is paid once', () => {
+  for (const id of ['reef', 'tower', 'shark', 'rush', 'catch', 'race', 'dive', 'frenzy', 'hoops', 'memory']) assert(medalsOf(id).length === 3, id);
+  const g = startGame(ReefMatch); g.state.reefStars = Array(40).fill(1); const before = g.state.player.coins;
+  const got = awardMedals(g.state, g);
+  assert(got.list.length === 2 && got.pearls === 0 && g.state.player.coins === before + 200, 'two medals');
+  assert(awardMedals(g.state, g).list.length === 0, 'only once');
+  g.state.reefStars = Array(40).fill(3); assert(awardMedals(g.state, g).pearls === 2, 'full set pays pearls');
+  assert(normalizeMedals(['reef1', 'reef1', 'nope', 4]).join() === 'reef1' && normalizeMedals('x').length === 0, 'repaired');
+  assert(normalize(migrate(JSON.parse(JSON.stringify(serialize(g.state))))).state.medals.length === 3, 'survives saving');
 });
 
 test('tanks: any level can buy one', () => {

@@ -5,6 +5,7 @@
  * Bump SAVE_VERSION when the shape changes and add a step in migrate.js.
  */
 import { normalizeGenes } from '../sim/genes.js';
+import { normalizeMedals } from '../data/medals.js';
 import { normalizeDay } from '../data/diner.js';
 import { normalizeGp } from '../data/raceTracks.js';
 import { normalizeAbyss } from '../data/abyss.js';
@@ -74,6 +75,7 @@ export function newGameState(now = Date.now()) {
     abyss: null,
     gp: null,
     dinerDay: 1,
+    medals: [],
     contests: {},
     colorPotion: 0,
     spaAt: 0,
@@ -374,6 +376,7 @@ export function normalize(data) {
     abyss: normalizeAbyss(data.abyss),
     gp: normalizeGp(data.gp),
     dinerDay: normalizeDay(data.dinerDay),
+    medals: normalizeMedals(data.medals),
     contests: normalizeContests(data.contests),
     colorPotion: Math.floor(num(data.colorPotion, 0, 0, 99)),
     spaAt: num(data.spaAt, 0, 0),

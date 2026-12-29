@@ -4,6 +4,7 @@
  */
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
+import { medalsOf } from '../data/medals.js';
 
 export class PlayPanel extends SidePanel {
   constructor(game) {
@@ -51,7 +52,7 @@ export class PlayPanel extends SidePanel {
 
   key() {
     const st = this.game.state;
-    return JSON.stringify([this.tab, st.player.level, Math.round(st.cleanliness), st.fish.length,
+    return JSON.stringify([this.tab, (st.medals || []).length, st.player.level, Math.round(st.cleanliness), st.fish.length,
       Object.values(st.games || {}).map((g) => g.lastAt).join(), this.tab === 'trips' ? Math.floor(Date.now() / 30000) : 0, this.extraKey?.() || '']);
   }
 
@@ -87,6 +88,14 @@ export class PlayPanel extends SidePanel {
       if (rec?.best) meta.push(`Best: ${Cls.id === 'glass' ? rec.best + '%' : rec.best}`);
       if (mgr.tired(Cls.id)) meta.push('Played recently: half rewards');
       card.querySelector('.gc-meta').textContent = meta.join(' · ');
+      const medals = medalsOf(Cls.id);
+      if (medals.length && !why) {
+        const have = st.medals || [], next = medals.find((x) => !have.includes(x.id)), row = document.createElement('span');
+        row.className = 'gc-medals';
+        row.innerHTML = `${medals.map((x) => `<i class="${have.includes(x.id) ? 'on' : ''}">${ICONS.trophy}</i>`).join('')}<small></small>`;
+        row.querySelector('small').textContent = next ? `Next: ${next.text}` : 'All medals won!';
+        card.querySelector('.gc-text').appendChild(row);
+      }
       const btn = card.querySelector('.gc-play');
       btn.disabled = !!why;
       if (why) card.classList.add('gc-off');
