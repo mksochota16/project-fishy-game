@@ -19,6 +19,7 @@ export function hookUpSound(game, sound) {
   for (const e of ['decor:bought', 'upgrade:bought', 'theme:bought', 'food:bought']) ev.on(e, play('buy'));
   ev.on('fish:sold', play('coin'));
   ev.on('item:sold', play('coin'));
+  ev.on('order:done', play('goal'));
   ev.on('level:up', play('levelup'));
   ev.on('egg:hatched', play('hatch'));
   ev.on('fish:bred', play('love'));

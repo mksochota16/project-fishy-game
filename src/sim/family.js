@@ -130,7 +130,7 @@ export function checkRecords(state, f, now = Date.now()) {
 // ---------- saves ----------
 
 const isId = (v) => typeof v === 'string' && v.length < 40;
-function normalizeRecord(r, id) {
+export function normalizeRecord(r, id) {
   if (!r || typeof r !== 'object' || !SPECIES_BY_ID[r.s]) return null;
   const name = (v) => String(v).slice(0, 16);
   const out = { s: r.s, n: name(r.n ?? 'Unknown'), x: r.x === 'f' ? 'f' : 'm', g: Number.isInteger(r.g) && r.g > 0 ? Math.min(9999, r.g) : 0 };

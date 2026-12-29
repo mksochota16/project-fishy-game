@@ -42,6 +42,7 @@ export const TASKS = [
   { kind: 'trip', level: 1, n: [1, 1], text: () => 'Go on a trip (Play → Trips)', on: 'trip:done' },
   { kind: 'toy', level: 1, n: [2, 3], text: (n) => `Drop ${n} toys into the tank`, on: 'toy:dropped' },
   { kind: 'leap', level: 1, n: [3, 6], text: (n) => `Make fish leap for food ${n} times`, on: 'fish:leap' },
+  { kind: 'order', level: 7, n: [1, 1], text: () => 'Fulfil a customer order (Play → Orders)', on: 'order:done' },
   { kind: 'contest', level: 6, n: [1, 1], text: () => 'Enter a fish contest', on: 'contest:entered' },
 ];
 export const TASK_BY_KIND = Object.fromEntries(TASKS.map((t) => [t.kind, t]));

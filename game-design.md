@@ -499,3 +499,12 @@ The plan for v34 to v41 is in `docs/v34-v41-plan.md`.
 - **Records:** fastest, nimblest, toughest, biggest, smallest, longest family line. They stay after the fish is gone.
 - Shop and wild fish are generation 0; a baby is one more than its older parent line.
 - Rules live in `src/sim/family.js`, screens in `src/ui/fishManager.js` and `src/ui/familyTree.js`.
+
+## Customer orders (December 2026, v35)
+- **Play → Orders**, from level 5. Three orders are always waiting, with no time limit. One can be swapped every 5 minutes.
+- An order asks for a species and/or a stat, marking, marking colour, number of stripes, a look or a sex. Every wish is copied from a real, randomly made fish, so it can always be fulfilled. Fish that need special water are only asked for if you own a pair.
+- **Pay:** 2 to 5 times the fish's normal price, by how rarely an ordinary fish would fit, plus XP. Only grown, healthy fish can be handed over, never starred fish, the best buddy or Bella. The fish leaves for good.
+- **Eight regulars**, each with their own taste. More hearts mean harder, better-paid orders. At five hearts (20 points) each gives a decoration that can't be bought.
+- **Dream order** (from level 8): one at a time, a stat 18 points above the species plus a coloured marking. It can be swapped once a day. Pays at least ten times the species' price and 15 pearls.
+- **Letters** come 8 to 30 minutes after a delivery, with a picture of the fish in its new home. The last 30 are kept.
+- Data in `src/data/customers.js`, rules in `src/sim/orders.js`, screen in `src/ui/ordersTab.js`, drawings in `src/render/customerArt.js` and `src/render/giftArt.js`.

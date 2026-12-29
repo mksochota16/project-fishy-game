@@ -122,6 +122,11 @@ import { canProduce } from '../src/sim/treasures.js';
 import { syncFamily, treeOf, treeFacts, childrenOf, relative, checkRecords, normalizeFamily, recordOf, GENERATIONS } from '../src/sim/family.js';
 import { bulkLocked, saleNotes, fishRows, FishManager, SORTS, SHOWS } from '../src/ui/fishManager.js';
 import { layoutTree } from '../src/ui/familyTree.js';
+import { OrderSystem, makeOrder, makeDream, orderSpecies, meets, wantText, candidates, normalizeOrders, emptyOrders, fillBoard, letterOf } from '../src/sim/orders.js';
+import { DECOR_BY_TYPE } from '../src/data/decor.js';
+import { DECOR_ART } from '../src/render/decorArt.js';
+import { CUSTOMERS, heartsOf } from '../src/data/customers.js';
+import { drawCustomer, drawLetterScene } from '../src/render/customerArt.js';
 import { groupRisks } from '../src/sim/company.js';
 import { tankOfFish, fishOfTank } from '../src/sim/tanks.js';
 import { Game } from '../src/game.js';
@@ -2463,6 +2468,57 @@ test('a version 33 save opens with everything unchanged', async () => {
   assert(now.length === flat.length && now.every((f, i) => ['id', 'name', 'speciesId', 'health', 'grace', 'friendship'].every((k) => f[k] === flat[i][k]) && JSON.stringify(f.genes?.a) === JSON.stringify(flat[i].genes?.a ?? undefined)), 'fish');
   assert(st.player.coins === raw.player.coins && st.player.pearls === raw.player.pearls && JSON.stringify(st.env) === JSON.stringify(raw.env), 'the rest');
   const kid = now.find((f) => f.kin); assert(kid.gen === 1 && treeOf(st, kid.id).parents.every((p) => p.alive), 'living parents are known at once');
+});
+
+function orderState(level = 30) { const st = newGameState(); st.player.level = level; st.orders = emptyOrders(); st.fish = []; return st; }
+const madeFish = (o, tries = 60000) => { const id = o.want.find((c) => c.k === 'sp')?.v; for (let i = 0; i < tries; i++) { const sp = id || pickOf(orderSpecies(orderFor)).id, f = createFish(sp, { growth: 1 }); f.genes = wildGenes(); if (o.want.every((c) => meets(c, f))) return f; } return null; };
+let orderFor = null; const pickOf = (l) => l[Math.floor(Math.random() * l.length)];
+
+test('orders: every order at every level can be fulfilled by an ordinary fish of a species you can get', () => {
+  let n = 0;
+  for (let lv = 5; lv <= 50; lv += 3) for (const c of CUSTOMERS) for (const pts of [0, 20]) {
+    const st = orderState(lv); st.orders.points[c.id] = pts; orderFor = st;
+    const o = makeOrder(st, c.id), ok = new Set(orderSpecies(st).map((s) => s.id)); assert(o, `no order at ${lv}`); n++;
+    const sp = o.want.find((w) => w.k === 'sp'); assert(!sp || ok.has(sp.v), 'species'); assert(o.want.length >= 2 && o.want.length <= 4 && o.p > 0 && o.mult >= 2 && o.mult <= 5, JSON.stringify(o));
+    assert(o.want.every((w) => wantText(w) && !/undefined|null/.test(wantText(w))), 'words'); assert(JSON.stringify(normalizeOrders({ list: [o] }).list[0]) === JSON.stringify(o), 'survives saving');
+    assert(o.p * (o.mult - 1) < 0.6, `raising shop fish for orders would beat everything else: ${o.p} x ${o.mult}`);
+    assert(madeFish(o, 6000), `nobody fits ${JSON.stringify(o)}`);
+  }
+  assert(n === 256, `${n}`);
+});
+
+test('orders: a dream order asks for reachable values, and careful breeding gets there', () => {
+  for (let lv = 8; lv <= 50; lv += 6) for (let k = 0; k < 5; k++) { const st = orderState(lv), d = makeDream(st, pickOf(CUSTOMERS).id); assert(d && d.want.length === 3 && d.want[1].n <= 98 && d.coins >= 1500, JSON.stringify(d)); const b = normalizeOrders(JSON.parse(JSON.stringify({ dream: d }))).dream; assert(Object.keys(d).every((x) => JSON.stringify(b[x]) === JSON.stringify(d[x])), 'survives saving'); }
+  // about one in a hundred is too hard for this simple breeder (players can swap those), so three get a try
+  const gens = [1, 2, 3].map(() => {
+  const d = makeDream(orderState(20), 'courier'), id = d.want[0].v, score = (f) => (meets(d.want[2], f) ? 30 : 0) + Math.min(d.want[1].n, geneStats(f)[d.want[1].v]) * 3;
+  const mk = (genes) => { const f = createFish(id, { growth: 1 }); f.genes = genes; return f; };
+  let pop = Array.from({ length: 30 }, () => mk(wildGenes())), g = 0; while (g < 60 && !pop.some((f) => d.want.every((c) => meets(c, f)))) { pop.sort((a, b) => score(b) - score(a)); const [a, b] = pop; pop = [a, b, ...Array.from({ length: 14 }, () => mk(inherit(a, b))), ...Array.from({ length: 4 }, () => mk(inherit(a, mk(wildGenes()))))]; g++; }
+  return g; });
+  assert(gens.some((g) => g < 60) && gens.every((g) => g > 0), `${gens} generations`);
+});
+
+test('orders: delivering pays more than selling, only fish that fit and are not protected', () => {
+  const { g, st } = managerGame(2); g.xp = () => {}; st.player.level = 30; g.systems ||= []; g.takeAway = Game.prototype.takeAway; g.settle ||= () => {}; const S = new OrderSystem(g); fillBoard(st);
+  const o = st.orders.list[0]; o.want = [{ k: 'sp', v: 'moon_disc' }]; const mk = (i, x = {}) => { const f = Object.assign(createFish('moon_disc', { growth: 1 }), x); if (!i) f.m = createMotion(1600, 1); fishOfTank(st, i).push(f); return f; };
+  const star = mk(0, { starred: true }), baby = mk(0, { growth: 0.5 }), ill = mk(1, { health: 40 }), buddy = mk(0, { plays: 50 }), good = mk(1, { name: 'Goody' }), other = createFish('stripe_dart', { growth: 1 }); st.fish.push(other);
+  assert(candidates(st, o).fits.map((f) => f.id).join() === good.id, 'only the good one');
+  for (const f of [star, baby, ill, buddy, other]) assert(!S.deliver(o.id, f), `refuses ${f.name}`);
+  const sell = fishSaleValue(good).coins, coins = st.player.coins, res = S.deliver(o.id, good);
+  assert(res && st.player.coins - coins === res.pay.coins && res.pay.coins >= sell * 1.9 && !allFish(st).includes(good), 'paid and gone');
+  assert(st.orders.list.length === 3 && !st.orders.list.includes(o) && new Set(st.orders.list.map((x) => x.who)).size === 3 && st.orders.mail.length === 1 && st.stats.orders === 1, 'a new order, a letter on its way');
+  assert(!S.deliver(o.id, good) && allFish(st).length === 5, 'only once');
+  const L = letterOf(normalizeOrders(JSON.parse(JSON.stringify(st.orders))).mail[0]); assert(/Goody/.test(L.text) && L.fish.speciesId === 'moon_disc', L.text);
+  const cv = document.createElement('canvas'); cv.width = 420; cv.height = 240; for (const c of CUSTOMERS) { drawLetterScene(cv, c.id, L.fish, 1); drawCustomer(cv, c.id); assert(DECOR_BY_TYPE[c.gift]?.trophy && DECOR_ART[c.gift], c.gift); }
+});
+
+test('orders: swapping waits five minutes, hearts bring one gift, and it all survives saving', () => {
+  const { g, st } = managerGame(1); g.xp = () => {}; st.player.level = 30; g.systems ||= []; g.takeAway = Game.prototype.takeAway; g.settle ||= () => {}; const S = new OrderSystem(g); fillBoard(st);
+  const [a, b, c] = st.orders.list; assert(S.swap(b.id) && st.orders.list[0] === a && st.orders.list[2] === c && st.orders.list[1].who !== b.who, 'same place, someone else'); assert(!S.swap(a.id) && S.swapLeft() > 290e3, 'wait'); const d0 = st.orders.dream; assert(S.swapDream() && st.orders.dream && st.orders.dream !== d0 && !S.swapDream() && S.dreamLeft() > 23 * 3600e3, 'dream once a day');
+  let gifts = 0; for (let k = 0; k < 40; k++) { const o = st.orders.list[0]; o.who = 'kid'; o.want = [{ k: 'sp', v: 'moon_disc' }]; for (const x of st.orders.list.slice(1)) if (x.who === 'kid') x.who = 'star'; if (st.orders.dream) st.orders.dream.who = 'captain'; const f = createFish('moon_disc', { growth: 1 }); f.m = createMotion(1600, 1); st.fish.push(f); const r = S.deliver(o.id, f); assert(r, 'delivered'); if (r.gift) gifts++; }
+  assert(gifts === 1 && st.decorStore.toyRobot === 1 && heartsOf(st.orders.points.kid) === 5 && st.orders.mail.length === 30, 'one robot, thirty letters');
+  const back = parseImport(JSON.stringify(serialize(st))).state; assert(JSON.stringify(back.orders) === JSON.stringify(normalizeOrders(st.orders)) && back.orders.gifts[0] === 'kid' && back.decorStore.toyRobot === 1, 'saved');
+  for (const bad of [null, 5, [], { list: 'x', mail: [{}], dream: {}, points: { kid: 'a' } }, { list: [{ id: 'a', who: 'kid', want: [{ k: 'sp', v: 'nobody' }] }] }]) assert(!normalizeOrders(bad).list.length && !normalizeOrders(bad).mail.length, 'junk');
 });
 
 // ?part=1/3 runs every third test, so the suite can be split over several pages

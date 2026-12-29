@@ -68,6 +68,15 @@ export const DECOR_ITEMS = [
   { type: 'trophySilver', name: 'Silver trophy',    category: 'trophies', trophy: true, price: { coins: 400 }, level: 0, desc: 'Won at a fish contest.' },
   { type: 'trophyGold',   name: 'Gold trophy',      category: 'trophies', trophy: true, price: { coins: 800 }, level: 0, desc: 'Won at a fish contest.' },
   { type: 'trophyChampion', name: 'Champion cup',   category: 'trophies', trophy: true, price: { coins: 1600 }, level: 0, desc: 'Only the very best fish win this one.' },
+  // presents from the regulars (Play → Orders)
+  { type: 'shipWheel', name: 'Captain\'s wheel', category: 'trophies', trophy: true, price: { coins: 1000 }, level: 0, desc: 'A thank-you from Captain Barnaby.' },
+  { type: 'gramophone', name: 'Golden gramophone', category: 'trophies', trophy: true, price: { coins: 1000 }, level: 0, desc: 'A thank-you from Madame Coraline.' },
+  { type: 'brassGlobe', name: 'Brass globe', category: 'trophies', trophy: true, price: { coins: 1000 }, level: 0, desc: 'A thank-you from Professor Finch.' },
+  { type: 'mailbox', name: 'Red mailbox', category: 'trophies', trophy: true, price: { coins: 1000 }, level: 0, desc: 'A thank-you from Zuri the courier.' },
+  { type: 'gardenGnome', name: 'Garden gnome', category: 'trophies', trophy: true, price: { coins: 1000 }, level: 0, desc: 'A thank-you from Old Moss.' },
+  { type: 'toyRobot', name: 'Toy robot', category: 'trophies', trophy: true, price: { coins: 1000 }, level: 0, desc: 'A thank-you from Pip.' },
+  { type: 'telescope', name: 'Star telescope', category: 'trophies', trophy: true, price: { coins: 1000 }, level: 0, desc: 'A thank-you from Stella Nightingale.' },
+  { type: 'circusTent', name: 'Little circus', category: 'trophies', trophy: true, price: { coins: 1000 }, level: 0, desc: 'A thank-you from Tumble the acrobat.' },
 ];
 
 export const DECOR_BY_TYPE = Object.fromEntries(DECOR_ITEMS.map((d) => [d.type, d]));

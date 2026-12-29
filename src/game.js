@@ -55,6 +55,8 @@ import { QuestSystem } from './sim/quests.js';
 import { Hospital } from './sim/illness.js';
 import { allFish, swapTank, moveFishTo, activeName, activeIndex, tankOfFish, tankView, fishOfTank } from './sim/tanks.js';
 import { syncFamily, checkRecords } from './sim/family.js';
+import { OrderSystem } from './sim/orders.js';
+import { renderOrders, ordersKey } from './ui/ordersTab.js';
 import { FishManager } from './ui/fishManager.js';
 
 const FOOD_SENSE_RADIUS = 520;   // world units a fish can notice food from
@@ -121,11 +123,13 @@ export class Game {
     new Tips(this); // sets this.tips
     new PhotoSystem(this); // sets this.photos
     new QuestSystem(this); // sets this.quests
+    new OrderSystem(this); // sets this.orders
+    this.play.addTab('orders', 'Orders', (el) => renderOrders(el, this));
     this.play.addTab('quests', 'Quests', (el) => renderQuests(el, this));
     this.play.addTab('daily', 'Daily', (el) => renderDaily(el, this));
     this.play.addTab('contests', 'Contests', (el) => renderContests(el, this));
     this.play.addTab('album', 'Album', (el) => renderAlbum(el, this));
-    this.play.extraKey = () => dailyKey(this.state) + contestsKey(this.state) + questsKey(this.state) + albumKey(this.state);
+    this.play.extraKey = () => dailyKey(this.state) + contestsKey(this.state) + questsKey(this.state) + albumKey(this.state) + (this.play.tab === 'orders' ? ordersKey(this.state) : '');
     this.events.on('egg:hatched', (f) => { recordBred(this.state, f.speciesId); this.records(f, true); });
     this.events.on('fish:bred', () => syncFamily(this.state));
     this.events.on('fish:grew', (f, stage) => { if (stage === 'adult') this.records(f, !!f.kin); });
@@ -319,20 +323,27 @@ export class Game {
     return f;
   }
 
-  /** Sell a fish from any tank. */
-  sellFish(f, { quiet = false } = {}) {
+  /** A fish leaves its tank for good. Returns false when it isn't there. */
+  takeAway(f) {
     const tank = tankOfFish(this.state, f);
-    if (tank < 0 || SPECIES_BY_ID[f.speciesId]?.noSell) return;
-    const v = fishSaleValue(f), list = fishOfTank(this.state, tank);
+    if (tank < 0) return false;
+    const list = fishOfTank(this.state, tank);
     this.settle(f);
     syncFamily(this.state);
     list.splice(list.indexOf(f), 1);
+    if (this.selectedId === f.id) this.panel.close();
+    if (f.m) for (let k = 0; k < 8; k++) this.particles.spawnBubble(f.m.x + rand(-20, 20), f.m.y + rand(-10, 10), rand(3, 7), k * 0.04);
+    return true;
+  }
+
+  /** Sell a fish from any tank. */
+  sellFish(f, { quiet = false } = {}) {
+    const v = fishSaleValue(f);
+    if (SPECIES_BY_ID[f.speciesId]?.noSell || !this.takeAway(f)) return;
     this.state.player.coins += v.coins;
     this.state.player.pearls += v.pearls;
     this.state.stats.sold++;
     this.state.stats.earned += v.coins;
-    if (this.selectedId === f.id) this.panel.close();
-    if (f.m) for (let k = 0; k < 8; k++) this.particles.spawnBubble(f.m.x + rand(-20, 20), f.m.y + rand(-10, 10), rand(3, 7), k * 0.04);
     this.xp(XP.sellFish);
     const extra = v.pearls ? ` and ${v.pearls} pearls` : '';
     if (!quiet) this.toasts.show(`Sold ${f.name} for ${v.coins} coins${extra}`, { icon: 'coin', tone: 'good' });

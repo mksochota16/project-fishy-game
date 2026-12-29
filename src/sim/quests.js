@@ -91,6 +91,6 @@ export class QuestSystem {
   syncBadge() {
     const on = this.claimable();
     this.game.play?.setTabBadge('quests', on);
-    this.game.hud.setBadge('play', on || !!this.game.daily?.claimable());
+    this.game.hud.setBadge('play', on || !!this.game.daily?.claimable() || !!this.game.orders?.on);
   }
 }

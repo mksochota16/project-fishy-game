@@ -99,7 +99,7 @@ export function inherit(p, q, r = Math.random) {
     out.from[g.id] = apart < g.wild * 0.25 || Math.abs(dp - dq) < apart * 0.3 ? 0 : dp < dq ? 1 : 2;
   }
   // a mutation only counts when it can be seen
-  out.mut = [...mut].filter((id) => (id === 'mark' ? me.mark !== 'none' && me.mark !== P.mark && me.mark !== Q.mark : id !== 'tint' && (me[id] > Math.max(P[id], Q[id]) + 0.5 || me[id] < Math.min(P[id], Q[id]) - 0.5)));
+  out.mut = GENES.map((g) => g.id).filter((id) => mut.has(id) && (id === 'mark' ? me.mark !== 'none' && me.mark !== P.mark && me.mark !== Q.mark : id !== 'tint' && (me[id] > Math.max(P[id], Q[id]) + 0.5 || me[id] < Math.min(P[id], Q[id]) - 0.5)));
   return out;
 }
 
@@ -147,7 +147,7 @@ export function normalizeGenes(v, speciesId, id) {
 }
 
 /** What can be told about a look: words for more and for less, and from how much on it is worth saying. */
-const LOOKS = {
+export const LOOKS = {
   size: ['extra big', 'extra small', 10], eye: ['big eyes', 'small eyes', 10],
   finSize: ['long fins', 'short fins', 18], tailSize: ['big tail', 'small tail', 18],
   shape: ['slim', 'round', 7], light: ['bright', 'deep-coloured', 6],
@@ -162,7 +162,7 @@ const HIDDEN = {
   belly: ['moonDisc', 'starlightRay', 'leafyDrifter', 'crystalFinling', 'jellyBell', 'glassAngel', 'paddleTurtle', 'thornyLionet', 'paintboxDragonet'],
 };
 export const showsLook = (speciesId, id) => !HIDDEN[id]?.includes(SPECIES_BY_ID[speciesId]?.art);
-const COUNT = ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+export const COUNT = ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 /** Number of stripes, 2 to 8. */
 export const stripeCount = (T) => Math.max(2, Math.min(8, Math.round(5 + T.many * 0.3)));
 /** The marking in words; `colour` is the colour that shows on this fish (geneArt.js: markColour). */

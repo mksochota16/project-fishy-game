@@ -1109,3 +1109,24 @@ body.camera canvas { cursor: crosshair; }
 @media (max-width: 700px) { .nav, .tools { gap: 4px; } .tool-btn { width: 57px; } .tool-icon { width: 32px; height: 32px; } .tool-label { font-size: 10.5px; } }
 @media (max-width: 610px) { .nav, .tools { gap: 3px; } .tool-btn { width: 49px; border-radius: 15px; } .tool-icon { width: 28px; height: 28px; } .tool-label { font-size: 9px; } }
 .fp-star { width: 28px; height: 28px; padding: 4px; }
+
+/* ---------- customer orders ---------- */
+.or-card { position: relative; display: flex; gap: 10px; padding: 10px; margin-bottom: 8px; border-radius: 18px; background: #eefafd; border: 2px solid transparent; }
+.or-card.ready { border-color: #6cc65a; } .or-card.dream { background: #fff4cf; } .or-face { width: 64px; height: 72px; border-radius: 16px; flex: none; }
+.or-main { flex: 1; min-width: 0; } .or-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-right: 74px; } .or-head > b { font-size: 15px; }
+.or-head .fh { width: 13px; height: 13px; } .or-dream { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 900; color: #a06a00; } .or-dream svg { width: 14px; height: 14px; }
+.or-ask { margin: 2px 74px 6px 0; font-size: 13px; color: #4b6f82; } .or-wants { display: flex; flex-wrap: wrap; gap: 5px; }
+.or-wants span { font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1.5px #b9dfea; } .or-wants span.ok { background: #dff5d8; box-shadow: inset 0 0 0 1.5px #6cc65a; } .or-wants i { font-style: normal; color: #2e8b3a; margin-right: 4px; }
+.or-pay { margin: 7px 0 5px; font-size: 13px; font-weight: 700; } .or-pay small { color: #4b6f82; } .or-pay .price, .or-give .price { vertical-align: middle; } .or-pay .price svg { width: 15px; height: 15px; }
+.or-fish { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .or-near { color: #4b6f82; font-weight: 700; font-size: 12px; }
+.or-give { display: grid; justify-items: center; padding: 4px 8px 5px; border: 0; border-radius: 13px; background: #6cc65a; color: #fff; font: inherit; font-size: 12px; box-shadow: 0 3px 0 #3f9a33; cursor: pointer; max-width: 104px; } .or-give canvas { width: 66px; height: 44px; border-radius: 9px; background: #e6f8fc; }
+.or-give b { max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .or-give small { display: flex; gap: 4px; font-weight: 800; } .or-give .price svg { width: 13px; height: 13px; } .or-give.near { background: #fff; color: var(--ink); box-shadow: 0 2px 0 rgba(14, 111, 140, .28); } .or-give.near small { color: #4b6f82; }
+.or-swap { position: absolute; top: 8px; right: 8px; font-size: 12px; padding: 5px 9px; } .or-title { margin: 12px 0 6px; font-size: 15px; font-weight: 900; }
+.or-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; } .or-person { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 8px 6px; border-radius: 16px; background: #eefafd; text-align: center; font-size: 12.5px; }
+.or-person .or-face { width: 58px; height: 66px; } .or-person small { font-size: 11px; font-weight: 700; color: #4b6f82; line-height: 1.25; } .or-person .fh { width: 14px; height: 14px; } .or-gift { display: grid; justify-items: center; } .or-gift canvas { width: 34px; height: 34px; }
+.or-mail { display: grid; gap: 6px; padding-bottom: 6px; } .or-letter { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border: 0; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1.5px #d6ecf3; font: inherit; color: var(--ink); text-align: left; cursor: pointer; } .or-letter.new { background: #fff4cf; box-shadow: inset 0 0 0 2px var(--orange); }
+.or-letter canvas { width: 54px; height: 36px; flex: none; } .or-letter span { display: grid; min-width: 0; font-size: 13px; } .or-letter small { color: #4b6f82; font-weight: 600; font-size: 12.5px; }
+.or-open canvas { width: 100%; border-radius: 14px; display: block; } .or-open p { margin: 8px 0 0; font-size: 15px; font-weight: 700; } .or-sign { text-align: right; color: #4b6f82; }
+.or-pics { display: flex; justify-content: center; align-items: center; gap: 14px; } .or-pics canvas:first-child { width: 120px; height: 80px; border-radius: 14px; background: #d3f1f8; }
+.play-panel .seg.tabs button { padding: 4px 9px; font-size: 13px; }
+@media (max-width: 700px) { .play-panel .seg.tabs button { padding: 4px 7px; font-size: 12.5px; } }

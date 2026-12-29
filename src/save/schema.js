@@ -27,6 +27,7 @@ import { SAND_Y } from '../render/background.js';
 import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
 import { defaultTankName } from '../sim/tanks.js';
 import { GRACE_LONG } from '../sim/company.js';
+import { normalizeOrders } from '../sim/orders.js';
 import { normalizeFamily, normalizeRecords, syncFamily } from '../sim/family.js';
 
 export const SAVE_FORMAT = 'fishy-lagoon-save';
@@ -65,7 +66,7 @@ export function newGameState(now = Date.now()) {
     decorStore: {},
     foods: {},
     achievements: {},
-    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0, tricks: 0, crabbed: 0, matched: 0, treated: 0, mythic: 0, contests: 0, wins: 0, tasks: 0, visitors: 0, hybrid: 0, caught: 0, races: 0, raceWins: 0, snaps: 0, reefs: 0, trips: 0, toys: 0, leaps: 0, eaten: 0 },
+    stats: { fed: 0, bought: 0, bred: 0, collected: 0, sold: 0, earned: 0, grown: 0, hatched: 0, shiny: 0, legendary: 0, maxFish: 1, games: 0, cleaned: 0, petted: 0, tricks: 0, crabbed: 0, matched: 0, treated: 0, mythic: 0, contests: 0, wins: 0, tasks: 0, visitors: 0, hybrid: 0, caught: 0, races: 0, raceWins: 0, snaps: 0, reefs: 0, trips: 0, toys: 0, leaps: 0, eaten: 0, orders: 0 },
     games: {},
     helpers: {},
     medicine: 0,
@@ -85,6 +86,7 @@ export function newGameState(now = Date.now()) {
     contests: {},
     family: {},
     records: {},
+    orders: null,
     colorPotion: 0,
     spaAt: 0,
     shinies: [],
@@ -394,6 +396,7 @@ export function normalize(data) {
     medals: normalizeMedals(data.medals),
     contests: normalizeContests(data.contests),
     family: normalizeFamily(data.family),
+    orders: normalizeOrders(data.orders),
     records: normalizeRecords(data.records),
     colorPotion: Math.floor(num(data.colorPotion, 0, 0, 99)),
     spaAt: num(data.spaAt, 0, 0),

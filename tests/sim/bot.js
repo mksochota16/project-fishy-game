@@ -22,6 +22,7 @@ import { recordPearl } from '../../src/minigames/manager.js';
 import { dayKey } from '../../src/sim/daily.js';
 import { giveLesson, giveTreat, spaDay, lessonPrice, treatPrice } from '../../src/data/care.js';
 import { feed } from '../../src/sim/fish.js';
+import { candidates, payFor } from '../../src/sim/orders.js';
 import { canPair } from '../../src/sim/breeding.js';
 import { addFun, addFriendship } from '../../src/sim/happiness.js';
 import { CONTESTS, TIERS, contestRecord, cannotEnter, cooldownLeft } from '../../src/sim/contests.js';
@@ -42,7 +43,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   const R = {
     levels: [{ level: 1, h: 0, day: 0, coins: st.player.coins, pearls: st.player.pearls }],
     buys: [], pearlWait: 0, maxPearlWait: 0, coinWait: 0, maxCoinWait: 0,
-    games: 0, contests: 0, wins: 0, sold: 0, care: 0, recordPearls: 0,
+    games: 0, contests: 0, wins: 0, sold: 0, care: 0, recordPearls: 0, orders: 0, orderCoins: 0, orderExtra: 0, dreams: 0,
   };
   let play = 0; // play seconds
   let t = 0;
@@ -148,6 +149,15 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
         if (a.sex === 'm' && !canPair(a, b)) { game.breeding.beginCourtship(a, b); break outer; }
       }
     }
+    // customers: hand over a fitting fish, but keep a pair of each species
+    for (const o of [...(st.orders?.list || []), st.orders?.dream]) {
+      if (!o) continue;
+      const f = candidates(st, o).fits.find((x) => st.fish.includes(x) && st.fish.filter((y) => y.speciesId === x.speciesId).length > 2);
+      if (!f) continue;
+      const pay = payFor(o, f), plain = fishSaleValue(f);
+      if (game.orders.deliver(o.id, f)) { R.orders++; R.orderCoins += pay.coins; R.orderExtra += pay.coins - plain.coins; if (o.dream) R.dreams++; }
+    }
+    if (st.orders?.list.length && !game.orders.swapLeft()) { const o = st.orders.list.find((x) => x.want[0].k === 'sp' && !st.fish.some((f) => f.speciesId === x.want[0].v)); if (o) game.orders.swap(o.id); }
     // keep the tank from overflowing: sell the cheapest fish (keep a pair of each species)
     while (st.fish.length > cap) {
       const sorted = [...st.fish].sort((a, b) => fishSaleValue(a).coins - fishSaleValue(b).coins);
@@ -229,7 +239,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   }
   R.final = { h: +(play / 3600).toFixed(1), days: dayN + 1, level: st.player.level, coins: st.player.coins, pearls: st.player.pearls,
     fish: st.fish.length, discovered: st.discovered.length, themes: st.themesOwned.length, helpers: Object.values(st.helpers).filter((h) => h.tier > 0).length,
-    decor: st.decor.length, caps: { ...st.upgrades }, care: R.care, coinsEarned: st.stats.earned, recordPearls: R.recordPearls };
+    decor: st.decor.length, caps: { ...st.upgrades }, care: R.care, coinsEarned: st.stats.earned, recordPearls: R.recordPearls, orders: R.orders, orderCoins: R.orderCoins, orderExtra: R.orderExtra, dreams: R.dreams };
   return R;
 }
 

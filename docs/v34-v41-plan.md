@@ -6,7 +6,7 @@ The user asked what else to add or improve. Many tanks and fast breeding give lo
 | Version | Content |
 |---|---|
 | 34 (done) | Fish manager and family tree |
-| 35 | Customer orders |
+| 35 (done) | Customer orders |
 | 36 | Life in special tanks |
 | 37 | Fishing pond: deep-line fishing |
 | 38 | Shipwreck: explore the ship |
