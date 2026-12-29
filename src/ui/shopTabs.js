@@ -330,7 +330,7 @@ export function renderTankTab(panel) {
     li.className = 'item-row';
     li.innerHTML = `<span class="item-icon icon-box">${ICONS.tank}</span>
       <div class="item-info"><b>Buy a new tank</b><small></small></div><div class="item-actions item-actions-col"></div>`;
-    li.querySelector('small').textContent = `Tank ${offer.index + 1}: room for ${FISH_CAP_STEPS[0]} fish to start, up to ${FISH_CAP_STEPS[FISH_CAP_STEPS.length - 1]}.`;
+    li.querySelector('small').textContent = `Tank ${offer.index + 1}: room for ${FISH_CAP_STEPS[0]} fish to start, up to ${FISH_CAP_STEPS[FISH_CAP_STEPS.length - 1]}. Each new tank costs more than the last.`;
     liveButton(panel, li.querySelector('.item-actions'), () => {
       const o = tank.nextTank();
       if (!o) return { done: 'Bought' };

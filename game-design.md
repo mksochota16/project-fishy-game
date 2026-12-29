@@ -384,7 +384,7 @@ Eight new activities, all available from level 1 (existing unlock levels are unc
 
 ### Tanks and pace
 - Every size step of a tank holds twice as many fish: 10, 14, 18, 24, 30.
-- A new tank costs 1,000 coins. There is no limit on how many, and no level is needed.
+- The first new tank costs 1,000 coins (later ones cost more, see v46). There is no limit on how many, and no level is needed.
 - XP needed per level is about 2.6 times higher, because twice the fish bring twice the XP. The whole game stays about 30 h (checked with `tests/economy-sim.html`).
 
 ### Saves
@@ -587,3 +587,6 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 ## Fish panel order and the update button (December 2026, v45)
 - **Fish panel:** the name comes first, then species and rarity, then the picture with speed, agility and stamina next to it. None of that scrolls. Below it: warnings (illness, wrong home), hunger, health, happiness, growth, and then the rest.
 - **"Check for updates"** in Settings compares `src/version.js` on the website with the running version. "Update now" saves, lets the new service worker take over and reloads. Without a successful save it doesn't reload. It is hidden in the Android app, whose files are built in. The automatic update stays.
+
+## Tank prices (December 2026, v46)
+- **Each new tank costs more than the last** (`tankPrice` in `src/sim/tanks.js`): 1,000 coins for the 2nd, 1.5 times more for each up to the 5th (3,400), double for each of the 6th to 8th (27,000), then 1.1 times more for each. The 10th costs 32,650 and the 20th 84,750. A flatter curve was tested first: from level 25 a tank then took only 2 to 5 minutes of saving. Tanks already owned count. No limit and no level, as before.

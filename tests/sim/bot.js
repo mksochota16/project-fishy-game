@@ -243,7 +243,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
       }
       if (st.player.level > lastLevel) {
         lastLevel = st.player.level;
-        R.levels.push({ level: lastLevel, h: +(play / 3600).toFixed(2), day: dayN + 1, coins: st.player.coins, pearls: st.player.pearls, fish: st.fish.length });
+        R.levels.push({ level: lastLevel, h: +(play / 3600).toFixed(2), day: dayN + 1, coins: st.player.coins, pearls: st.player.pearls, fish: st.fish.length, earned: st.stats.earned, tanks: st.tanks?.length || 1 });
         log(`level ${lastLevel} at ${(play / 3600).toFixed(1)} h (day ${dayN + 1})`);
       }
     }
@@ -251,7 +251,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   }
   R.final = { h: +(play / 3600).toFixed(1), days: dayN + 1, level: st.player.level, coins: st.player.coins, pearls: st.player.pearls,
     fish: st.fish.length, discovered: st.discovered.length, themes: st.themesOwned.length, helpers: Object.values(st.helpers).filter((h) => h.tier > 0).length,
-    decor: st.decor.length, caps: { ...st.upgrades }, care: R.care, coinsEarned: st.stats.earned, recordPearls: R.recordPearls, orders: R.orders, orderCoins: R.orderCoins, orderExtra: R.orderExtra, dreams: R.dreams, bred: st.stats.bred, maxCourting: R.maxCourting, why: R.courtingWhy };
+    decor: st.decor.length, caps: { ...st.upgrades }, tanks: st.tanks?.length || 1, care: R.care, coinsEarned: st.stats.earned, recordPearls: R.recordPearls, orders: R.orders, orderCoins: R.orderCoins, orderExtra: R.orderExtra, dreams: R.dreams, bred: st.stats.bred, maxCourting: R.maxCourting, why: R.courtingWhy };
   return R;
 }
 

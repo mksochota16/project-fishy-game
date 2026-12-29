@@ -63,7 +63,7 @@ import { Tutorial } from '../src/ui/tutorial.js';
 import { emptyTank, allFish, swapTank, addTank, moveFishTo, tankCount, tankFishCap, splitIntoTanks } from '../src/sim/tanks.js';
 import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from '../src/data/economy.js';
 import { recordPearl, payout } from '../src/minigames/manager.js';
-import { nextTankOffer } from '../src/sim/tanks.js';
+import { nextTankOffer, tankPrice } from '../src/sim/tanks.js';
 import { isPerfect } from '../src/minigames/bubblePop.js';
 import { MOVES } from '../src/minigames/fishSays.js';
 import { SPOT_NOTES, Sound } from '../src/audio/sound.js';
@@ -1105,7 +1105,7 @@ test('tanks: moving fish respects room; there is no tank limit', () => {
   assert(moveFishTo(st, st.fish[0], 1) !== null, 'full tank refuses');
   for (let i = 0; i < 20; i++) assert(addTank(st) === i + 2, 'another tank');
   const offer = nextTankOffer(st);
-  assert(offer.coins === 1000 && !offer.pearls, 'always 1,000 coins');
+  assert(offer.coins === tankPrice(22) && offer.coins > 84750 && !offer.pearls, 'dearer, but no limit');
   swapTank(st, 21);
   const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
   assert(tankCount(back) === 22 && back.activeTank === 21, 'all 22 tanks survive saving');
@@ -2254,6 +2254,16 @@ test('pay: games and trips give 85%, everything else is unchanged', () => {
   const G2 = startGame(SharkEscape); G2.coins = 40; G2.payK = 0.5; assert(G2.extraRewards()[0].includes(' 17 of the coins'), 'the card tells what was paid');
 });
 
+test('tanks: each costs more than the last, steepest from the 6th to the 8th', () => {
+  const prices = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(tankPrice);
+  assert(prices.join() === '1000,1500,2250,3400,6750,13500,27000,29700,32650' && tankPrice(14) === 52600 && tankPrice(19) === 84750, prices.join());
+  for (let n = 2; n < 80; n++) assert(tankPrice(n) > tankPrice(n - 1), `tank ${n + 1}`);
+  const st = newGameState(), said = [], t = new Tank(Object.assign(fakeGame(st), { toasts: { show: (x) => said.push(x) } }));
+  st.player.coins = 2499;
+  assert(t.buyTank() && st.player.coins === 1499 && !t.buyTank() && st.player.coins === 1499 && st.tanks.length === 2, 'one coin short');
+  st.player.coins = 1500; assert(t.buyTank() && st.player.coins === 0 && st.tanks.length === 3, 'the 3rd costs 1,500');
+});
+
 test('tanks: any level can buy one', () => {
   const st = newGameState();
   assert(st.player.level === 1 && !nextTankOffer(st).level, 'no level needed');
@@ -2508,6 +2518,8 @@ test('water: warnings offer to change the tank or buy an equipped one, and never
   assert(!refit(st, buy('lava_snapper'), 0) && harmedBy(st, 0, defaultEnv())[0] === st.fish[1], 'the frost finner keeps its ice');
   const c = st.player.coins; p = buyWithCare(g, 'gulper_ghost', null); press(/right equipment \(3,000 coins\)/); await p; clear();
   assert(st.tanks[1].env.light === 'dark' && st.tanks[1].env.depth === 'deep' && st.tanks[1].fish.length === 1 && st.player.coins === c - 3000 - 1900, 'equipped tank');
+  const c3 = st.player.coins; p = buyWithCare(g, 'gulper_ghost', null); press(/right equipment \(3,500 coins\)/); await p; clear();
+  assert(st.tanks.length === 3 && st.player.coins === c3 - 3500 - 1900, 'the 3rd tank costs 1,500, shown and paid'); st.tanks.pop();
   assert(betterTank(st, buy('gulper_ghost')) === 1 && betterTank(st, buy('glimmer_squid')) === 1 && betterTank(st, buy('river_racer')) === -1, 'finds it again');
   await buyWithCare(g, 'snow_crab_hopper', null); clear(); assert(st.fish.length === 3, 'no question when the tank is right');
   p = moveWithCare(g, st.fish[1], 1); press(/anyway/); assert(await p === true && st.tanks[1].fish.length === 2, 'moved anyway'); clear();

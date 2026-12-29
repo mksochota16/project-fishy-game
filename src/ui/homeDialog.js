@@ -3,7 +3,7 @@ import { alertDialog, choiceDialog } from './dialogs.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { joinRisks, wrongHome, nameList, betterTank, friendNames, envNeeds, refit } from '../sim/company.js';
 import { ENV_LEVEL, envFor, envWords, envMissing } from '../data/environment.js';
-import { activeIndex, activeName, TANK_PRICE } from '../sim/tanks.js';
+import { activeIndex, activeName, nextTankOffer } from '../sim/tanks.js';
 
 const money = (n) => `${n.toLocaleString('en')} coins`;
 
@@ -21,9 +21,9 @@ export async function askHome(game, who, i, cost = 0) {
   if (sp.friends) p(`Gets along with its own kind, ${friendNames(sp).join(', ')}.`, 'note');
   const choices = [], other = betterTank(st, who, i);
   if (other >= 0) choices.push({ label: `Put it in ${st.tanks[other].name}`, value: other, tone: 'primary' });
-  const fit = refit(st, who, i), want = envNeeds(sp), whole = TANK_PRICE.coins + envFor(want).price;
+  const fit = refit(st, who, i), want = envNeeds(sp), tank = nextTankOffer(st).coins, whole = tank + envFor(want).price;
   if (fit && st.player.coins >= cost + fit.price) choices.push({ label: `Give ${i === activeIndex(st) ? 'this tank' : st.tanks[i].name} ${envWords(envMissing(want, i === activeIndex(st) ? st.env : st.tanks[i].env))}${fit.price ? ` (${money(fit.price)})` : ''}`, value: 'refit', tone: other >= 0 ? 'ghost' : 'primary' });
-  if (st.player.coins >= cost + whole) choices.push({ label: `${whole > TANK_PRICE.coins ? 'Buy a new tank with the right equipment' : 'Buy a new tank for it'} (${money(whole)})`, value: 'new', tone: other >= 0 || fit ? 'ghost' : 'primary' });
+  if (st.player.coins >= cost + whole) choices.push({ label: `${whole > tank ? 'Buy a new tank with the right equipment' : 'Buy a new tank for it'} (${money(whole)})`, value: 'new', tone: other >= 0 || fit ? 'ghost' : 'primary' });
   choices.push({ label: i === activeIndex(st) ? 'Put it here anyway' : `Put it in ${st.tanks[i].name} anyway`, value: i, tone: 'danger' }, { label: 'Cancel', value: null });
   return choiceDialog({ title: `Is this a good home for ${who.name || `the ${sp.name}`}?`, body, choices });
 }
@@ -34,7 +34,7 @@ function settle(game, who, i, to) {
   if (to === 'refit') { const plan = refit(st, who, i); return plan && game.tank.applyEnv(plan, i) ? i : -1; }
   if (to !== 'new') return to;
   const plan = envFor(want);
-  if (game.tank.cannotAfford({ coins: TANK_PRICE.coins + plan.price }) || !game.tank.buyTank()) return -1;
+  if (game.tank.cannotAfford({ coins: nextTankOffer(st).coins + plan.price }) || !game.tank.buyTank()) return -1;
   const n = st.tanks.length - 1;
   return game.tank.applyEnv(plan, n) ? n : -1;
 }

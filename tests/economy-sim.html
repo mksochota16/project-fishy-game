@@ -53,6 +53,7 @@ setTimeout(() => {
   out.innerHTML = '<h2>Levels</h2>' + table(R.levels.filter((x, i) => x.level % 5 === 0 || x.level <= 3 || i === R.levels.length - 1), ['level', 'h', 'day', 'coins', 'pearls', 'fish']) +
     '<h2>Fish income (one adult, per hour of play)</h2>' + table(inc, ['id', 'price', 'pearlsPrice', 'kind', 'every', 'coinsH', 'pearlsH', 'payback', 'growthH']) +
     '<h2>Purchases</h2>' + table(R.buys, ['h', 'day', 'what']);
+  window.__sim = { R, inc };
   window.__simDone = true;
 }, 50);
 </script>

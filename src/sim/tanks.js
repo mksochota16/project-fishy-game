@@ -16,8 +16,11 @@ import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from '../data/economy.js';
 /** Contents that belong to one tank. */
 export const TANK_KEYS = ['fish', 'decor', 'eggs', 'treasures', 'theme', 'cleanliness', 'env', 'dwell', 'helpers'];
 
-/** Every extra tank costs the same. Any level can buy one, and there is no limit on how many you own. */
-export const TANK_PRICE = { coins: 1000 };
+/**
+ * Price of the next tank when you own `owned`: 1,000 coins for the 2nd, 1.5 times more each up to the 5th,
+ * double each for the 6th to 8th, then 1.1 times more each. Any level can buy one, and there is no limit on how many you own.
+ */
+export const tankPrice = (owned) => Math.round(1000 * 1.5 ** Math.min(owned - 1, 3) * 2 ** Math.min(Math.max(0, owned - 4), 3) * 1.1 ** Math.max(0, owned - 7) / 50) * 50;
 
 export const defaultTankName = (i) => `Tank ${i + 1}`;
 
@@ -62,7 +65,7 @@ export function tankUsed(state, i) {
 export const tankFull = (state, i) => tankUsed(state, i) >= tankFishCap(state, i);
 
 /** The next tank for sale. */
-export const nextTankOffer = (state) => ({ index: tankCount(state), ...TANK_PRICE });
+export const nextTankOffer = (state) => ({ index: tankCount(state), coins: tankPrice(tankCount(state)) });
 
 /** Move the on-screen contents into record `rec` (used when leaving a tank). */
 function stash(state, rec, now) {
