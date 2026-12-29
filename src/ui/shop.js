@@ -109,7 +109,8 @@ export class ShopPanel extends SidePanel {
     const grid = document.createElement('div');
     grid.className = 'tile-grid';
     let special = false;
-    for (const sp of SPECIES.filter((s) => !s.breedingOnly)) {
+    const forSale = SPECIES.filter((s) => !s.breedingOnly);
+    for (const sp of [...forSale.filter((s) => !s.picky), ...forSale.filter((s) => s.picky).sort((a, b) => a.unlockLevel - b.unlockLevel)]) {
       if (sp.picky && !special) {
         special = true;
         const h = document.createElement('div');

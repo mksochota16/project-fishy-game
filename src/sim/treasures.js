@@ -12,7 +12,7 @@ import { SAND_Y } from '../render/background.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { treasureValue, treasureCapTotal, treasureCapFish } from '../data/economy.js';
 import { newId } from './fish.js';
-import { doubleTreasure, wrongHome } from './company.js';
+import { doubleTreasure, ailing } from './company.js';
 import { treasureIntervalFactor, treasureUpgradeChance } from './happiness.js';
 import { friendLevel } from '../data/traits.js';
 
@@ -22,7 +22,7 @@ const UPGRADE = { coin: 'shell', shell: 'glowstone', glowstone: 'gem', gem: 'gol
 const intervalMs = (sp, f) => sp.treasure.everyMin * 60000 * (f ? treasureIntervalFactor(f) : 1);
 
 export function canProduce(f, state = null) {
-  return !(state && wrongHome(f, state)) && f.growth >= 1 && f.health >= 70 && f.hunger < 100 && f.illness?.id !== 'hiccups';
+  return !(state && ailing(f, state)) && f.growth >= 1 && f.health >= 70 && f.hunger < 100 && f.illness?.id !== 'hiccups';
 }
 
 function restY() { return SAND_Y + rand(6, 46); }

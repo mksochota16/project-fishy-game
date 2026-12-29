@@ -10,7 +10,7 @@ import { babyEaters, nameList } from './company.js';
 import { rand, randInt, pick, chance } from '../core/rng.js';
 import { TAU, clamp } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
-import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
+import { SPECIES, SPECIES_BY_ID, isDemanding } from '../data/species.js';
 import { DECOR_ITEMS } from '../data/decor.js';
 import { createMotion } from './behaviour.js';
 import { createFish, fishSize, drawSize, newId } from './fish.js';
@@ -73,7 +73,7 @@ export class VisitorSystem {
       this.active = { id, x: rand(W * 0.2, W * 0.8), y: -60, vy: 0, t: 0, landed: false, open: 0 };
       g.toasts.show('A treasure chest is drifting down! Tap it when it lands.', { icon: 'chest', ms: 4000 });
     } else if (id === 'school') {
-      const pool = SPECIES.filter((s) => !s.breedingOnly && !s.picky && s.adultSize <= 1.1 && s.unlockLevel <= lvl + 8 && !['bottom', 'cave', 'upright', 'jelly'].includes(s.swim));
+      const pool = SPECIES.filter((s) => !s.breedingOnly && !isDemanding(s) && s.adultSize <= 1.1 && s.unlockLevel <= lvl + 8 && !['bottom', 'cave', 'upright', 'jelly'].includes(s.swim));
       const sp = pick(pool);
       const dir = chance(0.5) ? 1 : -1;
       const n = randInt(6, 9), y0 = rand(220, 480);
@@ -92,7 +92,7 @@ export class VisitorSystem {
       this.active = { id, t: 0, dur: 25, bubbles: [] };
       g.toasts.show('Bubble storm! Pop the golden bubbles.', { icon: 'sparkle', ms: 3500 });
     } else if (id === 'baby') {
-      const pool = SPECIES.filter((s) => !s.breedingOnly && !s.picky && s.unlockLevel <= lvl && s.rarity !== 'rare');
+      const pool = SPECIES.filter((s) => !s.breedingOnly && !isDemanding(s) && s.unlockLevel <= lvl && s.rarity !== 'rare');
       const f = createFish(pick(pool).id, { growth: 0.06, takenNames: new Set(st.fish.map((x) => x.name)) });
       f.m = createMotion(W, drawSize(f));
       Object.assign(f.m, { x: -40, y: rand(300, 500), facing: 1, face: 1 });
@@ -311,7 +311,7 @@ export class VisitorSystem {
       }
     } else if (o.kind === 'egg' || o.kind === 'golden') {
       const lvl = st.player.level;
-      const pool = SPECIES.filter((s) => !s.breedingOnly && !s.picky && s.unlockLevel <= lvl + (o.kind === 'golden' ? 0 : 10));
+      const pool = SPECIES.filter((s) => !s.breedingOnly && !isDemanding(s) && s.unlockLevel <= lvl + (o.kind === 'golden' ? 0 : 10));
       const sp = pick(pool);
       st.eggs.push({ id: newId(), speciesId: sp.id, morph: randInt(0, 2), shiny: o.kind === 'golden' || chance(0.1), special: o.kind === 'golden', parentSpecies: sp.id, parents: [],
         xf: rand(0.15, 0.85), y: SAND_Y + rand(10, 34), progress: 0, hatchMin: sp.hatchMin });

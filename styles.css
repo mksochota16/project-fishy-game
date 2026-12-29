@@ -1041,5 +1041,9 @@ body.camera canvas { cursor: crosshair; }
 .env-row .seg { margin-left: 0; }
 .env-row .seg button { padding: 5px 10px; font-size: 13px; }
 .env-row .env-off { opacity: .45; }
+.env-who { flex: 1 0 100%; margin: 0; font-size: 12.5px; line-height: 1.35; color: #4b6f82; }
+.env-who b { color: var(--lagoon-deep); }
+.home-news { margin: 8px 0; padding-left: 20px; }
+.home-news li { margin: 4px 0; }
 .env-gear { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .env-gear > div { display: flex; flex-direction: column; align-items: center; }

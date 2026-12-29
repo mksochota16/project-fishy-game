@@ -26,6 +26,7 @@ import { THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
 import { SAND_Y } from '../render/background.js';
 import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
 import { defaultTankName } from '../sim/tanks.js';
+import { GRACE_LONG } from '../sim/company.js';
 
 export const SAVE_FORMAT = 'fishy-lagoon-save';
 export const SAVE_VERSION = 3;
@@ -33,7 +34,7 @@ export const SAVE_VERSION = 3;
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'morph', 'shiny', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
   'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil',
-  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats', 'bests', 'plays', 'origin', 'genes', 'kin'];
+  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats', 'bests', 'plays', 'origin', 'genes', 'kin', 'grace'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
 export function newGameState(now = Date.now()) {
@@ -84,7 +85,7 @@ export function newGameState(now = Date.now()) {
     colorPotion: 0,
     spaAt: 0,
     shinies: [],
-    flags: {},
+    flags: { needs33: 1 },
     settings: { sound: true, music: true, autoFeed: true, alwaysDay: false },
     meta: { lastExportAt: null, backupNagAt: 0, installNagAt: 0 },
   };
@@ -209,6 +210,7 @@ function normalizeTank(data, warnings) {
       boostUntil: num(f.boostUntil, 0, 0),
       loveUntil: num(f.loveUntil, 0, 0),
       growUntil: num(f.growUntil, 0, 0),
+      grace: num(f.grace, 0, 0, GRACE_LONG),
       personality: PERSONALITIES[f.personality] ? f.personality : d.personality,
       likes: Array.isArray(f.likes)
         ? f.likes.filter((l) => l && ((l.kind === 'decor' && DECOR_ART[l.id]) || (l.kind === 'food' && LIKE_FOODS.includes(l.id)))).slice(0, 2)
@@ -399,11 +401,18 @@ export function normalize(data) {
     discovered: Array.isArray(data.discovered) ? data.discovered.filter((id) => SPECIES_BY_ID[id]) : [],
     stats: Object.fromEntries(Object.keys(base.stats).map((k) => [k, Math.floor(num(data.stats?.[k], base.stats[k], 0))])),
     shinies: Array.isArray(data.shinies) ? data.shinies.filter((id) => SPECIES_BY_ID[id]) : [],
-    flags: data.flags && typeof data.flags === 'object' ? data.flags : {},
+    flags: data.flags && typeof data.flags === 'object' ? { ...data.flags } : {},
     settings: { ...base.settings, ...(data.settings || {}) },
     meta: { ...base.meta, ...(data.meta || {}) },
   };
   normalizeTanks(data, state, warnings);
+  if (!state.flags.needs33) {
+    // eight older species got strict needs in v33: whoever is already owned gets extra time, once
+    state.flags.needs33 = 1;
+    const old = allFishOf(state).filter((f) => SPECIES_BY_ID[f.speciesId].needs && !SPECIES_BY_ID[f.speciesId].picky);
+    for (const f of old) f.grace = GRACE_LONG;
+    if (old.length) state.flags.needsNews = true;
+  }
   for (const f of allFishOf(state)) if (!state.discovered.includes(f.speciesId)) state.discovered.push(f.speciesId);
   rebuildDex(state); // fills in records for saves from before the Fishdex
   return { state, warnings };

@@ -12,7 +12,7 @@ import { clamp, TAU } from '../core/util.js';
 import { WORLD_H } from '../render/background.js';
 import { drawFishAt, drawPopText } from '../render/minigameArt.js';
 import { drawTreasure } from '../sim/treasures.js';
-import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
+import { SPECIES, SPECIES_BY_ID, isDemanding } from '../data/species.js';
 import { DECOR_ITEMS, DECOR_BY_TYPE } from '../data/decor.js';
 import { TREASURES } from '../data/economy.js';
 import { choiceDialog } from '../ui/dialogs.js';
@@ -41,7 +41,7 @@ const JUNK = [
 
 /** Wild fish that can bite: common and uncommon shop species near the player's level. */
 export function catchPool(level) {
-  return SPECIES.filter((s) => !s.breed && !s.picky && (s.rarity === 'common' || s.rarity === 'uncommon') && s.unlockLevel <= level + 2);
+  return SPECIES.filter((s) => !s.breed && !isDemanding(s) && (s.rarity === 'common' || s.rarity === 'uncommon') && s.unlockLevel <= level + 2);
 }
 
 /** Roll one catch. `r` is a random number 0..1 for the table (tests pass their own). */

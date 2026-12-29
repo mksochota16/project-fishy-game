@@ -462,12 +462,31 @@ The plan for v31 and v32 is in `docs/v31-v32-plan.md`.
 - Rules live in `src/sim/company.js`.
 
 ## Tanks with their own water (December 2026, v32)
-- **Settings per tank** (Shop → Tank, from level 16): temperature (icy, cool, normal, warm), light (dark, dim, normal, bright), current (still, gentle, strong) and depth (shallow, deep). Every tank starts normal, normal, gentle, shallow.
+- **Settings per tank** (Shop → Tank, from level 15): temperature (icy, cool, normal, warm), light (dark, dim, normal, bright), current (still, gentle, strong) and depth (shallow, deep). Every tank starts normal, normal, gentle, shallow.
 - **Equipment** is bought once per tank: cooler 900, heater 900, light controls 500, current pump 700, pressure system 1,500 coins. After that, levels switch freely.
 - **What you see:** frost and ice floes, a golden shimmer, darkness where glowing fish light up, sunbeams, bending plants with fish facing the current, dark blue water with falling sea snow.
 - **Ordinary fish** are never harmed; icy, dark, strong and deep water each cost them 6 happiness.
 - **Seven new fish:** Sun Dancer (L18, warm and bright), Frost Finner (L20, icy), River Racer (L23, strong current), Glimmer Squid (L25, dark or dim), Lava Snapper (L28, warm), Snow Crab Hopper (L30, icy), Gulper Ghost (L36, dark and deep). The Fishdex now has 64 fish.
 - **Wrong water:** the fish gets sad, stops growing, breeding and giving treasure, and dies after 30 minutes of play, with a sign above it and messages at once, at 60% and at 30% health. It recovers when the water is right. Starring doesn't help. Tanks that aren't on screen are paused.
 - **Warnings** also offer to change the tank (when nobody there would be harmed) or to buy a tank with the right equipment. Changing a setting asks first when a fish living there needs it.
-- **Likes** (+6 happiness): Lantern Angler dim or dark, Velvet Manta deep, Snowdrift Angel cool or icy, Phoenix Wrasse warm.
+- **Likes** (+6 happiness): Celestial Manta and Deep Leviathan like deep water.
 - Data in `src/data/environment.js`, looks in `src/render/envArt.js`.
+
+## At least four fish for every need (December 2026, v33)
+| Need | Fish |
+|---|---|
+| Icy | Frost Finner, Snow Crab Hopper, Arctic Tuna (L26), Snowdrift Angel (cool is fine too) |
+| Warm | Sun Dancer (also bright), Lava Snapper, Pepper Loach (L22), Phoenix Wrasse |
+| Dark | Glimmer Squid and Lantern Angler (dim is fine too), Gulper Ghost and Abyss King (also deep) |
+| Bright | Sun Dancer (also warm), Mirror Scaler (L19), Painted Parrotfish (L29), Solar Sunfloat |
+| Strong current | River Racer, Zebra Glider, Torrent Flyer (L27), Storm Marlin (L33) |
+| Deep | Dumbo Drifter (L24), Velvet Manta, Gulper Ghost and Abyss King (also dark) |
+| Quiet, at most 6 fish | Ghost Glassfish, Leafy Drifter, Shy Jawfish (L20), Paper Nautilus (L31) |
+| Hunters | Razor Piranha, Silver Barracuda, Reef Shark, Sabre Pike (L30, eats fish under 80% of its size) |
+| Stingers | Volt Eel, Stone Stinger, Veil Stinger (L25, poison), Thunder Ray (L37, shocks) |
+
+- **Twelve new fish** (#065 to #076), and eight older species that became strict: Zebra Glider, Lantern Angler, Velvet Manta, Leafy Drifter, Snowdrift Angel, Phoenix Wrasse, Abyss King, Solar Sunfloat.
+- **Extra time:** fish of those eight species owned before v33 get two hours of play, in every tank, before a wrong home harms them. A message lists them once. Babies that hatch in the wrong tank get ten minutes. Bought fish get none. The time only runs in the tank on screen, and only while the tank is wrong. Warnings come at 30 and 10 minutes, and the fish panel shows what is left.
+- **Below level 15** equipment can't be bought, so special water harms nobody until then: the two hours start at level 15.
+- **Gifts** (lost babies, mystery eggs, pond) never bring a fish with needs.
+- **The Tank tab** lists which fish each setting suits. Drawings are in `src/render/fishArt5.js`.

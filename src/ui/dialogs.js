@@ -52,7 +52,7 @@ export function confirmDialog({ title, body = '', confirm = 'OK', cancel = 'Canc
     document.addEventListener('keydown', onKey);
     document.body.appendChild(overlay);
     setTimeout(() => overlay.classList.add('in'), 20);
-    ok.focus();
+    ok.focus({ preventScroll: true });
   });
 }
 
@@ -115,6 +115,6 @@ export function choiceDialog({ title, body = '', choices, dismiss = null }) {
     document.addEventListener('keydown', onKey);
     document.body.appendChild(overlay);
     setTimeout(() => overlay.classList.add('in'), 20);
-    last?.focus();
+    last?.focus({ preventScroll: true });
   });
 }

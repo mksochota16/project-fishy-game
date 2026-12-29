@@ -23,6 +23,7 @@ import { newId, formatDuration } from './fish.js';
 import { inherit, hasGenes, babyRange, birthNote, STAT_GENES } from './genes.js';
 import { matchingRecipes, isHybridPair, RARE_CHANCE } from './rareRules.js';
 import { activeIndex, defaultTankName } from './tanks.js';
+import { wrongHome, GRACE_BABY } from './company.js';
 import { choiceDialog } from '../ui/dialogs.js';
 
 export const BREED_MIN_HEALTH = 80;
@@ -372,6 +373,7 @@ export class BreedingSystem {
     st.eggs.splice(st.eggs.indexOf(e), 1);
     const x = e.xf * game.renderer.worldW;
     const f = game.spawn(e.speciesId, { growth: 0, hunger: 25, morph: e.morph || 0, shiny: !!e.shiny, parents: e.parents, genes: e.genes, kin: e.kin });
+    if (wrongHome(f, st)) f.grace = GRACE_BABY; // time to find it a better tank
     f.m.x = x;
     f.m.y = e.y - 30;
     f.m.ty = e.y - 200;

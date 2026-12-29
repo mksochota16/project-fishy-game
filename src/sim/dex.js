@@ -16,7 +16,8 @@ const byLevel = (a, b) => a.unlockLevel - b.unlockLevel || SPECIES.indexOf(a) - 
 export const DEX_ORDER = [
   ...SPECIES.filter((s) => !s.breedingOnly && !s.picky).sort(byLevel),
   ...SPECIES.filter((s) => s.breedingOnly),
-  ...SPECIES.filter((s) => s.picky).sort(byLevel),
+  ...SPECIES.filter((s) => s.picky && !s.since).sort(byLevel),
+  ...SPECIES.filter((s) => s.since).sort(byLevel),
 ];
 export const DEX_NO = Object.fromEntries(DEX_ORDER.map((s, i) => [s.id, i + 1]));
 export const dexNumber = (id) => (DEX_NO[id] ? `#${String(DEX_NO[id]).padStart(3, '0')}` : '???'); // secret species have no number

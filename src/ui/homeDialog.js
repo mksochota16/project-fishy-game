@@ -1,8 +1,8 @@
 /** Asks before a fish joins a tank where something would go wrong. */
 import { choiceDialog } from './dialogs.js';
 import { SPECIES_BY_ID } from '../data/species.js';
-import { joinRisks, betterTank, friendNames, envNeeds, refit } from '../sim/company.js';
-import { envFor, envWords, envMissing } from '../data/environment.js';
+import { joinRisks, wrongHome, nameList, betterTank, friendNames, envNeeds, refit } from '../sim/company.js';
+import { ENV_LEVEL, envFor, envWords, envMissing } from '../data/environment.js';
 import { activeIndex, TANK_PRICE } from '../sim/tanks.js';
 
 const money = (n) => `${n.toLocaleString('en')} coins`;
@@ -61,4 +61,37 @@ export async function moveWithCare(game, f, i) {
   if (n < 0) return false;
   game.moveFish(f, n);
   return true;
+}
+
+/** Fish that only just got strict needs (v33) and live in the wrong tank: ["Kiki (Zebra Glider) in Tank 1: needs a strong current"]. */
+export function homeNewsLines(st) {
+  const groups = new Map();
+  st.tanks.forEach((t, i) => {
+    const tank = i === activeIndex(st) ? st : t;
+    for (const f of tank.fish || []) {
+      const why = f.grace > 0 && wrongHome(f, tank);
+      if (!why) continue;
+      const key = `${i}|${f.speciesId}`;
+      if (!groups.has(key)) groups.set(key, { tank: t.name, sp: SPECIES_BY_ID[f.speciesId], why, fish: [] });
+      groups.get(key).fish.push(f);
+    }
+  });
+  return [...groups.values()].map((g) => `${nameList(g.fish)} (${g.sp.name}) in ${g.tank}: ${g.why[0].toLowerCase()}${g.why.slice(1)}`);
+}
+
+/** Shown once after the update that made eight older species strict. */
+export function tellHomeNews(game) {
+  const st = game.state;
+  if (!st?.flags.needsNews) return null;
+  delete st.flags.needsNews;
+  game.events.emit('save:request');
+  const lines = homeNewsLines(st);
+  if (!lines.length) return null;
+  const body = document.createElement('div'), add = (tag, text, to = body) => { const el = document.createElement(tag); el.textContent = text; to.appendChild(el); return el; };
+  add('p', 'Some fish can now only live in the right tank:');
+  const ul = add('ul', ''); ul.className = 'home-news';
+  lines.forEach((l) => add('li', l, ul));
+  add('p', st.player.level < ENV_LEVEL ? `Fish that need special water are safe until you reach level ${ENV_LEVEL}, when you can buy the equipment for it.`
+    : 'They have 2 hours of play before it harms them. Time only counts while you look at their tank. You can move them, or buy equipment for a tank in the Shop under Tank.');
+  return choiceDialog({ title: 'These fish need a new home', body, choices: [{ label: 'Got it', value: true, tone: 'primary' }] });
 }

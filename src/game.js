@@ -3,7 +3,7 @@
  * routes input, and connects simulation events to UI feedback.
  */
 import { EnvArt } from './render/envArt.js';
-import { CompanySystem, wrongHome } from './sim/company.js';
+import { CompanySystem, wrongHome, holdGrace, nameList } from './sim/company.js';
 import { Events } from './core/events.js';
 import { rand } from './core/rng.js';
 import { SAND_Y } from './render/background.js';
@@ -396,16 +396,37 @@ export class Game {
     });
   }
 
-  /** Tell the player when a fish suffers in this tank: at once, and at 60% and 30% health. */
-  warnHome(f, bad) {
-    const m = f.m;
-    m.badHome = bad;
-    if (!bad) { m.homeWarn = 0; return; }
-    const step = f.health < 30 ? 3 : f.health < 60 ? 2 : 1;
-    if (step <= (m.homeWarn || 0)) return;
-    m.homeWarn = step;
-    const how = ['', 'is not well in this tank', 'is getting weak in this tank', 'will die soon in this tank'][step];
-    this.toasts.show(`${f.name} ${how}. ${bad}.`, { icon: 'warn', tone: 'warn', ms: 6000 });
+  /**
+   * Notice when a fish suffers in this tank (at once, at 60% and at 30% health), or when
+   * its extra time runs out (30 and 10 minutes). Messages are collected in `news`,
+   * so fish with the same trouble share one.
+   */
+  warnHome(f, bad, news) {
+    const m = f.m, waiting = bad && f.grace > 0;
+    m.badHome = waiting ? null : bad;
+    if (!bad) { m.homeWarn = m.graceWarn = 0; return; }
+    let how;
+    if (waiting) {
+      const step = f.grace > 1800 ? 0 : f.grace > 600 ? 1 : 2;
+      if (step <= (m.graceWarn || 0)) return;
+      m.graceWarn = step;
+      how = `needs another home within ${Math.ceil(f.grace / 60)} minutes`;
+    } else {
+      const step = f.health < 30 ? 3 : f.health < 60 ? 2 : 1;
+      if (step <= (m.homeWarn || 0)) return;
+      m.homeWarn = step;
+      how = ['', 'is not well in this tank', 'is getting weak in this tank', 'will die soon in this tank'][step];
+    }
+    const key = `${how}|${bad}`;
+    if (!news.has(key)) news.set(key, { how, bad, fish: [] });
+    news.get(key).fish.push(f);
+  }
+
+  tellHome(news) {
+    for (const { how, bad, fish } of news.values()) {
+      const many = fish.length > 1, verb = many ? how.replace(/^needs/, 'need').replace(/^is /, 'are ') : how;
+      this.toasts.show(`${nameList(fish)} ${verb}. ${many ? bad.replace(/^Needs/, 'They need') : bad}.`, { icon: 'warn', tone: 'warn', ms: 6000 });
+    }
   }
 
   /** Take a fish out of the tank on screen. */
@@ -520,11 +541,14 @@ export class Game {
     const worldW = this.renderer.worldW;
     const foods = this.food.items;
 
+    const news = new Map();
     for (const f of [...this.state.fish]) {
       const bad = wrongHome(f, this.state);
+      if (bad) holdGrace(f, this.state);
       updateNeeds(f, simDt, this.events, !!bad);
-      if (f.m) this.warnHome(f, bad);
+      if (f.m) this.warnHome(f, bad, news);
     }
+    if (news.size) this.tellHome(news);
 
     for (const f of this.state.fish) {
       const m = f.m;

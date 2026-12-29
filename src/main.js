@@ -3,6 +3,7 @@
  * Boot order: claim the tab → open storage → load (or start a new game)
  * → apply time away → start autosave → run the loop.
  */
+import { tellHomeNews } from './ui/homeDialog.js';
 import { GEAR, normalizeEnv } from './data/environment.js';
 import { inherit } from './sim/genes.js';
 import { Clock } from './core/clock.js';
@@ -139,6 +140,11 @@ async function boot() {
       `Fish are now drawn twice as big, so they are easier to see. One tank holds fewer of them now, so your fish moved into ${given} tanks, free of charge. Nobody was left behind. Switch tanks with the arrows at the top of the screen.`,
       'Take a look'), 1500);
   }
+
+  // also after importing or restoring an older save
+  const homeNews = () => { if (game.state.flags.needsNews) setTimeout(() => tellHomeNews(game), 1500); };
+  homeNews();
+  game.events.on('state:loaded', homeNews);
 
   // after the save is loaded, so it never slows the first paint
   registerServiceWorker(params, {

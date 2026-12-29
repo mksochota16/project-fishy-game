@@ -7,9 +7,9 @@
  * happiness. CompanySystem at the bottom does the hunting, shocking and
  * poisoning, only in the tank on screen.
  */
-import { ENV, ENV_KEYS, envWords, envMissing, envFor, levelOf } from '../data/environment.js';
-import { SPECIES_BY_ID } from '../data/species.js';
-import { fishSize } from './fish.js';
+import { ENV, ENV_KEYS, ENV_LEVEL, envWords, envMissing, envFor, levelOf } from '../data/environment.js';
+import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
+import { fishSize, formatDuration } from './fish.js';
 import { traits } from './genes.js';
 import { tankCount, activeIndex, tankFull } from './tanks.js';
 import { rand } from '../core/rng.js';
@@ -52,6 +52,16 @@ export function wrongHome(f, state) {
   const miss = envMissing(envNeeds(spOf(f)), state.env);
   return miss ? `Needs ${envWords(miss)}` : null;
 }
+/** Extra time before a wrong home starts to harm: fish owned before they had needs (v33), and new babies. */
+export const GRACE_LONG = 7200, GRACE_BABY = 600;
+/** The same, but null while the fish still has extra time. */
+export const ailing = (f, state) => (f.grace > 0 ? null : wrongHome(f, state));
+/** Below ENV_LEVEL nobody can buy equipment, so a fish that needs special water keeps its extra time until then. */
+export function holdGrace(f, state) {
+  if (state.player.level < ENV_LEVEL && envMissing(envNeeds(spOf(f)), state.env)) f.grace = GRACE_LONG;
+}
+/** Species that need setting `key` to be `level`. */
+export const fansOf = (key, level) => SPECIES.filter((sp) => envNeeds(sp)[key]?.includes(level));
 const envNeedsOf = new Map();
 /** The water settings a species can't live without: { temp: ['icy'] } … or {}. */
 export function envNeeds(sp) {
@@ -80,6 +90,7 @@ export function companyFacts(fish) {
 /** Happiness from company: a list of { label, value }. `ctx` comes from tankContext. */
 export function wishParts(f, ctx) {
   const sp = spOf(f), n = ctx.company?.kinds[sp.art] || 1;
+  if (f.grace > 0 && (envMissing(envNeeds(sp), ctx.env) || ctx.fishCount > sp.needs?.maxFish)) return companyParts(sp, ctx, n);
   if (sp.needs?.maxFish && ctx.fishCount > sp.needs.maxFish) return [{ label: 'Far too busy here', value: -25 }];
   if (envMissing(envNeeds(sp), ctx.env)) return [{ label: 'Wrong water', value: -60 }];
   return [...waterParts(sp, ctx.env), ...companyParts(sp, ctx, n)];
@@ -119,7 +130,8 @@ export function homeLines(f, state) {
   const list = state.fish, sp = spOf(f), out = [], others = list.filter((o) => o !== f);
   const add = (text, tone) => out.push({ text, tone });
   const wrong = wrongHome(f, state);
-  if (wrong) add(wrong, 'bad'); else if (sp.needs) add('This tank suits it', 'good');
+  if (wrong && f.grace > 0) add(state.player?.level < ENV_LEVEL && envMissing(envNeeds(sp), state.env) ? `${wrong} from level ${ENV_LEVEL}` : `${wrong}. ${formatDuration(f.grace)} of play left`, 'warn');
+  else if (wrong) add(wrong, 'bad'); else if (sp.needs) add('This tank suits it', 'good');
   if (sp.hunts) {
     const now = others.filter((o) => canEat(f, o, list)), later = others.filter((o) => canEat(f, o, list, true));
     if (now.length) add(`Hunts ${nameList(now)}`, 'bad');

@@ -3,7 +3,7 @@
  * the tank (capacity upgrades, themes) and helpers.
  */
 import { ENV, ENV_KEYS, GEAR, ENV_LEVEL } from '../data/environment.js';
-import { harmedBy, nameList } from '../sim/company.js';
+import { harmedBy, fansOf, nameList } from '../sim/company.js';
 import { confirmDialog } from './dialogs.js';
 import { ICONS } from './icons.js';
 import { DECOR_ITEMS, DECOR_CATEGORIES, DECOR_BY_TYPE, decorRefund } from '../data/decor.js';
@@ -264,6 +264,18 @@ function envSection(panel, tanks) {
       const box = document.createElement('div');
       liveButton(panel, box, () => (st.env.gear.includes(id) ? { done: `${GEAR[id].name}: installed` } : { price: { coins: GEAR[id].price }, label: GEAR[id].name, reason: g.tank.cannotAfford({ coins: GEAR[id].price }, ENV_LEVEL) }), () => g.tank.buyGear(id));
       li.querySelector('.env-gear').appendChild(box);
+    }
+    // who each setting is for: fish you can buy or have met
+    const known = (sp) => (sp.breedingOnly ? st.discovered.includes(sp.id) : st.player.level >= sp.unlockLevel);
+    for (const l of e.levels) {
+      const fans = fansOf(key, l), names = fans.filter(known).map((sp) => sp.name), more = fans.length - names.length;
+      if (!fans.length) continue;
+      const p = document.createElement('p');
+      p.className = 'env-who';
+      p.innerHTML = '<b></b> <span></span>';
+      p.firstChild.textContent = `${l[0].toUpperCase()}${l.slice(1)}:`;
+      p.lastChild.textContent = names.length ? `${names.join(', ')}${more ? ` and ${more} more to discover` : ''}` : `${more} fish to discover`;
+      li.appendChild(p);
     }
     ul.appendChild(li);
   }

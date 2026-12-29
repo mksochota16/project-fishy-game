@@ -24,26 +24,26 @@ export const PALETTES4 = {
   gulperGhost:    { base: { body: '#2c3560', belly: '#4a5790', back: '#1f2648', inside: '#8a3a64', fin: '#5a69aa', glow: '#ff7ad0', mouth: '#141a38' } },
 };
 
-const finTri = (ctx, color, x0, y0, x1, y1, x2, y2) => {
+export const finTri = (ctx, color, x0, y0, x1, y1, x2, y2) => {
   const base = (y0 + y2) / 2;
   y1 = base + (y1 - base) * finSize();
   ctx.fillStyle = color;
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y1, x2, y2); ctx.closePath(); ctx.fill();
 };
 /** A tail with an upper and a lower lobe. */
-function forkTail(ctx, a, x, len, up, down, color) {
+export function forkTail(ctx, a, x, len, up, down, color) {
   ctx.save(); ctx.translate(x, 0); ctx.rotate(a.tail); growTail(ctx);
   ctx.fillStyle = color;
   ctx.beginPath(); ctx.moveTo(5, -3); ctx.quadraticCurveTo(-len * 0.4, -up * 0.35, -len, -up);
   ctx.quadraticCurveTo(-len * 0.55, 0, -len * 0.85, down); ctx.quadraticCurveTo(-len * 0.35, down * 0.4, 5, 3);
   ctx.closePath(); ctx.fill(); ctx.restore();
 }
-const sideFin = (ctx, a, color, x, y, rx, ry, rot = 0.6) => {
+export const sideFin = (ctx, a, color, x, y, rx, ry, rot = 0.6) => {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot + Math.sin(a.fin * 1.4) * 0.25); growFin(ctx);
   fillEll(ctx, color, -rx * 0.7, 0, rx, ry); ctx.restore();
 };
 /** Triangle teeth along a line. */
-function teeth(ctx, color, x0, y0, x1, y1, n, h) {
+export function teeth(ctx, color, x0, y0, x1, y1, n, h) {
   ctx.fillStyle = color; ctx.beginPath();
   for (let i = 0; i < n; i++) {
     const p = i / n, q = (i + 1) / n, m = (p + q) / 2;

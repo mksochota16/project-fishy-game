@@ -2,7 +2,7 @@
 
 A cartoon aquarium game for phones (landscape), built as a plain-JavaScript web app with no build step and no dependencies. All art and audio are generated in code.
 
-What's in it: 64 fish species (44 in the shop, 20 rare ones bred under special conditions, including hybrids and Mythic fish), colour morphs and shinies, happiness, friendship and tricks, six minigames, helpers (creatures, machines and gadgets), a Fishdex, a fish hospital, day and night, eight tank themes, daily tasks, visitors and contests, across 50 levels.
+What's in it: 76 fish species (56 in the shop, 20 rare ones bred under special conditions, including hybrids and Mythic fish), colour morphs and shinies, happiness, friendship and tricks, six minigames, helpers (creatures, machines and gadgets), a Fishdex, a fish hospital, day and night, eight tank themes, daily tasks, visitors and contests, across 50 levels.
 
 - Design: [`game-design.md`](game-design.md) (source of truth), original brief in [`project-idea.md`](project-idea.md)
 - Plan: [`docs/implementation-plan.md`](docs/implementation-plan.md)

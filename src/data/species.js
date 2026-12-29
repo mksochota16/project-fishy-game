@@ -88,7 +88,7 @@ export const SPECIES = [
     treasure: { kind: 'gem', everyMin: 7 }, sellBase: 500,
   },
   {
-    id: 'zebra_glider', name: 'Zebra Glider', art: 'zebraGlider', rarity: 'rare',
+    id: 'zebra_glider', name: 'Zebra Glider', art: 'zebraGlider', rarity: 'rare', needs: { current: ['strong'] },
     desc: 'Bold black-and-white stripes and a tall sail fin that catches the current.',
     price: { coins: 560 }, unlockLevel: 15,
     speed: 66, growthMin: 14, adultSize: 1.25,
@@ -104,7 +104,7 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 38 }, sellBase: 850,
   },
   {
-    id: 'leafy_drifter', name: 'Leafy Drifter', art: 'leafyDrifter', rarity: 'rare', swim: 'upright', wishes: 'calm',
+    id: 'leafy_drifter', name: 'Leafy Drifter', art: 'leafyDrifter', rarity: 'rare', swim: 'upright', wishes: 'calm', needs: { maxFish: 6 },
     desc: 'Drifts upright among the plants, disguised by leafy little fronds.',
     price: { coins: 900, pearls: 10 }, unlockLevel: 22,
     speed: 24, growthMin: 16, adultSize: 1.2,
@@ -210,7 +210,7 @@ export const SPECIES = [
     treasure: { kind: 'gem', everyMin: 7, count: 2 }, sellBase: 1150,
   },
   {
-    id: 'lantern_angler', name: 'Lantern Angler', art: 'lanternAngler', rarity: 'rare', nocturnal: true, wishes: 'fewNeighbours', likesEnv: { light: ['dim', 'dark'] },
+    id: 'lantern_angler', name: 'Lantern Angler', art: 'lanternAngler', rarity: 'rare', nocturnal: true, wishes: 'fewNeighbours', needs: { light: ['dark', 'dim'] },
     desc: "A grinning deep-sea angler with its own glowing lantern. Brightest at night.",
     price: { coins: 1100, pearls: 8 }, unlockLevel: 26,
     speed: 30, growthMin: 16, adultSize: 1.05,
@@ -250,7 +250,7 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 15 }, sellBase: 2600,
   },
   {
-    id: 'velvet_manta', name: 'Velvet Manta', art: 'velvetManta', rarity: 'rare', swim: 'glide', wishes: 'partner', likesEnv: { depth: ['deep'] },
+    id: 'velvet_manta', name: 'Velvet Manta', art: 'velvetManta', rarity: 'rare', swim: 'glide', wishes: 'partner', needs: { depth: ['deep'] },
     desc: "Glides through the tank on wide velvet wings. The grandest fish in the shop.",
     price: { coins: 2800, pearls: 25 }, unlockLevel: 46,
     speed: 48, growthMin: 18, adultSize: 1.6,
@@ -394,6 +394,116 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 17 }, sellBase: 2220,
   },
 
+  // Four fish for every need (v33). `since` keeps them behind the older ones in the Fishdex.
+  {
+    id: 'sabre_pike', name: 'Sabre Pike', art: 'sabrePike', rarity: 'rare', picky: true, since: 33,
+    hunts: { upTo: 0.8 }, friends: ['pebble_goby', 'spotted_boxfish', 'paddle_turtle'],
+    desc: "Hides in the weeds with two long fangs and very little patience. Eats most fish smaller than itself.",
+    price: { coins: 1400, pearls: 11 }, unlockLevel: 30,
+    speed: 88, growthMin: 16, adultSize: 1.5,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 5, count: 2 }, sellBase: 1630,
+  },
+  {
+    id: 'veil_stinger', name: 'Veil Stinger', art: 'veilStinger', rarity: 'rare', picky: true, since: 33, swim: 'jelly',
+    harms: { kind: 'poison', reach: 210, damage: 0.8, every: 1 }, friends: ['jelly_bell', 'paddle_turtle', 'shy_jawfish'],
+    desc: "Trails a wedding veil that nobody should touch. Its stings hurt, but never kill.",
+    price: { coins: 1050, pearls: 7 }, unlockLevel: 25,
+    speed: 24, growthMin: 14, adultSize: 1.1,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 9, count: 3 }, sellBase: 1230,
+  },
+  {
+    id: 'thunder_ray', name: 'Thunder Ray', art: 'thunderRay', rarity: 'rare', picky: true, since: 33, swim: 'glide',
+    harms: { kind: 'shock', reach: 330, damage: 7, every: 9 }, friends: ['ribbon_eel', 'speckled_moray', 'velvet_manta'],
+    desc: "A storm with wings. It shocks its neighbours without meaning to, and always looks sorry afterwards.",
+    price: { coins: 1950, pearls: 15 }, unlockLevel: 37,
+    speed: 50, growthMin: 18, adultSize: 1.5,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'pearl', everyMin: 17 }, sellBase: 2280,
+  },
+  {
+    id: 'mirror_scaler', name: 'Mirror Scaler', art: 'mirrorScaler', rarity: 'rare', picky: true, since: 33,
+    needs: { light: ['bright'] },
+    desc: "Every scale is a tiny mirror. Without bright light it has nothing to sparkle with.",
+    price: { coins: 760 }, unlockLevel: 19,
+    speed: 60, growthMin: 12, adultSize: 1.0,
+    eggs: [1, 2], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 13, count: 3 }, sellBase: 890,
+  },
+  {
+    id: 'shy_jawfish', name: 'Shy Jawfish', art: 'shyJawfish', rarity: 'rare', picky: true, since: 33, swim: 'bottom',
+    needs: { maxFish: 6 },
+    desc: "All eyes and mouth. Peeks at the world from the sand and faints in a crowd.",
+    price: { coins: 800 }, unlockLevel: 20,
+    speed: 26, growthMin: 12, adultSize: 0.9,
+    eggs: [1, 2], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 8, count: 2 }, sellBase: 930,
+  },
+  {
+    id: 'pepper_loach', name: 'Pepper Loach', art: 'pepperLoach', rarity: 'rare', picky: true, since: 33, swim: 'bottom',
+    needs: { temp: ['warm'] },
+    desc: "A spicy little loach that digs its whiskers into warm sand. Catches a cold in anything cooler.",
+    price: { coins: 900, pearls: 4 }, unlockLevel: 22,
+    speed: 42, growthMin: 13, adultSize: 1.0,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 7, count: 2 }, sellBase: 1050,
+  },
+  {
+    id: 'dumbo_drifter', name: 'Dumbo Drifter', art: 'dumboDrifter', rarity: 'rare', picky: true, since: 33, swim: 'jelly',
+    needs: { depth: ['deep'] },
+    desc: "A small octopus that flies through the deep sea with its ears.",
+    price: { coins: 1000, pearls: 6 }, unlockLevel: 24,
+    speed: 30, growthMin: 14, adultSize: 1.0,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 10, count: 3 }, sellBase: 1170,
+  },
+  {
+    id: 'arctic_tuna', name: 'Arctic Tuna', art: 'arcticTuna', rarity: 'rare', picky: true, since: 33,
+    needs: { temp: ['icy'] },
+    desc: "A round, fast tuna with frost on its back. Overheats in anything but icy water.",
+    price: { coins: 1150, pearls: 8 }, unlockLevel: 26,
+    speed: 96, growthMin: 15, adultSize: 1.5,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 9, count: 3 }, sellBase: 1340,
+  },
+  {
+    id: 'torrent_flyer', name: 'Torrent Flyer', art: 'torrentFlyer', rarity: 'rare', picky: true, since: 33,
+    needs: { current: ['strong'] },
+    desc: "A flying fish that spreads its wings and rides strong currents like the wind.",
+    price: { coins: 1200, pearls: 9 }, unlockLevel: 27,
+    speed: 86, growthMin: 15, adultSize: 1.15,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 8, count: 3 }, sellBase: 1400,
+  },
+  {
+    id: 'painted_parrotfish', name: 'Painted Parrotfish', art: 'paintedParrotfish', rarity: 'rare', picky: true, since: 33,
+    needs: { light: ['bright'] },
+    desc: "Wears every colour of a summer market. They all fade to grey without bright light.",
+    price: { coins: 1320, pearls: 10 }, unlockLevel: 29,
+    speed: 56, growthMin: 16, adultSize: 1.2,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 8, count: 3 }, sellBase: 1540,
+  },
+  {
+    id: 'paper_nautilus', name: 'Paper Nautilus', art: 'paperNautilus', rarity: 'rare', picky: true, since: 33,
+    needs: { maxFish: 6 },
+    desc: "Lives in a shell as thin as paper. One bump in a busy tank and it cracks.",
+    price: { coins: 1450, pearls: 12 }, unlockLevel: 31,
+    speed: 24, growthMin: 16, adultSize: 1.05,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 5, count: 2 }, sellBase: 1690,
+  },
+  {
+    id: 'storm_marlin', name: 'Storm Marlin', art: 'stormMarlin', rarity: 'rare', picky: true, since: 33,
+    needs: { current: ['strong'] },
+    desc: "The fastest swimmer of all, with a sail like a ship. Still water bores it to death.",
+    price: { coins: 1600, pearls: 13 }, unlockLevel: 33,
+    speed: 104, growthMin: 17, adultSize: 1.7,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'pearl', everyMin: 19 }, sellBase: 1870,
+  },
+
   // Breeding-only rare fish. `breed` holds the recipe (see sim/rareRules.js).
   {
     id: 'golden_dotfish', name: 'Golden Dotfish', art: 'sunnyDotfish', palette: 'golden', rarity: 'legendary', breedingOnly: true,
@@ -428,7 +538,7 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 22, count: 2 }, sellBase: 2600,
   },
   {
-    id: 'phoenix_wrasse', name: 'Phoenix Wrasse', art: 'emberWrasse', palette: 'phoenix', rarity: 'legendary', breedingOnly: true, likesEnv: { temp: ['warm'] },
+    id: 'phoenix_wrasse', name: 'Phoenix Wrasse', art: 'emberWrasse', palette: 'phoenix', rarity: 'legendary', breedingOnly: true, needs: { temp: ['warm'] },
     breed: { parents: ['ember_wrasse'], when: { theme: 'volcanic', decor: ['volcano'] } },
     desc: 'Born in the heat of the vents, with fins like flickering flames.',
     speed: 82, growthMin: 17, adultSize: 1.1,
@@ -444,7 +554,7 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 22, count: 2 }, sellBase: 1800,
   },
   {
-    id: 'snowdrift_angel', name: 'Snowdrift Angel', art: 'glassAngel', palette: 'snow', rarity: 'legendary', breedingOnly: true, likesEnv: { temp: ['cool', 'icy'] },
+    id: 'snowdrift_angel', name: 'Snowdrift Angel', art: 'glassAngel', palette: 'snow', rarity: 'legendary', breedingOnly: true, needs: { temp: ['icy', 'cool'] },
     breed: { parents: ['glass_angel'], when: { theme: 'arctic', months: [12, 1, 2] } },
     desc: 'White as fresh snow, with frosty blue edges. Only hatches in winter.',
     speed: 44, growthMin: 18, adultSize: 1.15,
@@ -493,7 +603,7 @@ export const SPECIES = [
   },
   // mythic
   {
-    id: 'abyss_king', name: 'Abyss King', art: 'lanternAngler', palette: 'abyss', rarity: 'mythic', crown: true, nocturnal: true, breedingOnly: true, wishes: 'fewNeighbours',
+    id: 'abyss_king', name: 'Abyss King', art: 'lanternAngler', palette: 'abyss', rarity: 'mythic', crown: true, nocturnal: true, breedingOnly: true, wishes: 'fewNeighbours', needs: { light: ['dark'], depth: ['deep'] },
     breed: { parents: ['lantern_angler'], when: { theme: 'twilight', moon: 'new', night: true } },
     desc: 'Ruler of the darkest waters. Its lantern burns an eerie blue.',
     speed: 32, growthMin: 20, adultSize: 1.25,
@@ -501,7 +611,7 @@ export const SPECIES = [
     treasure: { kind: 'goldNugget', everyMin: 4, count: 2 }, sellBase: 5000,
   },
   {
-    id: 'celestial_manta', name: 'Celestial Manta', art: 'velvetManta', palette: 'celestial', rarity: 'mythic', swim: 'glide', breedingOnly: true,
+    id: 'celestial_manta', name: 'Celestial Manta', art: 'velvetManta', palette: 'celestial', rarity: 'mythic', swim: 'glide', breedingOnly: true, likesEnv: { depth: ['deep'] },
     breed: { parents: ['velvet_manta'], when: { moon: 'full', bothHappy: 90 } },
     desc: 'Its wings hold a whole night sky, stars and all.',
     speed: 50, growthMin: 20, adultSize: 1.7,
@@ -517,7 +627,7 @@ export const SPECIES = [
     treasure: { kind: 'goldNugget', everyMin: 4, count: 2 }, sellBase: 4800,
   },
   {
-    id: 'deep_leviathan', name: 'Deep Leviathan', art: 'speckledMoray', palette: 'leviathan', rarity: 'mythic', swim: 'cave', breedingOnly: true, wishes: 'fewNeighbours',
+    id: 'deep_leviathan', name: 'Deep Leviathan', art: 'speckledMoray', palette: 'leviathan', rarity: 'mythic', swim: 'cave', breedingOnly: true, wishes: 'fewNeighbours', likesEnv: { depth: ['deep'] },
     breed: { hybrid: ['ribbon_eel', 'speckled_moray'], when: { theme: 'sunken', decor: ['shipwreck'] } },
     desc: 'A legend of the sunken city: dark as the deep, dotted with glowing lights.',
     speed: 44, growthMin: 20, adultSize: 1.3,
@@ -525,7 +635,7 @@ export const SPECIES = [
     treasure: { kind: 'goldNugget', everyMin: 4, count: 2 }, sellBase: 5200,
   },
   {
-    id: 'solar_sunfloat', name: 'Solar Sunfloat', art: 'giantSunfloat', palette: 'solar', rarity: 'mythic', breedingOnly: true,
+    id: 'solar_sunfloat', name: 'Solar Sunfloat', art: 'giantSunfloat', palette: 'solar', rarity: 'mythic', breedingOnly: true, needs: { light: ['bright'] },
     breed: { parents: ['giant_sunfloat'], when: { months: [6, 7, 8], noon: true, clean: 90 } },
     desc: 'Glows like the midsummer sun. Warm to be near.',
     speed: 24, growthMin: 20, adultSize: 1.9,
@@ -574,3 +684,6 @@ export const SECRET_SPECIES = [
 ];
 
 export const SPECIES_BY_ID = Object.fromEntries([...SPECIES, ...SECRET_SPECIES].map((s) => [s.id, s]));
+
+/** Slowly dies in the wrong tank, or hunts or hurts others: never handed out as a surprise. */
+export const isDemanding = (sp) => !!(sp.picky || sp.needs);

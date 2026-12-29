@@ -3,7 +3,7 @@
  * Equipment is bought per tank; after that its settings switch freely.
  * state.env = { temp, light, current, depth, gear: [ids] } (one per tank).
  */
-export const ENV_LEVEL = 16;
+export const ENV_LEVEL = 15;
 
 export const GEAR = {
   cooler:   { name: 'Cooler', price: 900 },

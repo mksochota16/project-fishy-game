@@ -66,6 +66,7 @@ export function createFish(speciesId, opts = {}) {
     happiness: opts.happiness ?? 60,
     fun: opts.fun ?? 50,
     friendship: 0,                        // points; see data/traits.js friendLevel
+    grace: 0,                             // seconds of play a wrong home does no harm yet
     illness: null,                        // { id, since } while ill
     tricks: [],
     bests: {},
@@ -140,10 +141,12 @@ export function hungerLabel(h) {
 /**
  * Advance one fish's needs by `dt` play-seconds.
  * `badHome`: it lives in a tank it can't stand (see company.js): it weakens and stops growing.
+ * While `f.grace` (extra seconds) lasts, a wrong home does no harm yet.
  * Emits: 'fish:hungry', 'fish:starving', 'fish:grew', 'fish:died'.
  */
 export function updateNeeds(f, dt, events, badHome = false) {
   const sp = speciesOf(f);
+  if (badHome && f.grace > 0) { f.grace = Math.max(0, f.grace - dt); badHome = false; }
   f.ageSec += dt;
 
   // slow random drift in appetite so fish never get hungry in lock-step

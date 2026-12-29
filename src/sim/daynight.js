@@ -27,10 +27,10 @@ export function lightAt(date) {
 }
 
 /** Fish that glow in the dark (night fish and naturally glowing ones). */
-export const GLOWS = new Set(['lanternTetra', 'crystalFinling', 'lanternAngler', 'jellyBell', 'voltEel', 'ghostGlassfish', 'glimmerSquid', 'lavaSnapper', 'gulperGhost']);
+export const GLOWS = new Set(['lanternTetra', 'crystalFinling', 'lanternAngler', 'jellyBell', 'voltEel', 'ghostGlassfish', 'glimmerSquid', 'lavaSnapper', 'gulperGhost', 'veilStinger', 'thunderRay']);
 export const glowsAtNight = (sp) => sp.nocturnal || GLOWS.has(sp.art);
 
-const GLOW_COLOR = { lanternTetra: '220,255,140', crystalFinling: '190,245,255', lanternAngler: '255,245,150', jellyBell: '255,190,240', voltEel: '255,235,120', ghostGlassfish: '215,225,255', glimmerSquid: '150,255,230', lavaSnapper: '255,150,60', gulperGhost: '255,140,215' };
+const GLOW_COLOR = { veilStinger: '190,170,255', thunderRay: '255,235,120', lanternTetra: '220,255,140', crystalFinling: '190,245,255', lanternAngler: '255,245,150', jellyBell: '255,190,240', voltEel: '255,235,120', ghostGlassfish: '215,225,255', glimmerSquid: '150,255,230', lavaSnapper: '255,150,60', gulperGhost: '255,140,215' };
 
 export class DayNight {
   constructor(game) {
