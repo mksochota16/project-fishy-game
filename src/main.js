@@ -3,7 +3,7 @@
  * Boot order: claim the tab → open storage → load (or start a new game)
  * → apply time away → start autosave → run the loop.
  */
-import { tellHomeNews } from './ui/homeDialog.js';
+import { tellHomeNews, tellHelpersNews } from './ui/homeDialog.js';
 import { GEAR, normalizeEnv } from './data/environment.js';
 import { inherit } from './sim/genes.js';
 import { Clock } from './core/clock.js';
@@ -142,7 +142,10 @@ async function boot() {
   }
 
   // also after importing or restoring an older save
-  const homeNews = () => { if (game.state.flags.needsNews) setTimeout(() => tellHomeNews(game), 1500); };
+  const homeNews = () => {
+    if (game.state.flags.needsNews) setTimeout(() => tellHomeNews(game), 1500);
+    if (game.state.flags.helpersNews) setTimeout(() => tellHelpersNews(game), 1600);
+  };
   homeNews();
   game.events.on('state:loaded', homeNews);
 
@@ -314,7 +317,6 @@ function devHooks() {
           if (mid === 'bubbles' && g.bubbles.length && g.beatT < 0.034) mg.down({ x: g.bubbles[0].x, y: g.bubbles[0].y });
           PILOTS[mid]?.(g);
           if (mid === 'says' && g.phase === 'input' && Math.round(s * 30) % 12 === 0) { const pad = g.pads[g.seq[g.idx]]; mg.down({ x: pad.x, y: pad.y }); }
-          if (mid === 'glass') { const row = Math.floor(s / 1.2); const p = { x: ((s % 1.2) / 1.2) * W, y: 60 + row * 110 }; (s % 1.2) < 1 / 29 ? mg.down(p) : mg.move(p); }
         }
       });
     }

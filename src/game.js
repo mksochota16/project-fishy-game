@@ -31,6 +31,7 @@ import { TopBar } from './ui/topbar.js';
 import { ShopPanel } from './ui/shop.js';
 import { InventoryPanel } from './ui/inventory.js';
 import { DecorateMode } from './ui/decorate.js';
+import { SpongeTool } from './sim/sponge.js';
 import { addFoodSection } from './ui/foodBag.js';
 import { CollectionPanel } from './ui/collection.js';
 import { PlayPanel } from './ui/play.js';
@@ -98,7 +99,7 @@ export class Game {
     // uneaten food rots on the sand and feeds the algae (the filter helps)
     this.food.onRot = (item) => {
       if (!this.state || item.auto) return;
-      this.state.cleanliness = Math.max(0, this.state.cleanliness - ROT_DIRT * this.wellbeing.filter);
+      if (!this.minigames.active) this.state.cleanliness = Math.max(0, this.state.cleanliness - ROT_DIRT * this.wellbeing.filter);
       this.state.flags.rotted = (this.state.flags.rotted || 0) + 1;
       this.events.emit('food:rotted');
     };
@@ -106,6 +107,7 @@ export class Game {
     new Hospital(this);     // sets this.hospital
     this.decorate = new DecorateMode(this);
     addFoodSection(this);
+    new SpongeTool(this); // sets this.sponge
     this.collection = this.registerPanel(new CollectionPanel(this));
     this.minigames = new MinigameManager(this);
     for (const G of ALL_GAMES) this.minigames.register(G);
@@ -488,11 +490,12 @@ export class Game {
   bindInput() {
     const canvas = this.renderer.canvas;
     let down = null;
+    const playing = new Set(); // fingers that belong to a running minigame
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.state) return;
       try { canvas.setPointerCapture?.(e.pointerId); } catch { /* synthetic or already-released pointer */ }
       const w = this.renderer.toWorld(e.clientX, e.clientY);
-      if (this.inputCapture) { this.inputCapture.down(w, e); down = { capture: true }; return; }
+      if (this.inputCapture) { playing.add(e.pointerId); this.inputCapture.down(w, e); return; }
       down = { x: e.clientX, y: e.clientY, moved: false, lastDrop: w, lastTime: performance.now(), handled: false };
       // treasures always win: tapping one collects it, even with the food tool active
       const t = this.treasures.hit(w.x, w.y);
@@ -501,7 +504,7 @@ export class Game {
       if (this.tool === 'feed') { this.dropFood(w.x, w.y); this.feedHold = { x: w.x, y: w.y, at: performance.now() }; }
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (down?.capture) { this.inputCapture?.move(this.renderer.toWorld(e.clientX, e.clientY), e); return; }
+      if (playing.has(e.pointerId)) { this.inputCapture?.move(this.renderer.toWorld(e.clientX, e.clientY), e); return; }
       if (!down || down.handled) return;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) { down.moved = true; this.feedHold = null; }
       if (this.tool === 'feed' && this.foodType === 'flakes') {
@@ -515,7 +518,7 @@ export class Game {
       }
     });
     const up = (e) => {
-      if (down?.capture) { down = null; this.inputCapture?.up(this.renderer.toWorld(e.clientX, e.clientY), e); return; }
+      if (playing.delete(e.pointerId)) { this.inputCapture?.up(this.renderer.toWorld(e.clientX, e.clientY), e); return; }
       this.feedHold = null;
       if (!down) return;
       const wasTap = !down.moved && !down.handled;
@@ -528,7 +531,10 @@ export class Game {
       else this.closePanels();
     };
     canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', () => { this.feedHold = null; if (down?.capture) this.inputCapture?.up(null); down = null; });
+    canvas.addEventListener('pointercancel', (e) => {
+      if (playing.delete(e.pointerId)) { this.inputCapture?.up(null, e); return; }
+      this.feedHold = null; down = null;
+    });
   }
 
   setFoodType(type) {

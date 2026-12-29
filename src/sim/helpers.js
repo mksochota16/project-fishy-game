@@ -2,6 +2,7 @@
  * Helper system: creatures, machines and gadgets bought in Shop → Helpers.
  * Everything here acts only while the game is open (like the rest of care).
  *
+ * Helpers belong to one tank: state.helpers is that of the tank on screen.
  * state.helpers[id] = { tier: 1|2, on: bool, opts: { … } } (the snail also has count: 1–3)
  */
 import { HELPERS, HELPER_BY_ID } from '../data/helpers.js';
@@ -11,6 +12,7 @@ import { SAND_Y } from '../render/background.js';
 import { SWIM_TOP } from './behaviour.js';
 import { formatDuration } from './fish.js';
 import { addFun } from './happiness.js';
+import { activeName } from './tanks.js';
 import { breedStatus, readyPartners } from './breeding.js';
 import { fishCapacity } from '../data/economy.js';
 import { SPECIES_BY_ID } from '../data/species.js';
@@ -34,7 +36,6 @@ export class HelperSystem {
     game.drawOnGlass.push((ctx, t) => this.drawGlass(ctx, t));
     this.feederTimer = 3;
     this.feeder = { x: null, shake: 0, jobs: [], fedAt: 0, treatT: 0 };
-    game.events.on('state:loaded', () => { this.feederTimer = 3; this.feeder.jobs = []; this.feeder.fedAt = 0; });
     this.crab = { x: 300, dir: 1, walk: 0, target: null, pause: 0, blink: 0 };
     this.snails = [[500, 300], [900, 500], [250, 600]].map(([x, y]) => ({ x, y, ang: 0, goal: null }));
     this.shrimp = { x: 200, y: 600, vx: 0, target: null, stay: 0, timer: 5, flick: 0, facing: 1 };
@@ -43,10 +44,25 @@ export class HelperSystem {
     this.bubbler = { timer: 60, puff: 0 };
     this.rings = [];
     this.sparkles = [];
+    game.events.on('state:loaded', () => this.settleIn());
     game.events.on('treasure:collected', (t) => this.onCollected(t));
   }
 
   get state() { return this.game.state; }
+
+  /** Another tank is on screen: its own helpers start fresh, nothing carries over. */
+  settleIn() {
+    const w = this.game.renderer?.worldW || 1600;
+    this.feederTimer = 3;
+    Object.assign(this.feeder, { x: null, shake: 0, jobs: [], fedAt: 0, treatT: 0 });
+    Object.assign(this.crab, { x: rand(200, w - 200), target: null, pause: 0, wander: null });
+    for (const s of this.snails) this.placeSnail(s);
+    Object.assign(this.shrimp, { target: null, stay: 0, timer: 5 });
+    this.octo.timer = 20;
+    Object.assign(this.nurse, { target: null, timer: 6 });
+    this.bubbler.timer = 60;
+    this.rings.length = 0; this.sparkles.length = 0;
+  }
 
   // ---------- ownership ----------
 
@@ -84,7 +100,7 @@ export class HelperSystem {
     r.on = true;
     this.game.xp(XP_HELPER);
     const first = r.tier === 1;
-    this.game.toasts.show(first ? `${h.name} joined your tank! ${h.desc}` : `${h.name} upgraded: ${next.effect.toLowerCase()}.`, { icon: 'star', tone: 'good', ms: 5000 });
+    this.game.toasts.show(first ? `${h.name} joined ${activeName(st)}! ${h.desc}` : `${h.name} upgraded: ${next.effect.toLowerCase()}.`, { icon: 'star', tone: 'good', ms: 5000 });
     if (id === 'snail' && first) this.placeSnail(this.snails[0]);
     this.game.events.emit('helper:bought', id, r.tier);
     this.game.events.emit('upgrade:bought', id);
@@ -261,7 +277,7 @@ export class HelperSystem {
     return true;
   }
 
-  placeSnail(s) { s.x = rand(200, this.game.renderer.worldW - 200); s.y = rand(200, 600); s.goal = null; }
+  placeSnail(s) { s.x = rand(200, (this.game.renderer?.worldW || 1600) - 200); s.y = rand(200, 600); s.goal = null; }
 
   updateSnails(dt, simDt) {
     const st = this.state, clean = st.cleanliness ?? 100, snails = this.activeSnails(), def = this.tierDef('snail');

@@ -1,9 +1,9 @@
 /** Asks before a fish joins a tank where something would go wrong. */
-import { choiceDialog } from './dialogs.js';
+import { alertDialog, choiceDialog } from './dialogs.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { joinRisks, wrongHome, nameList, betterTank, friendNames, envNeeds, refit } from '../sim/company.js';
 import { ENV_LEVEL, envFor, envWords, envMissing } from '../data/environment.js';
-import { activeIndex, TANK_PRICE } from '../sim/tanks.js';
+import { activeIndex, activeName, TANK_PRICE } from '../sim/tanks.js';
 
 const money = (n) => `${n.toLocaleString('en')} coins`;
 
@@ -77,6 +77,15 @@ export function homeNewsLines(st) {
     }
   });
   return [...groups.values()].map((g) => `${nameList(g.fish)} (${g.sp.name}) in ${g.tank}: ${g.why[0].toLowerCase()}${g.why.slice(1)}`);
+}
+
+/** Shown once after the update that gave every tank its own helpers. */
+export function tellHelpersNews(game) {
+  const st = game.state;
+  if (!st?.flags.helpersNews) return null;
+  delete st.flags.helpersNews;
+  game.events.emit('save:request');
+  return alertDialog('Helpers have a home', `Every helper now lives in one tank. Yours stay in ${activeName(st)}, with all their upgrades. You can buy helpers for your other tanks in the Shop.`, 'Got it');
 }
 
 /** Shown once after the update that made eight older species strict. */

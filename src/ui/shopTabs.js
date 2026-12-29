@@ -420,7 +420,8 @@ export function renderHelpersTab(panel) {
   const g = panel.game, st = g.state, hs = g.helpers, tank = g.tank;
   const intro = document.createElement('p');
   intro.className = 'note helpers-intro';
-  intro.textContent = 'Helpers take care of chores while you play. Switch any of them off whenever you like.';
+  intro.textContent = tankCount(st) > 1 ? `You are buying for ${activeName(st)}. Helpers live in one tank and stay there. Switch any of them off whenever you like.`
+    : 'Helpers take care of chores while you play. Each one lives in the tank you buy it for. Switch any of them off whenever you like.';
   panel.body.appendChild(intro);
   for (const grp of HELPER_GROUPS) {
     const sec = section(grp.title, grp.note);

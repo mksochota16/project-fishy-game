@@ -25,7 +25,8 @@ export class Wreck extends Adventure {
   static id = 'wreck';
   static title = 'Shipwreck';
   static blurb = 'Explore a sunken ship: find keys, open chests and piece together the captain\'s diary.';
-  static howTo = 'Drag to swim. Coloured keys open doors of the same colour, and you can push crates out of the way. A grumpy octopus takes your coins: outswim it, or keep still inside a big jar. The rooms change every time.';
+  static joystick = true;
+  static howTo = 'Swim with the joystick under your left thumb. Coloured keys open doors of the same colour, and you can push crates out of the way. A grumpy octopus takes your coins: outswim it, or keep still inside a big jar. The rooms change every time.';
   static unlockLevel = 1;
   static tab = 'trips';
   static statHint = 'Speed outswims the octopus, agility steers, stamina pushes crates.';
@@ -38,7 +39,7 @@ export class Wreck extends Adventure {
     this.seen = {}; this.keys = []; this.opened = 0; this.newPages = []; this.left = TIME;
     this.vmax = statLerp(this.stats.speed, 370, 470); this.push = statLerp(this.stats.stamina, 0.7, 1.4);
     const [c, r] = cellOf(this.plan.start);
-    this.x = (c + 0.5) * RW; this.y = r * RH + 260; this.vx = 0; this.vy = 0; this.face = 1; this.inv = 0; this.ink = 0; this.touch = null;
+    this.x = (c + 0.5) * RW; this.y = r * RH + 260; this.vx = 0; this.vy = 0; this.face = 1; this.inv = 0; this.ink = 0;
     const [oc, or] = cellOf(this.plan.octo);
     this.octo = { x: (oc + 0.5) * RW, y: (or + 0.6) * RH, mood: 'nap', nap: 14, path: [] };
     this.moveCam(1);
@@ -51,7 +52,7 @@ export class Wreck extends Adventure {
   get diaryButton() { return { x: this.worldW / 2 - 370, y: 640, w: 350, h: 110 }; }
   down(w) {
     const hit = (r) => w.x > r.x && w.x < r.x + r.w && w.y > r.y && w.y < r.y + r.h;
-    if (this.phase !== 'menu') { this.touch = w; return; }
+    if (this.phase !== 'menu') return;
     if (this.page >= 0) {
       const n = this.state.wreck.pages;
       if (w.x > this.worldW * 0.68 && this.page < n - 1) this.page++; else if (w.x < this.worldW * 0.32 && this.page > 0) this.page--; else this.page = -1;
@@ -59,8 +60,7 @@ export class Wreck extends Adventure {
     } else if (hit(this.goButton)) { this.phase = 'swim'; this.emit('minigame:splash'); }
     else if (hit(this.diaryButton)) { if (this.state.wreck.pages) { this.page = 0; this.emit('minigame:pop'); } else this.emit('minigame:bonk'); }
   }
-  move(w) { if (this.touch) this.touch = w; }
-  up() { this.touch = null; }
+  get steering() { return this.phase === 'swim'; }
 
   // ---------- rooms and doors ----------
   roomAt(x, y) { return clamp(Math.floor(y / RH), 0, ROWS - 1) * COLS + clamp(Math.floor(x / RW), 0, COLS - 1); }
@@ -110,8 +110,7 @@ export class Wreck extends Adventure {
     if (this.phase === 'menu') return;
     if (this.phase === 'end') { this.endT += dt; if (this.endT > 1.6) this.finished = true; return; }
     this.left -= dt; this.inv = Math.max(0, this.inv - dt); this.ink = Math.max(0, this.ink - dt);
-    let ax = 0, ay = 0;
-    if (this.touch) { const dx = this.touch.x + this.camX - this.x, dy = this.touch.y + this.camY - this.y, d = Math.hypot(dx, dy); if (d > 16) { const k = Math.min(1, d / 220); ax = dx / d * k; ay = dy / d * k; } }
+    const { x: ax, y: ay } = this.joy;
     const turn = statLerp(this.stats.agility, 4, 7);
     this.vx = damp(this.vx, ax * this.vmax, turn, dt); this.vy = damp(this.vy, ay * this.vmax, turn, dt);
     this.step(this.vx * dt, this.vy * dt, dt);
@@ -122,7 +121,7 @@ export class Wreck extends Adventure {
     this.hint = this.octo.mood === 'chase' ? 'The octopus! Swim away or hide in a jar' : `Chests ${this.opened} of ${this.total}, tide turns in ${Math.max(0, Math.ceil(this.left))} s`;
     if (this.opened === this.total) { const bonus = Math.round(this.left / 4); this.score += bonus; this.end(`Every chest open! +${bonus}`); } else if (this.left <= 0) this.end('The tide turns: time to go home');
   }
-  end(text) { this.phase = 'end'; this.endT = 0; this.touch = null; this.popAt(this.x, this.y - 120, text, '#ffe680'); this.pops[this.pops.length - 1].t = 1.6; }
+  end(text) { this.phase = 'end'; this.endT = 0; this.popAt(this.x, this.y - 120, text, '#ffe680'); this.pops[this.pops.length - 1].t = 1.6; }
   moveCam(dt) {
     const W = this.worldW, tx = clamp(this.x - W / 2, -40, Math.max(-40, COLS * RW - W + 330)) /* the plan never hides a chest */, ty = clamp(this.y - WORLD_H / 2, -90, ROWS * RH - WORLD_H + 90);
     this.camX = dt >= 1 ? tx : damp(this.camX, tx, 6, dt); this.camY = dt >= 1 ? ty : damp(this.camY, ty, 6, dt);

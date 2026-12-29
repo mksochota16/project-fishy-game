@@ -100,7 +100,7 @@ export class WellbeingSystem {
       this.checkAlgaeWarning();
     }
     for (const f of st.fish) updateHappiness(f, simDt, this.ctx, this.game.events);
-    updateCleanliness(st, simDt, this.filter);
+    if (!this.wiping && !this.game.minigames?.active) updateCleanliness(st, simDt, this.filter); // nothing gets dirty during a game
     this.behave(dt, t);
 
     for (let i = this.sparkles.length - 1; i >= 0; i--) {
@@ -112,11 +112,14 @@ export class WellbeingSystem {
   }
 
   checkAlgaeWarning() {
-    const st = this.state, c = st.cleanliness;
-    if (c < 50 && !st.flags.algaeWarned) {
-      st.flags.algaeWarned = true;
-      this.game.toasts.show('The glass is turning green. Play Glass cleaning to wipe it off!', { icon: 'brush', ms: 5500 });
-    } else if (c > 75 && st.flags.algaeWarned) st.flags.algaeWarned = false;
+    // each tank warns once, and again after it has been clean
+    const st = this.state, c = st.cleanliness, id = st.tanks?.[st.activeTank || 0]?.id || 't1';
+    if (typeof st.flags.algaeWarned !== 'object' || !st.flags.algaeWarned) st.flags.algaeWarned = {};
+    const warned = st.flags.algaeWarned;
+    if (c < 50 && !warned[id]) {
+      warned[id] = true;
+      this.game.toasts.show('The glass is turning green. Take the sponge from your Bag and rub it off!', { icon: 'brush', ms: 5500 });
+    } else if (c > 75) delete warned[id];
   }
 
   /** Happy flips and sparkles; unhappy fish sulk by a decoration. */
@@ -192,7 +195,7 @@ export class WellbeingSystem {
   }
 
   drawAlgae(ctx) {
-    if (!this.state) return;
+    if (!this.state || this.game.minigames?.active) return; // the glass belongs to the tank, not to the games
     if (!this.wiping) this.algae.update(this.state.cleanliness, this.game.renderer.worldW, false, this.game.helpers?.activeSnails());
     this.algae.draw(ctx);
   }

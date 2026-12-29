@@ -1,13 +1,14 @@
 /**
  * Algae on the front glass. Grows in blotches (from the corners and the bottom
  * first) as tank cleanliness drops, and goes where the snails are. Drawn on a low-resolution offscreen canvas
- * so the glass-cleaning minigame can wipe it away with the finger.
+ * so the sponge can wipe it away under the finger.
  */
 import { makeRng } from '../core/rng.js';
 import { TAU, clamp } from '../core/util.js';
 
 const RES = 1 / 3;     // offscreen resolution relative to world units
 const BLOBS = 90;
+export const ALGAE_BLOBS = BLOBS;
 
 /** How much of the glass is covered (0..1) at a cleanliness value. */
 export const algaeLevel = (cleanliness) => clamp((92 - cleanliness) / 92, 0, 1);
@@ -64,7 +65,7 @@ export class AlgaeLayer {
     this.layout(worldW);
     const count = Math.round(algaeLevel(cleanliness) * BLOBS);
     if (count === this.count && !force) return;
-    // a big jump means another tank or a finished cleaning game: start from the usual order
+    // a big jump means another tank or a glass just scrubbed: start from the usual order
     if (this.count < 0 || Math.abs(count - this.count) > 5) this.alive = this.blobs.slice(0, count);
     while (this.alive.length > count) {
       let at = this.alive.length - 1, best = Infinity;
@@ -90,7 +91,7 @@ export class AlgaeLayer {
     }
   }
 
-  /** Wipe a circle of algae away (world coordinates). Returns nothing; read coverage() after. */
+  /** Wipe a circle of algae away (world coordinates). */
   wipe(x, y, r) {
     const g = this.ctx;
     g.save();
@@ -100,23 +101,24 @@ export class AlgaeLayer {
     g.restore();
   }
 
-  /** Fraction (0..1) of sample points that still show algae. */
-  coverage() {
-    const { width: w, height: h } = this.canvas;
-    if (!w || !h) return 0;
-    const data = this.ctx.getImageData(0, 0, w, h).data;
-    let on = 0, total = 0;
-    for (let y = 2; y < h; y += 6) {
-      for (let x = 2; x < w; x += 6) {
-        total++;
-        if (data[(y * w + x) * 4 + 3] > 60) on++; // the thin film alone stays below this
-      }
-    }
-    return total ? on / total : 0;
+  /** The sponge comes out: forget earlier half-rubbed patches. */
+  startScrub() { for (const b of this.blobs) for (const c of b.circles) c.off = c.x < 0 || c.x > this.worldW || c.y < 0 || c.y > 900; }
+
+  /** Rub at (x, y). A patch is gone once most of it has been rubbed. Returns how many went. */
+  scrub(x, y, r) {
+    this.wipe(x, y, r);
+    const before = this.alive.length;
+    for (const b of this.alive) for (const c of b.circles) if (Math.hypot(c.x - x, c.y - y) < r * 0.95) c.off = true;
+    this.alive = this.alive.filter((b) => b.circles.filter((c) => c.off).length < b.circles.length * 0.7);
+    this.count = this.alive.length;
+    return before - this.count;
   }
 
+  /** The cleanliness that shows exactly the patches still there. */
+  cleanlinessLeft() { return this.alive.length ? 92 * (1 - this.alive.length / BLOBS) : 100; }
+
   draw(ctx) {
-    if (this.count <= 0 && !this.dirtyWipe) return;
+    if (this.count <= 0) return;
     ctx.drawImage(this.canvas, 0, 0, this.worldW, 900);
   }
 }

@@ -563,6 +563,8 @@ body.panel-wide-open .toasts { left: calc((100% - min(600px, 66vw)) / 2); max-wi
 .decor-bar .btn svg { width: 16px; height: 16px; }
 .db-count { background: #e3f6fb; border-radius: 10px; padding: 3px 8px; font-size: 12.5px; white-space: nowrap; }
 body.decorating .topbar, body.decorating .tools, body.decorating .collect-all, body.decorating .corner-btn { opacity: 0; pointer-events: none; }
+body.sponging .topbar, body.sponging .tools, body.sponging .collect-all, body.sponging .corner-btn, body.sponging .nav { opacity: 0; pointer-events: none; }
+body.sponging .toasts { top: calc(62px + var(--safe-t)); }
 body.decorating .nav-btn:not([data-nav="decor"]) { opacity: 0; pointer-events: none; }
 body.decorating .toasts { top: calc(62px + var(--safe-t)); }
 body.decorating .nav-btn[data-nav="decor"] { background: #fff1de; box-shadow: 0 4px 0 #d9732a, 0 0 0 3px var(--orange); }

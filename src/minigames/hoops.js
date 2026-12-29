@@ -9,6 +9,7 @@
  * a full cheer meter starts an encore: ten seconds of double points.
  * Speed leaps higher, agility does tricks faster, stamina keeps the crowd warm.
  */
+import { fine } from './joystick.js';
 import { Adventure } from './adventure.js';
 import { rand, chance, pick } from '../core/rng.js';
 import { TAU, clamp, damp } from '../core/util.js';
@@ -53,11 +54,14 @@ const WISHES = [['mix', 'two', 'clean'], ['fire', 'gold'], ['ball', 'boing', 'ta
 /** Which move a swipe performs for a fish with these tricks. */
 export const moveFor = (swipe, tricks = []) => (tricks.includes(SWIPE_MOVE[swipe]) ? SWIPE_MOVE[swipe] : 'flip');
 
+const REACH = 220;             // sideways speed under the joystick
+
 export class HoopTraining extends Adventure {
   static id = 'hoops';
   static title = 'Splash Show';
   static blurb = 'Leap, twirl and thread hoops for a cheering crowd. Best friends learn tricks!';
-  static howTo = 'Drag your fish down, then let go to leap: deeper means higher. Swipe in the air to do tricks and fly through the hoops, but finish the trick before you land. The crowd loves variety! Grant its three wishes, and fill the cheer meter for an encore with double points. Two stars teach a trick to fish at friendship level 3 or higher.';
+  static joystick = true;
+  static howTo = 'Pull the joystick under your left thumb down to dive, move it sideways to aim, then let go to leap: deeper means higher. Swipe in the air to do tricks and fly through the hoops, but finish the trick before you land. The crowd loves variety! Grant its three wishes, and fill the cheer meter for an encore with double points. Two stars teach a trick to fish at friendship level 3 or higher.';
   static statHint = 'Speed leaps higher, agility does tricks faster, stamina keeps the crowd excited.';
   static duration = 75;
   static unlockLevel = 2;
@@ -78,7 +82,6 @@ export class HoopTraining extends Adventure {
     this.vx = 0; this.vy = 0;
     this.face = 1;
     this.air = false;
-    this.target = null;
     this.swipe = new SwipeReader();
     this.trick = null;               // { id, t, dur, dir }
     this.leap = null;                // what happened in this leap
@@ -98,7 +101,7 @@ export class HoopTraining extends Adventure {
     this.tramp = null; this.trampAt = 22;
     this.ring = null;
     for (let i = 0; i < 2; i++) this.addHoop();
-    this.hint = 'Drag down, then let go to leap';
+    this.hint = 'Pull the joystick down, then let go to leap';
   }
 
   starThresholds() { return [150, 350, 1200]; }
@@ -136,25 +139,20 @@ export class HoopTraining extends Adventure {
 
   down(w) {
     this.swipe.down(w);
-    this.pressed = { x: w.x, y: w.y, moved: false };
-    if (!this.air) this.target = w;
+    this.pressed = { moved: false };
   }
   move(w) {
     const s = this.swipe.move(w);
-    if (this.air) { if (s) { if (this.pressed) this.pressed.moved = true; this.doTrick(s); } return; }
-    if (this.target && this.flop <= 0) {
-      this.target = w;
-      // a quick flick out of the water also leaps
-      if (s === 'up' && w.y < LINE - 20 && this.y > LINE + 70) this.launch();
-    }
+    if (s && this.air) { if (this.pressed) this.pressed.moved = true; this.doTrick(s); }
   }
   up() {
     this.swipe.up();
-    if (this.air) { if (this.pressed && !this.pressed.moved) this.doTrick('tap'); }
-    else if (this.target && this.y > LINE + 60) this.launch();
+    if (this.air && this.pressed && !this.pressed.moved) this.doTrick('tap');
     this.pressed = null;
-    this.target = null;
   }
+  // in the air every finger does tricks
+  get steering() { return !this.air; }
+  stickUp() { if (this.y > LINE + 60) this.launch(); }
 
   /** Leap out of the water; the depth of the dive sets the height. */
   launch() {
@@ -164,8 +162,6 @@ export class HoopTraining extends Adventure {
     this.vx = clamp(this.vx * 0.45, -260, 260);
     this.rising = true;              // still under water, on its way up
     this.air = true;
-    this.pressed = { moved: true };  // the finger that launched is not a tap
-    this.target = null;
     this.leap = { pts: 0, names: [], bad: false, tricks: 0, hoops: 0, boings: 0 };
   }
 
@@ -216,11 +212,13 @@ export class HoopTraining extends Adventure {
 
   swim(dt, t) {
     const k = this.flop > 0 ? 1.5 : 7;
-    const gx = this.target && this.flop <= 0 ? clamp(this.target.x, 60, this.worldW - 60) : this.x;
-    const gy = this.target && this.flop <= 0 ? clamp(this.target.y, LINE + 40, BOTTOM) : 680 + Math.sin(t * 2) * 10;
+    const held = this.joy.held && this.flop <= 0;
+    // sideways: a spot up to REACH away; down: how deep to dive (full depth is easy to reach, also while aiming)
+    const gx = held ? clamp(this.x + fine(this.joy.x) * REACH, 60, this.worldW - 60) : this.x;
+    const gy = held ? LINE + 40 + (BOTTOM - LINE - 40) * clamp(this.joy.y * 1.35, 0, 1) : 680 + Math.sin(t * 2) * 10;
     const px = this.x;
     this.x = damp(this.x, gx, k, dt);
-    this.y = damp(this.y, gy, this.target ? k : 2.5, dt);
+    this.y = damp(this.y, gy, held ? k : 2.5, dt);
     this.vx = (this.x - px) / dt;
     this.vy = 0;
     if (Math.abs(this.vx) > 40) this.face = Math.sign(this.vx);
@@ -433,7 +431,7 @@ export class HoopTraining extends Adventure {
     ctx.globalAlpha = 1;
     if (wet) {
       this.drawHero(ctx, t);
-      if (this.target && this.y > LINE + 60) {
+      if (this.joy.held && this.y > LINE + 60) {
         // where a leap from this depth would reach
         const depth = clamp((this.y - LINE) / (BOTTOM - LINE), 0, 1), v = (620 + 480 * depth) * this.power;
         const top = Math.max(60, LINE - (v * v) / (2 * GRAVITY));

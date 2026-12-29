@@ -61,8 +61,9 @@ export class CatchFood extends Adventure {
   static id = 'catch';
   static title = 'Big Gulp';
   static blurb = 'Start tiny, eat smaller things and grow huge!';
-  static howTo = 'Drag to steer. Eat snacks and smaller fish to grow. Fish with a red ring are bigger than you: one bite and the run is over! At some sizes you can pick a perk. Eat fast to start a gulp frenzy, and be big enough for the giant treat at the end.';
+  static howTo = 'Steer with the joystick under your left thumb. Eat snacks and smaller fish to grow. Fish with a red ring are bigger than you: one bite and the run is over! At some sizes you can pick a perk. Eat fast to start a gulp frenzy, and be big enough for the giant treat at the end.';
   static statHint = 'Speed swims faster, agility turns faster, stamina makes frenzies longer.';
+  static joystick = true;
   static duration = 90;
   static unlockLevel = 4;
   static formatScore(v) { return `${v} cm`; }
@@ -71,7 +72,6 @@ export class CatchFood extends Adventure {
     this.setup();
     this.x = 0; this.y = 0; this.vx = 0; this.vy = 0; this.face = 1;
     this.size = START; this.z = HERO_R / START;
-    this.touch = null;
     this.fishes = []; this.snacks = []; this.boss = null; this.bossMsg = 0;
     this.eatTimes = []; this.frenzy = 0; this.power = null;
     this.eaten = 0; this.over = 0; this.chomp = 0;
@@ -84,7 +84,7 @@ export class CatchFood extends Adventure {
   }
 
   startRun() {
-    this.hint = 'Drag to steer. Eat the little things!';
+    this.hint = 'Steer with the joystick. Eat the little things!';
     for (let i = 0; i < 26; i++) this.addSnack(rand(-900, 900), rand(-450, 450));
     for (let i = 0; i < 6; i++) this.addFish(rand(0.4, 0.75), true);
   }
@@ -99,12 +99,8 @@ export class CatchFood extends Adventure {
       const id = this.menuTap(w);
       if (!id) return;
       if (this.choosing) this.takePerk(id); else { this.sea = id; this.startRun(); }
-      return;
     }
-    this.touch = w;
   }
-  move(w) { if (this.touch) this.touch = w; }
-  up() { this.touch = null; }
 
   /** Half the view, in screen units, plus a margin. */
   edge(m = 160) { return { w: this.worldW / 2 + m, h: WORLD_H / 2 + m }; }
@@ -150,11 +146,7 @@ export class CatchFood extends Adventure {
   }
 
   swim(dt) {
-    let ax = 0, ay = 0;
-    if (this.touch) {
-      const dx = this.touch.x - this.worldW / 2, dy = this.touch.y - WORLD_H / 2, d = Math.hypot(dx, dy);
-      if (d > 20) { const k = Math.min(1, d / 220); ax = dx / d * k; ay = dy / d * k; }
-    }
+    const { x: ax, y: ay } = this.joy;
     const v = statLerp(this.stats.speed, 390, 480) * (this.has('fins') ? 1.15 : 1) * (this.power?.kind === 'chilli' ? 1.5 : 1);
     const turn = statLerp(this.stats.agility, 4, 8);
     this.vx = damp(this.vx, ax * v, turn, dt); this.vy = damp(this.vy, ay * v, turn, dt);
@@ -247,7 +239,7 @@ export class CatchFood extends Adventure {
   get frenzyAt() { return this.has('party') ? 7 : 10; }
   offerPerks() {
     const items = Object.keys(PERKS).filter((p) => !this.has(p)).sort(() => Math.random() - 0.5).slice(0, 3);
-    this.choosing = 0.001; this.pausedAt = this.time; this.touch = null;
+    this.choosing = 0.001; this.pausedAt = this.time;
     this.openMenu(`${PERK_AT[this.perks.length]} cm! Pick a perk`, items.map((id) => ({ id, ...PERKS[id], art: (ctx, x, y, w) => drawPerk(ctx, id, x, y, w) })));
     this.emit('minigame:splash');
   }

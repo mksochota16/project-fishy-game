@@ -29,8 +29,9 @@ export class TreasureDive extends Adventure {
   static id = 'dive';
   static title = 'Abyss Expedition';
   static blurb = 'Dive through the zones for treasure, and get back before your lantern fades.';
-  static howTo = 'Drag to swim. Deeper treasure is worth more, but only what you bring back to the surface counts. Your lantern fades: glowing plankton tops it up. Look for keys in the side caves, they open the chests. And do not wake the kraken: swim slowly near it! A toy fish lures the foes away for a while.';
+  static howTo = 'Swim with the joystick under your left thumb. Deeper treasure is worth more, but only what you bring back to the surface counts. Your lantern fades: glowing plankton tops it up. Look for keys in the side caves, they open the chests. And do not wake the kraken: swim slowly near it! A toy fish lures the foes away for a while.';
   static statHint = 'Stamina keeps the lantern burning, speed swims faster, agility turns better.';
+  static joystick = true;
   static unlockLevel = 22;
 
   begin() {
@@ -96,10 +97,10 @@ export class TreasureDive extends Adventure {
     this.decoys = this.gear.decoy; this.lure = null;
     this.bumps = 0; this.lights = 0;
     this.x = W / 2; this.y = 20; this.vx = 0; this.vy = 0; this.face = 1;
-    this.touch = null; this.camY = -260;
+    this.camY = -260;
     this.bag = []; this.keys = 0; this.relics = [];
     this.inv = 0; this.deepest = 0; this.rescue = 0; this.home = 0; this.zone = -1;
-    this.hint = 'Drag to swim down';
+    this.hint = 'Swim down with the joystick';
   }
 
   wallAt(y) {
@@ -132,13 +133,10 @@ export class TreasureDive extends Adventure {
       this.decoys--; this.lure = { x: this.x, y: this.y, t: LURE_TIME };
       this.popAt(this.x, this.y - 100, 'Look over there!', '#ffe680');
       this.emit('minigame:pop');
-      return;
     }
-    this.touch = w;
   }
+  get steering() { return this.phase === 'dive'; }
   get button() { return { x: this.worldW - 210, y: 750 }; }
-  move(w) { if (this.touch) this.touch = w; }
-  up() { this.touch = null; }
 
   // ---------- diving ----------
 
@@ -168,10 +166,7 @@ export class TreasureDive extends Adventure {
     const W = this.worldW, vmax = this.vmax * (1 - 0.018 * this.bag.length);
     let ax = 0, ay = 0;
     if (this.rescue) { ax = clamp((W / 2 - this.x) / 200, -0.4, 0.4); ay = -1.9; }
-    else if (this.touch) {
-      const dx = this.touch.x - this.x, dy = this.touch.y + this.camY - this.y, d = Math.hypot(dx, dy);
-      if (d > 14) { const k = Math.min(1, d / 260); ax = dx / d * k; ay = dy / d * k; }
-    }
+    else { ax = this.joy.x; ay = this.joy.y; }
     const turn = statLerp(this.stats.agility, 3.5, 6.5);
     this.vx = damp(this.vx, ax * vmax, turn, dt); this.vy = damp(this.vy, ay * vmax, turn, dt);
     const y0 = this.y;
@@ -318,8 +313,8 @@ export class TreasureDive extends Adventure {
   extraRewards() {
     const out = [];
     const t = this.taskDone ? TASK_COINS : 0;
-    if (this.coinBonus() - t) out.push(`${ICONS.coin} ${this.coinBonus() - t} of them for the treasure`);
-    if (t) out.push(`${ICONS.star} Task done: ${this.task.text} (+${t} coins)`);
+    if (this.coinBonus() - t) out.push(`${ICONS.coin} ${this.paid(this.coinBonus() - t)} of them for the treasure`);
+    if (t) out.push(`${ICONS.star} Task done: ${this.task.text} (+${this.paid(t)} coins)`);
     for (const s of this.newSets || []) out.push(`${ICONS.star} ${s.name} complete: ${s.text} for good!`);
     if (this.home && (this.relics || []).includes(HATCH_RELIC)) out.push(`${ICONS.star} A hatch under the kraken is open now`);
     for (const id of this.relics || []) if (this.home) out.push(`${ICONS.star} New relic: ${RELICS.find((r) => r.id === id).name}`);
@@ -440,7 +435,7 @@ export class TreasureDive extends Adventure {
     const n = RELICS.length, sp = Math.min(130, (W - 160) / n), rs = Math.min(1, sp / 66);
     ctx.fillStyle = '#7a5230'; ctx.fillRect(W / 2 - n * sp / 2 - 20, 676, n * sp + 40, 18);
     ctx.fillStyle = '#ffffff'; ctx.font = `800 27px ${FONT}`; ctx.fillText(`Relics found: ${this.save.relics.length} of ${n}${fullSets(this.save.relics).length ? ` · full sets: ${fullSets(this.save.relics).map((s) => s.text).join(', ')}` : ''}`, W / 2, 596, W - 80);
-    ctx.fillStyle = '#ffe680'; ctx.font = `800 27px ${FONT}`; ctx.fillText(`Task: ${this.task.text} (+${TASK_COINS} coins)`, W / 2, 724, W - 80);
+    ctx.fillStyle = '#ffe680'; ctx.font = `800 27px ${FONT}`; ctx.fillText(`Task: ${this.task.text} (+${this.paid(TASK_COINS)} coins)`, W / 2, 724, W - 80);
     RELICS.forEach((r, i) => drawRelic(ctx, r.id, W / 2 + (i - (n - 1) / 2) * sp, 643, rs, t, !this.save.relics.includes(r.id)));
     ctx.fillStyle = '#2f9e5f'; ctx.fillRect(W / 2 - 230, 738, 460, 106); ctx.fillStyle = '#ffffff'; ctx.font = `900 58px ${FONT}`; ctx.fillText('Dive!', W / 2, 811);
     drawFishAt(ctx, this.hero, W / 2 - 340, 790 + Math.sin(t * 2) * 8, 1.4, 1, t);

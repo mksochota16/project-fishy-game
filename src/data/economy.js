@@ -6,6 +6,8 @@ import { SPECIES_BY_ID } from './species.js';
 /** Treasure kinds fish can drop. `currency` ones go straight to the wallet. */
 /** Everything that pays coins earns this much more than before v22 (prices unchanged). */
 export const EARN = 1.3;
+/** Everything games and trips pay, since v42. */
+export const GAME_PAY = 0.85;
 /** Round a coin payout after the EARN boost. */
 export const earn = (coins) => Math.max(1, Math.round(coins * EARN));
 

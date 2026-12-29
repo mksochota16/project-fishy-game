@@ -280,7 +280,7 @@ export class Renderer {
     if (!sceneGame) for (const fn of scene.game?.drawOnGlass || []) fn(ctx, t);
     scene.treasures?.drawOverlay(ctx, t);
     // full-screen minigames draw last, over everything in the tank
-    if (sceneGame) scene.game.minigames.active.draw(ctx, t);
+    if (sceneGame) scene.game.minigames.drawScene(ctx, t);
   }
 }
 

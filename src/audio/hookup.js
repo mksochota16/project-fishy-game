@@ -30,6 +30,8 @@ export function hookUpSound(game, sound) {
   ev.on('fish:starving', play('warn'));
   ev.on('fish:selected', play('tick'));
   ev.on('minigame:tick', play('tick'));
+  ev.on('glass:rub', play('squeak'));
+  ev.on('glass:clean', play('goal'));
   ev.on('minigame:point', play('coin'));
   ev.on('minigame:pop', play('plop'));
   ev.on('minigame:splash', play('splash'));

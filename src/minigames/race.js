@@ -8,6 +8,7 @@
  * bronze, silver and gold times to beat) or one of two cups.
  * Speed sets cruising speed, agility steering, stamina recovers from bumps.
  */
+import { fine } from './joystick.js';
 import { Adventure, FONT } from './adventure.js';
 import { rand, chance, pick } from '../core/rng.js';
 import { clamp, damp, TAU } from '../core/util.js';
@@ -32,11 +33,14 @@ const ITEM_TEXT = { shrimp: 'Speed shrimp!', shield: 'Shield up!', trap: 'Trap s
 /** Cruise speed (world units/s) for a speed stat. */
 export const cruiseSpeed = (speedStat) => statLerp(speedStat, 560, 660);
 
+const REACH = 340;           // how far ahead the joystick steers: this sets the climbing speed
+
 export class FishRace extends Adventure {
   static id = 'race';
   static title = 'Reef Grand Prix';
   static blurb = 'Race named rivals on long reef tracks with shortcuts and tricks!';
-  static howTo = 'Drag up and down to steer. Tap when the start light turns green, and tap again in the boost rings, for a burst of speed. Bubble jets throw you over walls and narrow tunnels are quicker. Pick up item bubbles and tap the big button to use them.';
+  static joystick = true;
+  static howTo = 'Steer up and down with the joystick under your left thumb. Your right thumb taps: when the start light turns green, and again in the boost rings, for a burst of speed. Bubble jets throw you over walls and narrow tunnels are quicker. Pick up item bubbles and tap the big button to use them.';
   static statHint = 'Speed cruises faster, agility steers quicker, stamina shakes off bumps.';
   static unlockLevel = 1;
 
@@ -90,7 +94,7 @@ export class FishRace extends Adventure {
       ...this.rivals.map((r) => mk({ rival: r, name: r.name, base: cruiseSpeed(26 + this.stats.speed * 0.5) * (0.88 + 0.15 * skill) * r.push * (this.cup?.C.push || 1), turn: 5.5, tough: 0.65, care: r.care - 0.13 * (1 - skill) })),
     ];
     this.racers.forEach((r, i) => { r.y = r.ty = ys[i]; });
-    this.hint = `${this.T.name}: tap when it turns green!`;
+    this.hint = `${this.T.name}: tap on the right when it turns green!`;
   }
 
   get me() { return this.racers[0]; }
@@ -103,7 +107,6 @@ export class FishRace extends Adventure {
     if (this.menu) { const id = this.menuTap(w); if (id) this.choose(id); return; }
     if (this.phase === 'table') { if (this.overT > 0.8) this.nextRace(); return; }
     if (this.phase === 'count') {
-      this.steer1(w);
       if (this.tapped) return;
       this.tapped = true;
       if (this.green) this.starter = true; else { this.early = true; this.popAt(this.worldW * 0.3, this.me.y - 90, 'Too early!', '#ffb3b3'); this.emit('minigame:bonk'); }
@@ -111,21 +114,18 @@ export class FishRace extends Adventure {
     }
     if (this.phase !== 'race') return;
     if (this.onButton(w)) { this.useItem(this.me); return; }
-    // a tap in a ring boosts; anywhere else it only steers
+    // a tap while in a ring boosts
     const ring = this.map.rings.find((o) => !o.boosted && Math.abs(o.x - this.me.x) < WINDOW && Math.abs(o.y - this.me.y) < 105);
     if (ring) {
       ring.boosted = true; this.me.seen.add(ring);
       this.me.boost = Math.max(this.me.boost, 1.35);
       this.popAt(this.worldW * 0.3, this.me.y - 90, 'Zoom!', '#d6ffbf');
       this.emit('minigame:point');
-      this.touching = true;
-      return;
     }
-    this.steer1(w);
   }
-  move(w) { if (this.touching) this.steer1(w); }
-  up() { this.touching = false; }
-  steer1(w) { this.touching = true; if (this.racers && !this.onButton(w)) this.me.ty = clamp(w.y, TOP, BOTTOM); }
+  get steering() { return !this.menu && (this.phase === 'count' || this.phase === 'race'); }
+  /** The joystick sets where the fish heads for, up to REACH away. */
+  steer1() { this.me.ty = clamp(this.me.y + fine(this.joy.y) * REACH, TOP, BOTTOM); }
   get button() { return { x: this.worldW - 150, y: 740 }; }
   onButton(w) { const b = this.button; return !!this.me?.item && Math.hypot(w.x - b.x, w.y - b.y) < 105; }
 
@@ -141,6 +141,7 @@ export class FishRace extends Adventure {
       const before = Math.floor(this.count);
       this.count += dt;
       if (Math.floor(this.count) !== before && this.count < COUNT) this.emit('minigame:tick');
+      this.steer1();
       this.me.y = damp(this.me.y, this.me.ty, this.me.turn, dt);
       if (this.count < COUNT + 0.12) return;
       this.phase = 'race';
@@ -149,11 +150,12 @@ export class FishRace extends Adventure {
       if (this.early) this.me.stumble = 0.5;
       this.starter = this.early = false;
       for (const r of this.racers) if (!r.me && chance(0.3)) r.boost = 0.8;
-      this.hint = 'Drag up and down to steer';
+      this.hint = 'Joystick up and down to steer';
       return;
     }
     this.rtime += dt;
     this.splat = Math.max(0, this.splat - dt);
+    this.steer1();
     for (const r of this.racers) this.drive(r, dt);
     for (const tr of this.traps) tr.t += dt;
     this.traps = this.traps.filter((q) => !q.gone && q.t < 20);
@@ -337,7 +339,7 @@ export class FishRace extends Adventure {
 
   extraRewards() {
     const out = super.extraRewards();
-    if (this.cup) out.unshift(`${NTH[(this.cup.place || 4) - 1]} place in the ${this.cup.C.name}: ${this.cup.C.bonus[(this.cup.place || 4) - 1]} bonus coins`);
+    if (this.cup) out.unshift(`${NTH[(this.cup.place || 4) - 1]} place in the ${this.cup.C.name}: ${this.paid(this.cup.C.bonus[(this.cup.place || 4) - 1])} bonus coins`);
     else if (this.me?.time) out.unshift(`${this.T.name} in ${this.me.time.toFixed(1)} s${this.record ? ', your best time!' : ''}`);
     if (!this.cup && this.me?.time) { const m = this.timeMedal, next = m < 0 ? 2 : m - 1; out.splice(1, 0, (m >= 0 ? `${MEDAL_NAME[m]} time! ` : '') + (next >= 0 ? `${MEDAL_NAME[next]} needs ${TIMES[this.track][next]} s` : 'The best there is')); }
     return out;
@@ -394,7 +396,8 @@ export class FishRace extends Adventure {
     for (const r of [...this.racers].reverse()) { const x = x0 + w * clamp(r.x / LENGTH, 0, 1); drawFishAt(ctx, r.me ? this.hero : r.rival.species, x, y, r.me ? 0.52 : 0.4, 1, t); }
     if (this.phase === 'race') {
       const n = this.rank(this.me);
-      ctx.textAlign = 'left'; ctx.font = `900 92px ${FONT}`; ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(10,40,60,0.6)'; ctx.strokeText(NTH[n - 1], 56, 830); ctx.fillStyle = n === 1 ? '#ffe06b' : '#ffffff'; ctx.fillText(NTH[n - 1], 56, 830);
+      // clear of the joystick
+      ctx.textAlign = 'left'; ctx.font = `900 72px ${FONT}`; ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(10,40,60,0.6)'; ctx.strokeText(NTH[n - 1], x0 - 8, 822); ctx.fillStyle = n === 1 ? '#ffe06b' : '#ffffff'; ctx.fillText(NTH[n - 1], x0 - 8, 822);
       const b = this.button, it = this.me.item;
       ctx.fillStyle = it ? '#ff8a3c' : 'rgba(8,40,62,0.4)'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(b.x, b.y, 86 + (it ? Math.sin(t * 7) * 5 : 0), 0, TAU); ctx.fill(); ctx.stroke();
       if (it) drawItem(ctx, it, b.x, b.y, 1.35, t);

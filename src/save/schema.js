@@ -101,7 +101,7 @@ export function newGameState(now = Date.now()) {
     colorPotion: 0,
     spaAt: 0,
     shinies: [],
-    flags: { needs33: 1 },
+    flags: { needs33: 1, helpers42: 1 },
     settings: { sound: true, music: true, autoFeed: true, alwaysDay: false },
     meta: { lastExportAt: null, backupNagAt: 0, installNagAt: 0 },
   };
@@ -296,6 +296,7 @@ function normalizeTank(data, warnings) {
     cleanliness: num(data.cleanliness, 100, 0, 100),
     env: normalizeEnv(data.env),
     dwell: normalizeDwell(data.dwell),
+    helpers: normalizeHelpers(data),
     upgrades: {
       fishCap: Math.floor(num(data.upgrades?.fishCap, 0, 0, 20)),
       decorCap: Math.floor(num(data.upgrades?.decorCap, 0, 0, 20)),
@@ -392,7 +393,7 @@ export function normalize(data) {
       decorCap: live.upgrades.decorCap,
       autoFeeder: !!data.upgrades?.autoFeeder,
     },
-    helpers: normalizeHelpers(data),
+    helpers: live.helpers,
     medicine: Math.floor(num(data.medicine, 0, 0, 999)),
     dex: normalizeDex(data.dex),
     dexRewards: {
@@ -443,6 +444,11 @@ export function normalize(data) {
     const old = allFishOf(state).filter((f) => SPECIES_BY_ID[f.speciesId].needs && !SPECIES_BY_ID[f.speciesId].picky);
     for (const f of old) f.grace = GRACE_LONG;
     if (old.length) state.flags.needsNews = true;
+  }
+  if (!state.flags.helpers42) {
+    // before v42 helpers worked in every tank: they stay in the one on screen
+    state.flags.helpers42 = 1;
+    if (state.tanks.length > 1 && Object.keys(state.helpers).length) state.flags.helpersNews = true;
   }
   for (const f of allFishOf(state)) if (!state.discovered.includes(f.speciesId)) state.discovered.push(f.speciesId);
   syncFamily(state);

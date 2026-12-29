@@ -10,6 +10,8 @@ import { addFun, addFriendship } from '../sim/happiness.js';
 import { pickFish } from '../ui/fishPicker.js';
 import { dayKey } from '../sim/daily.js';
 import { BUDDY_FRIEND_BONUS } from '../sim/buddy.js';
+import { stickRadius } from './joystick.js';
+import { GAME_PAY } from '../data/economy.js';
 
 const REPEAT_WINDOW = 5 * 60e3;
 
@@ -22,8 +24,8 @@ export function recordPearl(rec, isRecord, stars, today) {
 const COINS = [5, 16, 31, 52]; // ×1.3 since v22
 const XP = [3, 8, 14, 20];
 
-/** Coins for a finished game: star coins × the game's pay, plus coins picked up; `k` is 0.5 for a quick replay. */
-export const payout = (Cls, stars, bonus = 0, k = 1) => Math.round((COINS[stars] * (Cls.pay || 1) + bonus) * k);
+/** Coins for a finished game: star coins × the game's pay, plus coins picked up; `k` is 0.5 for a quick replay. All of it at GAME_PAY. */
+export const payout = (Cls, stars, bonus = 0, k = 1) => Math.round((COINS[stars] * (Cls.pay || 1) + bonus) * GAME_PAY * k);
 
 export class MinigameManager {
   constructor(game) {
@@ -108,6 +110,8 @@ export class MinigameManager {
     }
     if (!ok) { this.phase = 'idle'; this.trainee = null; return; }
     this.active = new Cls(this);
+    if (this.active.joy) this.active.joy.r = stickRadius(game.renderer.cssScale);
+    this.finger = null;
     document.body.classList.add('minigame');
     this.hud.querySelector('.mg-title').textContent = Cls.title;
     this.hud.querySelector('.mg-stop').textContent = Cls.stopLabel || 'Stop';
@@ -140,9 +144,34 @@ export class MinigameManager {
   }
 
   // ---------- input (game.inputCapture) ----------
-  down(w) { if (this.phase === 'play') this.active.down(w); return true; }
-  move(w) { if (this.phase === 'play') this.active.move(w); }
-  up(w) { if (this.phase === 'play') this.active.up(w); }
+  // Several fingers at once: the first on the left half holds the joystick (in
+  // games that have one), the latest of the others plays the game.
+  down(w, e) {
+    if (this.phase !== 'play') return true;
+    const g = this.active, id = e?.pointerId ?? 0;
+    if (g.joy && !g.joy.held && g.steering && w.x < g.worldW / 2) { g.joy.down(w, id); return true; }
+    this.finger = id;
+    g.down(w);
+    return true;
+  }
+  move(w, e) {
+    if (this.phase !== 'play') return;
+    const g = this.active, id = e?.pointerId ?? 0;
+    if (g.joy?.id === id) g.joy.move(w);
+    else if (this.finger === id) g.move(w);
+  }
+  up(w, e) {
+    if (this.phase !== 'play') return;
+    const g = this.active, id = e?.pointerId ?? 0;
+    if (g.joy?.id === id) { g.joy.up(); g.stickUp(); }
+    else if (this.finger === id) { this.finger = null; g.up(w); }
+  }
+  /** The running full-screen game, with its joystick on top. */
+  drawScene(ctx, t) {
+    const g = this.active;
+    g.draw(ctx, t);
+    if (g.joy && g.steering) g.joy.draw(ctx);
+  }
 
   update(dt, simDt, t) {
     this.lastT = t;
@@ -177,7 +206,7 @@ export class MinigameManager {
     g.release();
     const game = this.game, st = game.state, id = g.constructor.id, Cls0 = g.constructor;
     const stars = g.stars();
-    const k = this.tired(id) ? 0.5 : 1;
+    const k = g.payK = this.tired(id) ? 0.5 : 1;
     const rec = this.record(id);
     const best = g.score > rec.best;
     rec.best = Math.max(rec.best, g.score);

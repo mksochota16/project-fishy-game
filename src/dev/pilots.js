@@ -4,6 +4,7 @@
  * `?minigame=id:seconds&mgDemo=1` and by tests/games-gallery.html; never
  * loaded in normal play.
  */
+import { unfine } from '../minigames/joystick.js';
 import { nearest as nearestTurns } from '../data/grotto.js';
 import { around as kelpAround, allows as kelpAllows } from '../data/kelp.js';
 import { KINDS as CORALS } from '../data/coral.js';
@@ -35,7 +36,7 @@ export const PILOTS = {
     const c = g.center(here), n = g.center(to), up = n.x === c.x, off = up ? g.x - c.x : g.y - c.y;
     let p = n; if (to !== here && (!g.passable(here, to) || Math.abs(off) > 30)) p = c;
     if (g.jellies.some((j) => Math.hypot(j.x - n.x, j.y - n.y) < 190 && (g.glows(j) || g.glows(j, 0.7))) && g.kids.some((k) => k.mood === 'follow')) p = c;
-    g.down({ x: p.x - g.camX, y: p.y - g.camY });
+    g.joy.aim(p.x - g.x, p.y - g.y, 130);
   },
   /** One tap per call: brush, collect, combine something new, then plant what is missing for it. */
   coral(g) {
@@ -71,7 +72,7 @@ export const PILOTS = {
     if (!best) return;
     let to = best.q;
     if (best.q.room !== here) { const d = wreckDoor(here, best.s.room), side = d.vertical ? { x: Math.sign(d.x - g.x) * 190, y: 0 } : { x: 0, y: Math.sign(d.y - g.y) * 190 }, off = d.vertical ? Math.abs(g.y - d.y) : Math.abs(g.x - d.x); to = off > 50 ? { x: d.x - side.x, y: d.y - side.y } : { x: d.x + side.x, y: d.y + side.y }; }
-    g.down({ x: to.x - g.camX, y: to.y - g.camY });
+    g.joy.aim(to.x - g.x, to.y - g.y, 220);
   },
   fishing(g) {
     if (g.phase === 'dock') { const r = g.castButton; g.down({ x: r.x + 40, y: r.y + 40 }); g.up(); return; }
@@ -148,16 +149,20 @@ export const PILOTS = {
       return;
     }
     if (g.flop > 0) return;
+    // joystick towards (x, depth y), and let go when close enough
+    const hop = (x, y, near) => {
+      g.joy.held || g.joy.down({ x: 0, y: 0 }, 'pilot');
+      g.joy.x = unfine((x - g.x) / 220); g.joy.y = Math.max(0, Math.min(0.75, (y - 600) / 320));
+      if (Math.abs(g.x - x) < near && g.y > 815) { g.joy.up(); g.stickUp(); }
+    };
     const gift = g.gifts.filter((c) => c.y > 580 && c.t > 1).sort((a, b) => Math.abs(a.x - g.x) - Math.abs(b.x - g.x))[0];
     // go for an open wish when its prop is out
     const prop = g.wants('target') && g.ring ? g.ring.x : g.wants('boing') && g.tramp ? g.tramp.x : g.wants('ball') && g.ball && g.ball.y > 400 ? g.ball.x : null;
-    if (prop !== null) { const p = { x: prop, y: 830 }; g.target ? g.move(p) : g.down(p); if (Math.abs(g.x - prop) < 25 && g.y > 815) g.up(); return; }
-    if (gift && Math.abs(gift.x - g.x) < 400) { const p = { x: gift.x, y: gift.y }; g.target ? g.move(p) : g.down(p); return; }
+    if (prop !== null) { hop(prop, 830, 25); return; }
+    if (gift && Math.abs(gift.x - g.x) < 400) { hop(gift.x, gift.y, 0); return; }
     const h = g.hoops.filter((q) => q.pop === 0).sort((a, b) => g.wants(b.kind) - g.wants(a.kind) || g.recent.lastIndexOf('hoop-' + a.kind) - g.recent.lastIndexOf('hoop-' + b.kind) || Math.abs(a.x - g.x) - Math.abs(b.x - g.x))[0];
     if (!h) return;
-    const p = { x: h.x, y: 830 };
-    g.target ? g.move(p) : g.down(p);
-    if (Math.abs(g.x - h.x) < 14 && g.y > 815) g.up();
+    hop(h.x, 830, 14);
   },
   catch(g) {
     if (g.menu) { const r = g.cardRect(0); g.down({ x: r.x + 50, y: r.y + 50 }); return; }
@@ -173,8 +178,7 @@ export const PILOTS = {
       const [x, y] = rel(f), d = Math.hypot(x, y), gap = d - f.r * g.z;
       if (gap < 260) { const w = (260 - gap) / 80; gx -= x / d * w; gy -= y / d * w; }
     }
-    const l = Math.hypot(gx, gy) || 1, p = { x: g.worldW / 2 + gx / l * 300, y: 450 + gy / l * 300 };
-    g.touch ? g.move(p) : g.down(p);
+    g.joy.aim(gx * 1e3, gy * 1e3);
   },
   memory(g) {
     // a careful player: right nine times out of ten, and keeps the points
@@ -216,19 +220,19 @@ export const PILOTS = {
     }
     let dx = gx - g.x, dy = gy - g.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
     for (const f of g.foes) { const q = Math.hypot(f.x - g.x, f.y - g.y); if (f.kind !== 'moray' && q < 220) { dx -= (f.x - g.x) / q * 1.3 * (1 - q / 220) * 2; dy -= (f.y - g.y) / q * (1 - q / 220) * 1.5; } }
-    const p = { x: g.x + dx * 300, y: g.y - g.camY + dy * 300 };
-    g.touch ? g.move(p) : g.down(p);
+    g.joy.aim(dx * 300, dy * 300, 260);
   },
   race(g) {
     if (g.menu) { const r = g.cardRect(g.pilotPick || 0); g.down({ x: r.x + 40, y: r.y + 40 }); return; }
     if (g.phase === 'table') { g.down({ x: 0, y: 0 }); return; }
-    if (g.phase === 'count') { if (g.green && !g.tapped) g.down({ x: 100, y: g.me.y }); return; }
+    if (g.phase === 'count') { if (g.green && !g.tapped) g.down({ x: g.worldW * 0.7, y: 300 }); return; }
     if (g.phase !== 'race') return;
     const me = g.me;
     if (me.item) g.useItem(me);
-    if (g.map.rings.some((o) => !o.boosted && o.x - me.x < 60 && o.x - me.x > -60 && Math.abs(o.y - me.y) < 95)) { g.up(); g.down({ x: 100, y: me.y }); }
+    if (g.map.rings.some((o) => !o.boosted && o.x - me.x < 60 && o.x - me.x > -60 && Math.abs(o.y - me.y) < 95)) g.down({ x: g.worldW * 0.7, y: 300 });
     g.pilotN = (g.pilotN || 0) + 1;
-    if (g.pilotN % 5 === 0) me.ty = g.bestLine(me, g.pilotCare || 0.93);
+    if (g.pilotN % 5 === 0) g.pilotY = g.bestLine(me, g.pilotCare || 0.93);
+    if (g.pilotY !== undefined) { g.joy.id ??= 'pilot'; g.joy.y = unfine((g.pilotY - me.y) / 340); }
   },
   frenzy(g) {
     if (g.phase === 'intro') { g.down({ x: 0, y: 0 }); return; }

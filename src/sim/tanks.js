@@ -1,7 +1,7 @@
 /**
  * Multiple aquariums. The tank on screen keeps its data where it always
  * lived (state.fish, state.decor, state.eggs, state.treasures, state.theme,
- * state.cleanliness, state.upgrades.fishCap/decorCap), so every system keeps
+ * state.cleanliness, state.helpers, state.upgrades.fishCap/decorCap), so every system keeps
  * working on "the tank". The other tanks wait in state.tanks[i] exactly as if
  * the game were closed: hunger, health, growth and eggs pause, while the
  * real-time things (treasures, up to the away cap, and breeding rest) keep
@@ -14,7 +14,7 @@ import { defaultEnv } from '../data/environment.js';
 import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from '../data/economy.js';
 
 /** Contents that belong to one tank. */
-export const TANK_KEYS = ['fish', 'decor', 'eggs', 'treasures', 'theme', 'cleanliness', 'env', 'dwell'];
+export const TANK_KEYS = ['fish', 'decor', 'eggs', 'treasures', 'theme', 'cleanliness', 'env', 'dwell', 'helpers'];
 
 /** Every extra tank costs the same. Any level can buy one, and there is no limit on how many you own. */
 export const TANK_PRICE = { coins: 1000 };
@@ -25,7 +25,7 @@ export function emptyTank(i, id = `t${i + 1}`) {
   return {
     id, name: defaultTankName(i),
     fish: [], decor: [], eggs: [], treasures: [],
-    theme: 'lagoon', cleanliness: 100, env: defaultEnv(), dwell: {},
+    theme: 'lagoon', cleanliness: 100, env: defaultEnv(), dwell: {}, helpers: {},
     upgrades: { fishCap: 0, decorCap: 0 },
     leftAt: Date.now(),
   };
@@ -42,6 +42,10 @@ export function allFish(state) {
   (state.tanks || []).forEach((t, i) => { if (i !== a && Array.isArray(t.fish)) out.push(...t.fish); });
   return out;
 }
+
+/** The kinds of helpers at work in any tank. */
+export const allHelpers = (state) => new Set([state.helpers, ...(state.tanks || []).map((t, i) => (i === activeIndex(state) ? null : t.helpers))]
+  .flatMap((h) => Object.entries(h || {}).filter(([, r]) => r.tier > 0).map(([id]) => id)));
 
 /** Fish capacity of tank i (the active one reads the live upgrades). */
 export function tankFishCap(state, i) {
@@ -72,6 +76,7 @@ function unstash(state, rec) {
   for (const k of TANK_KEYS) state[k] = rec[k];
   state.env ||= defaultEnv();
   state.dwell ||= {};
+  state.helpers ||= {};
   state.upgrades.fishCap = rec.upgrades?.fishCap || 0;
   state.upgrades.decorCap = rec.upgrades?.decorCap || 0;
 }

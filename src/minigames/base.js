@@ -1,3 +1,5 @@
+import { Joystick } from './joystick.js';
+
 /**
  * Base class for minigames. A minigame runs on the live tank: the simulation
  * keeps going, fish can be steered through `m.goal` (marked goalBy 'game'),
@@ -16,6 +18,7 @@ export class Minigame {
   static scene = false;       // draws its own full-screen scene over the tank
   static statHint = '';       // which stats matter, shown in the picker
   static pay = 1;             // star coins multiplier: the long adventures pay about 3×
+  static joystick = false;    // steered with the on-screen joystick (this.joy)
   static ownBeat = false;     // plays its own beat, so the background melody pauses
   static tab = 'games';       // Play panel tab: 'games' or 'trips'
   static cooldownMs = 0;      // trips: wait this long between visits
@@ -29,6 +32,7 @@ export class Minigame {
     this.time = 0;
     this.finished = false;
     this.hint = '';
+    this.joy = this.constructor.joystick ? new Joystick() : null;
   }
 
   get state() { return this.game.state; }
@@ -66,6 +70,11 @@ export class Minigame {
   down(w) {}
   move(w) {}
   up(w) {}
+
+  /** False while taps should reach the game everywhere (menus, choices). */
+  get steering() { return !this.menu; }
+  /** The thumb let go of the joystick. */
+  stickUp() {}
 
   /** Called once when the game ends (before rewards). */
   finish() {}

@@ -24,7 +24,8 @@ export class KelpMaze extends Adventure {
   static id = 'kelp';
   static title = 'Kelp forest';
   static blurb = 'Find the lost babies in a maze of kelp and lead them home before dusk.';
-  static howTo = 'Drag to swim through the maze. Touch a lost baby and it follows you: lead everyone back to the nest. Kelp gates open and close, streams only go one way, and glowing jellyfish scare the babies away (dim ones are harmless). Arrows show where someone is calling. Each time you bring everyone home, the forest grows.';
+  static joystick = true;
+  static howTo = 'Swim through the maze with the joystick under your left thumb. Touch a lost baby and it follows you: lead everyone back to the nest. Kelp gates open and close, streams only go one way, and glowing jellyfish scare the babies away (dim ones are harmless). Arrows show where someone is calling. Each time you bring everyone home, the forest grows.';
   static unlockLevel = 14;
   static tab = 'trips';
   static statHint = 'Speed saves time, agility steers through the kelp.';
@@ -40,7 +41,7 @@ export class KelpMaze extends Adventure {
     this.jellies = M.jellies.map((i) => ({ ...at(i), cell: i, to: null, ph: i }));
     this.total = nightAfter(this.level); this.left = this.total; this.saved = 0;
     this.vmax = statLerp(this.stats.speed, 340, 440);
-    Object.assign(this, at(M.home)); this.vx = 0; this.vy = 0; this.face = 1; this.inv = 0; this.touch = null; this.path = []; this.seen = new Set([M.home]); this.endT = 0;
+    Object.assign(this, at(M.home)); this.vx = 0; this.vy = 0; this.face = 1; this.inv = 0; this.path = []; this.seen = new Set([M.home]); this.endT = 0;
     this.moveCam(1);
     this.popAt(this.x, this.y - 120, `Forest ${this.level}: ${this.kids.length} lost babies`, '#ffe680'); this.pops[0].t = 2.6;
   }
@@ -48,9 +49,7 @@ export class KelpMaze extends Adventure {
   cellAt(x, y) { const M = this.maze; return clamp(Math.floor(y / CELL), 0, M.rows - 1) * M.cols + clamp(Math.floor(x / CELL), 0, M.cols - 1); }
   starThresholds() { const n = this.kids?.length || 3; return [10, 10 * Math.ceil(n * 0.6), 10 * n + 8]; }
 
-  down(w) { this.touch = w; }
-  move(w) { if (this.touch) this.touch = w; }
-  up() { this.touch = null; }
+  get steering() { return !this.endT; }
 
   gateOpen(e, ahead = 0) { return (this.time + ahead + e.shift) % (GATE_OPEN + GATE_SHUT) < GATE_OPEN; }
   /** Is the way from cell a to its neighbour b open right now? */
@@ -87,8 +86,7 @@ export class KelpMaze extends Adventure {
     this.fade(dt);
     if (this.endT > 0) { this.endT += dt; this.moveKids(dt); if (this.endT > 1.8) this.finished = true; return; }
     this.left -= dt; this.inv = Math.max(0, this.inv - dt);
-    let ax = 0, ay = 0;
-    if (this.touch) { const dx = this.touch.x + this.camX - this.x, dy = this.touch.y + this.camY - this.y, d = Math.hypot(dx, dy); if (d > 14) { const k = Math.min(1, d / 130); ax = dx / d * k; ay = dy / d * k; } }
+    const { x: ax, y: ay } = this.joy;
     const turn = statLerp(this.stats.agility, 6, 10);
     this.vx = damp(this.vx, ax * this.vmax, turn, dt); this.vy = damp(this.vy, ay * this.vmax, turn, dt);
     this.ride(dt);

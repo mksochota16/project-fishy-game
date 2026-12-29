@@ -5,6 +5,7 @@
  */
 import { Adventure, FONT } from './adventure.js';
 import { finishTrip, prizeLine } from './trip.js';
+import { GAME_PAY } from '../data/economy.js';
 import { clamp, TAU } from '../core/util.js';
 import { WORLD_H } from '../render/background.js';
 import { drawReefBack, drawCoral, drawAnimal, drawSeedSpot } from '../render/coralArt.js';
@@ -38,13 +39,18 @@ export class CoralGarden extends Adventure {
   tick() {
     growReef(this.reef, this.now());
     for (const a of arrivals(this.reef)) {
-      this.arrived.push(a); this.score += 15; this.give(40);
-      this.popAt(this.worldW / 2, 300, `${a.name} moved in! +40`, '#ffe680'); this.pops[this.pops.length - 1].t = 2.6;
+      this.arrived.push(a); this.score += 15; const paid = this.give(40);
+      this.popAt(this.worldW / 2, 300, `${a.name} moved in! +${paid}`, '#ffe680'); this.pops[this.pops.length - 1].t = 2.6;
       this.emit('minigame:point');
     }
     this.setHint();
   }
-  give(n) { this.state.player.coins += n; this.state.stats.earned += n; this.collected += n; }
+  /** Pay n reef coins at GAME_PAY (fractions wait for the next coins). Returns what was paid. */
+  give(n) {
+    const all = (this.cents || 0) + n * GAME_PAY, paid = Math.floor(all + 1e-6); this.cents = all - paid;
+    this.state.player.coins += paid; this.state.stats.earned += paid; this.collected += paid;
+    return paid;
+  }
   setHint() {
     const R = this.reef, now = this.now(), dirty = R.spots.filter((s) => needsCare(s, now)).length;
     this.hint = this.pair ? 'Tap a second grown coral' : dirty ? `${dirty} coral${dirty > 1 ? 's want' : ' wants'} a brush: rub ${dirty > 1 ? 'them' : 'it'} clean` : R.spots.includes(null) ? 'Tap a free spot to plant' : 'All happy! Come back later';
@@ -100,8 +106,8 @@ export class CoralGarden extends Adventure {
   }
   collect(i) {
     const s = this.reef.spots[i], n = Math.floor(s.coins), p = this.spot(i);
-    s.coins -= n; this.give(n); this.score += 2;
-    this.popAt(p.x, p.y - 120, `+${n}`, '#ffe680'); this.burst(p.x, p.y - 80, '#ffd23f', 7); this.emit('minigame:tick');
+    s.coins -= n; const paid = this.give(n); this.score += 2;
+    this.popAt(p.x, p.y - 120, `+${paid}`, '#ffe680'); this.burst(p.x, p.y - 80, '#ffd23f', 7); this.emit('minigame:tick');
   }
   act(id) {
     if (id === 'mix') {

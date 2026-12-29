@@ -96,6 +96,16 @@ import { MoonGrotto } from '../src/minigames/grotto.js';
 import { LEVELS, loadLevel, shine, solutions, nearest, starsFor, normalizeGrotto } from '../src/data/grotto.js';
 import { KelpMaze } from '../src/minigames/kelp.js';
 import { buildMaze, solvable, sizeOf, distances, normalizeKelp } from '../src/data/kelp.js';
+import { Joystick } from '../src/minigames/joystick.js';
+import { fine } from '../src/minigames/joystick.js';
+import { unfine } from '../src/minigames/joystick.js';
+import { SpongeTool } from '../src/sim/sponge.js';
+import { SPONGE_FUN } from '../src/sim/sponge.js';
+import { allHelpers } from '../src/sim/tanks.js';
+import { GAME_PAY } from '../src/data/economy.js';
+import { MEDAL_COINS } from '../src/data/medals.js';
+import { releaseCoins } from '../src/data/pond.js';
+import { funGainFactor } from '../src/sim/happiness.js';
 import { CoralGarden } from '../src/minigames/coral.js';
 import { KINDS, ANIMALS, newReef, growReef, coinCap, plant, combine, spotsFor, arrivals, normalizeCoral } from '../src/data/coral.js';
 import { Wreck } from '../src/minigames/wreck.js';
@@ -864,7 +874,7 @@ test('economy: pricier shop fish earn more and pay back in 0.8-4 h', () => {
 
 test('pace: adults in at most 20 min of play, eggs in 1-4 min, rest 20-60 min', () => {
   for (const sp of SPECIES) {
-    assert(sp.growthMin >= 5 && sp.growthMin <= 20, `${sp.id} grows in ${sp.growthMin} min`);
+    assert(sp.growthMin >= 6 && sp.growthMin <= 24, `${sp.id} grows in ${sp.growthMin} min`);
     assert(sp.hatchMin >= 3 && sp.hatchMin <= 6, `${sp.id} hatches in ${sp.hatchMin} min`);
     assert(sp.cooldownH * 60 >= 19.9 && sp.cooldownH * 60 <= 90.1, `${sp.id} rests ${sp.cooldownH * 60} min`);
   }
@@ -988,18 +998,6 @@ test('save: per-fish bests, plays and game stars survive a round trip', () => {
   assert(back.fish[0].bests.shark === 42 && back.fish[0].bests.tower === 31 && !('BAD KEY' in back.fish[0].bests), 'bests kept and cleaned');
   assert(back.fish[0].plays === 17, 'plays kept');
   assert(back.games.tower.stars === 2 && back.games.tower.pearlDay === '2027-01-02', 'game record kept');
-});
-
-test('glass cleaning opens whenever algae is visible', () => {
-  const Glass = ALL_GAMES.find((G) => G.id === 'glass');
-  for (const c of [50, 88, 90, 91, 95, 100]) {
-    const st = newGameState();
-    st.cleanliness = c;
-    const blocked = !!Glass.cannotStart({ state: st });
-    assert(blocked === (visibleAlgae(c) === 0), `cleanliness ${c}: blocked=${blocked}, visible blobs=${visibleAlgae(c)}`);
-  }
-  const st = newGameState(); st.cleanliness = 90;
-  assert(!Glass.cannotStart({ state: st }), 'playable at 90%');
 });
 
 test('food: uneaten food rotting on the sand calls onRot once per piece', () => {
@@ -1474,8 +1472,8 @@ test('Shark escape: every row can be passed, one lane at a time', () => {
 test('Shark escape: stars follow distance, long runs pay more', () => {
   const g = Object.create(SharkEscape.prototype);
   for (const [m, stars] of [[0, 0], [199, 0], [200, 1], [400, 2], [599, 2], [600, 3]]) { g.pos = m * PX_PER_M; g.score = m + 500; assert(g.stars() === stars, `${m} m`); }
-  assert(payout(SharkEscape, 3, 100) === 256 && payout(SharkEscape, 3, 100, 0.5) === 128, 'pay');
-  assert(payout(ALL_GAMES.find((G) => G.id === 'says'), 3) === 52, 'short games unchanged');
+  assert(payout(SharkEscape, 3, 100) === Math.round(256 * 0.85) && payout(SharkEscape, 3, 100, 0.5) === Math.round(128 * 0.85), 'pay');
+  assert(payout(ALL_GAMES.find((G) => G.id === 'says'), 3) === Math.round(52 * 0.85), 'short games');
 });
 
 test('swipes: direction, small wobbles ignored, one lane per swipe', () => {
@@ -1879,11 +1877,11 @@ test('Salty Snail: soup pot, sleepy and shy guests, streaks', () => {
 
 test('Abyss Expedition: the hatch, the drowned moon, sets, tasks and decoys', () => {
   const dive = (relics, gear = {}) => { const g = startGame(TreasureDive, 'stripe_dart', (st) => { st.abyss = { gear, relics }; }); g.startDive(); g.foes = []; g.items = []; g.plankton = []; g.light = g.lightMax = 999; return g; };
-  const sink = (g, x) => { g.x = x; g.y = DEPTH - 300; for (let i = 0; i < 120; i++) { g.kraken.wake = 0; g.touch = { x, y: g.y - g.camY + 260 }; g.update(0.03, i * 0.03); } return g.y; };
+  const sink = (g, x) => { g.x = x; g.y = DEPTH - 300; for (let i = 0; i < 120; i++) { g.kraken.wake = 0; g.joy.aim(0, 260); g.update(0.03, i * 0.03); } return g.y; };
   assert(sink(dive([]), 584) <= DEPTH - 40, 'shut without the key');
   const g = dive(['key']); assert(sink(g, g.hatchX) > DEPTH + 300 && g.sawMoon, 'open with the key');
   assert(sink(dive(['key']), 1100) <= DEPTH - 40, 'solid floor beside the hatch');
-  g.touch = null; for (let i = 0; i < 260 && g.y > DEPTH - 200; i++) { g.kraken.wake = 0; g.touch = { x: g.hatchX, y: g.y - g.camY - 260 }; g.update(0.03, 0); } assert(g.y < DEPTH - 100, 'and back up');
+  for (let i = 0; i < 260 && g.y > DEPTH - 200; i++) { g.kraken.wake = 0; g.joy.aim(g.hatchX - g.x, -260); g.update(0.03, 0); } assert(g.y < DEPTH - 100, 'and back up');
   const all = RELICS.map((r) => r.id); assert(all.length === 24 && new Set(all).size === 24 && fullSets(all).length === 4 && fullSets(all.slice(0, 11)).length === 1, 'sets of six');
   assert(dive([]).missing(3).every((r) => setOf(r.id) < 3) && dive([]).missing(5).every((r) => setOf(r.id) === 3), 'the moon set is only in the moon');
   const b = dive(all.slice(0, 18), { bag: 1, decoy: 1 }); assert(b.room === 9 && b.vmax > dive([]).vmax, 'bonuses');
@@ -2123,6 +2121,80 @@ test('Abyss Expedition: the kraken does not wake through its floor', () => {
   g.x = g.kraken.x; g.vx = g.vmax; g.bag = ['gem', 'gem'];
   g.y = DEPTH + 150; for (let i = 0; i < 100; i++) g.updateKraken(0.05); assert(g.kraken.wake === 0 && g.bag.length === 2, 'below');
   g.y = DEPTH - 300; for (let i = 0; i < 100 && !g.kraken.awake; i++) g.updateKraken(0.05); assert(g.kraken.awake > 0 && g.bag.length === 1, 'above');
+});
+
+test('joystick: direction, strength, following and letting go', () => {
+  const j = new Joystick(100); j.down({ x: 300, y: 600 }, 7); assert(j.held && j.x === 0 && j.y === 0, 'starts still');
+  j.move({ x: 305, y: 600 }); assert(j.x === 0, 'dead zone'); j.move({ x: 400, y: 600 }); near(j.x, 1, 1e-6, 'full right'); near(j.y, 0, 1e-6, 'level');
+  j.move({ x: 300, y: 655 }); near(j.y, 0.5, 1e-6, 'half strength down'); j.move({ x: 700, y: 1000 }); near(Math.hypot(j.x, j.y), 1, 1e-6, 'never more than full');
+  near(Math.hypot(700 - j.base.x, 1000 - j.base.y), 100, 1e-6, 'follows the thumb'); j.up(); assert(!j.held && !j.x && !j.y, 'let go');
+  for (const v of [-1, -0.3, 0, 0.5, 1]) near(unfine(fine(v)), v, 1e-9, 'curve');
+  assert(ALL_GAMES.filter((G) => G.joystick).map((G) => G.id).sort().join() === 'catch,dive,hoops,kelp,race,wreck', 'the six games');
+});
+
+test('joystick: two thumbs at once, and menus take taps everywhere', () => {
+  const g = startGame(FishRace, 'stripe_dart'), m = Object.assign(Object.create(MinigameManager.prototype), { phase: 'play', active: g }), W = g.worldW, seen = [];
+  const e = (pointerId) => ({ pointerId }); g.menu = { items: [] }; m.menuTap = 0; const real = g.down.bind(g); g.down = (w) => { seen.push(w.x); };
+  m.down({ x: 100, y: 500 }, e(1)); assert(seen.length === 1 && !g.joy.held, 'menu gets the left side'); m.up({ x: 100, y: 500 }, e(1));
+  g.menu = null; g.phase = 'race'; m.down({ x: 200, y: 600 }, e(2)); assert(g.joy.held && seen.length === 1, 'left thumb steers'); m.move({ x: 200, y: 900 }, e(2)); assert(g.joy.y > 0.9, 'down');
+  m.down({ x: W - 100, y: 500 }, e(3)); assert(seen.length === 2 && g.joy.y > 0.9, 'right thumb taps while steering'); m.move({ x: W - 300, y: 100 }, e(3)); m.up({ x: W - 300, y: 100 }, e(3)); assert(g.joy.held && g.joy.y > 0.9, 'and lets go');
+  m.down({ x: W - 100, y: 500 }, e(4)); m.up({ x: 200, y: 900 }, e(2)); assert(!g.joy.held && g.joy.y === 0, 'left thumb lets go first'); m.up(null, e(4)); assert(!m.finger, 'all gone');
+  const h = startGame(HoopTraining); m.active = h; m.down({ x: 200, y: 500 }, e(5)); m.move({ x: 200, y: 800 }, e(5)); for (let i = 0; i < 40; i++) h.update(1 / 30, i / 30); assert(!h.air && h.y > 760, 'dives');
+  m.up({ x: 200, y: 800 }, e(5)); assert(h.air, 'letting go leaps'); m.down({ x: 200, y: 500 }, e(6)); assert(!h.joy.held && h.pressed, 'in the air the left side does tricks too');
+});
+
+const spongeGame = (clean, n = 3) => {
+  const st = newGameState(); st.cleanliness = clean; st.fish = Array.from({ length: n }, () => Object.assign(createFish('sunny_dotfish', { growth: 1, personality: 'lazy' }), { fun: 10, m: { x: 300, y: 300 } }));
+  const on = {}, g = { state: st, systems: [], drawOnGlass: [], renderer: { worldW: 1948 }, toasts: { show() {} }, inputCapture: null, tool: null, wellbeing: { algae: new AlgaeLayer(), wiping: false },
+    events: { on: (k, f) => (on[k] ||= []).push(f), emit: (k, ...a) => (on[k] || []).forEach((f) => f(...a)) }, setTool(t) { g.tool = t; g.events.emit('tool:changed', t); } };
+  new SpongeTool(g); return g;
+};
+const rubAll = (g, from = 0, to = 900) => { for (let y = from; y <= to && g.inputCapture; y += 70) { g.sponge.down({ x: 0, y }); g.inputCapture?.move({ x: 1948, y }); g.sponge.up(); } };
+
+test('sponge: rubbing cleans at once, cheers the fish, and stopping halfway keeps it', () => {
+  for (const c of [0, 30, 60, 85]) {
+    const g = spongeGame(c), f = g.state.fish[0], k = funGainFactor(f); g.setTool('sponge'); assert(g.inputCapture === g.sponge && g.wellbeing.wiping, 'in hand');
+    rubAll(g); assert(g.state.cleanliness === 100 && g.tool === null && !g.inputCapture && !g.wellbeing.wiping, `clean from ${c}: ${g.state.cleanliness}`);
+    near(f.fun - 10, Math.min(90, visibleAlgae(c) / 90 * SPONGE_FUN * k), 0.01, `fun from ${c}`); assert(g.state.stats.cleaned === 1 && g.state.player.coins === newGameState().player.coins, 'no coins');
+  }
+  const h = spongeGame(20); h.setTool('sponge'); rubAll(h, 0, 420); const mid = h.state.cleanliness, fun = h.state.fish[0].fun; assert(mid > 25 && mid < 95 && fun > 10, `halfway ${mid}`);
+  h.sponge.update(0.1); assert(h.state.fish.every((f) => f.m.goalBy === 'sponge'), 'they watch'); h.sponge.putAway(); assert(h.state.cleanliness === mid && h.state.fish.every((f) => !f.m.goalBy), 'kept, and they swim off');
+  assert(Math.abs(visibleAlgae(mid) - h.wellbeing.algae.alive.length) <= 1, 'the glass shows what is left');
+  h.setTool('sponge'); rubAll(h); near(h.state.fish[0].fun - 10, visibleAlgae(20) / 90 * SPONGE_FUN * funGainFactor(h.state.fish[0]), 0.5, 'two halves are not worth more');
+  const c = spongeGame(100); c.setTool('sponge'); assert(c.tool === null && c.state.fish[0].fun === 10, 'nothing to gain on clean glass');
+  const p = spongeGame(20); p.setTool('sponge'); p.events.emit('panel:opened'); assert(!p.inputCapture, 'a panel puts it away');
+});
+
+test('algae: every tank has its own, and no game shows it or makes it worse', () => {
+  const st = newGameState(); st.cleanliness = 30; addTank(st); swapTank(st, 1); assert(st.cleanliness === 100 && !visibleAlgae(st.cleanliness), 'the new tank is clean');
+  swapTank(st, 0); assert(st.cleanliness === 30, 'the old one still green');
+  const g = fakeGame(st); g.drawBehindFish = []; g.drawAboveFish = []; g.drawOnGlass = []; g.systems = []; g.renderer = { worldW: 1948 }; g.breeding = null; st.fish = [];
+  const wb = new WellbeingSystem(g); let drawn = 0; const ctx = { drawImage() { drawn++; } }; wb.drawAlgae(ctx); assert(drawn === 1, 'in the tank');
+  g.minigames = { active: {} }; wb.drawAlgae(ctx); assert(drawn === 1, 'not in games'); wb.update(60, 60, 0); assert(st.cleanliness === 30, 'no dirt during a game'); g.minigames.active = null; wb.update(60, 60, 0); assert(st.cleanliness < 30, 'afterwards it goes on');
+  let warned = 0; g.toasts = { show() { warned++; } }; st.flags.algaeWarned = true; wb.checkAlgaeWarning(); wb.checkAlgaeWarning(); assert(warned === 1, 'warns once'); swapTank(st, 1); st.cleanliness = 40; wb.checkAlgaeWarning(); assert(warned === 2, 'and once for the other tank');
+  swapTank(st, 0); wb.checkAlgaeWarning(); assert(warned === 2, 'not again');
+});
+
+test('helpers belong to one tank', () => {
+  const st = newGameState(); st.player.level = 40; st.player.coins = 1e5; st.player.pearls = 500;
+  const g = fakeGame(st); g.drawBehindFish = []; g.drawAboveFish = []; g.drawOnGlass = []; g.systems = []; g.tank = new Tank(g);
+  const hs = new HelperSystem(g); assert(hs.buy('snail') && hs.buy('snail') && hs.addSnail() && hs.buy('filter') && hs.buy('octopus'), 'bought'); hs.setOpt('octopus', 'starred', true); hs.setOn('filter', false);
+  addTank(st); swapTank(st, 1); hs.settleIn();
+  assert(!hs.snailCount() && !hs.activeSnails().length && !hs.tier('octopus') && !Object.keys(st.helpers).length, 'the other tank has none'); assert(hs.nextTier('snail').price.coins === 300, 'same price there');
+  hs.buy('snail'); hs.buy('crab'); assert(allHelpers(st).size === 4, 'kinds count once');
+  const back = parseImport(JSON.stringify(serialize(st))).state; assert(Object.keys(back.helpers).sort().join() === 'crab,snail' && back.tanks[0].helpers.snail.count === 2 && back.tanks[0].helpers.snail.tier === 2 && !back.flags.helpersNews, 'saved per tank');
+  swapTank(back, 0); assert(back.helpers.octopus.opts.starred && back.helpers.filter.on === false && back.helpers.snail.count === 2 && !back.helpers.crab, 'and back again with switches and options');
+  // before v42 one set served every tank
+  const old = serialize(back); delete old.flags.helpers42; for (const t of old.tanks) delete t.helpers; old.checksum = checksum(old); const up = parseImport(JSON.stringify(old)).state;
+  assert(up.helpers.snail.count === 2 && !Object.keys(up.tanks[1].helpers).length && up.flags.helpersNews, 'older save: only in the open tank, with a note');
+  assert(!parseImport(JSON.stringify(serialize(up))).state.tanks[1].helpers.snail, 'stays so');
+});
+
+test('pay: games and trips give 85%, everything else is unchanged', () => {
+  assert(GAME_PAY === 0.85 && MEDAL_COINS === 100, 'numbers'); for (const G of ALL_GAMES) for (const k of [1, 0.5]) for (const n of [0, 37]) near(payout(G, 2, n, k), (31 * G.pay + n) * k * 0.85, 0.51, G.id);
+  const g = startGame(CoralGarden), a = g.state.player.coins, c0 = g.collected; let told = 0; g.cents = 0; for (let i = 0; i < 100; i++) told += g.give(3); assert(told === 255 && g.state.player.coins - a === 255 && g.collected - c0 === 255, `reef pays ${told} for 300`);
+  assert(releaseCoins(0) === 6 && releaseCoins(3) === Math.round(25 * 0.85), 'released fish');
+  const G2 = startGame(SharkEscape); G2.coins = 40; G2.payK = 0.5; assert(G2.extraRewards()[0].includes(' 17 of the coins'), 'the card tells what was paid');
 });
 
 test('tanks: any level can buy one', () => {

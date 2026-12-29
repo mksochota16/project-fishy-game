@@ -109,13 +109,13 @@ The user confirmed these additions in three rounds of questions. Where they diff
 Each game lasts 30–90 s on the live tank. Rewards: fun and friendship for the fish involved, plus small coins and XP. Playing the same game again within 10 min gives less.
 1. **Light chase:** drag a glowing dot and fish chase it. Points when fish touch it.
 2. **Bubble pop:** fish blow bubbles in a rhythm; tap them in time for combos.
-3. **Glass cleaning:** a scratch-off wipe of algae. Restores cleanliness, and chosen fish get a big fun boost from it.
+3. **Glass cleaning:** no longer a game since v42: a sponge in the Bag, used whenever you like (see the end of this document).
 4. **Hoop training:** pick a fish, then drag it through the hoops that appear. Clearing a course teaches a **trick** (loop, spin, splash-jump, wave, barrel roll, dance). Fish with friendship 3+ perform learned tricks on their own when happy. Tricks count in contests.
 5. **Shell memory:** a fish hides a pearl under one of 3–5 shells that shuffle; find it. Rounds get harder.
 6. **Catch the food:** steer a fish left and right to catch falling treats and dodge pebbles.
 
 ### Automation: Shop → new "Helpers" tab
-Every helper has tiers and an on/off switch. Helpers only act while the game is open.
+Every helper has tiers and an on/off switch. Helpers only act while the game is open. Since v42 each belongs to the one tank it was bought for.
 - **Creatures** (living and animated in the tank; they don't count toward fish capacity):
   - Hermit crab: walks the sand and collects treasures.
   - Glass snail: eats algae. Up to three (v29).
@@ -439,7 +439,6 @@ The plan is in `docs/v29-plan.md`.
 - **Speed:** each snail eats 7.5% a minute, 15% when upgraded. With 15 or more fish, a completely green tank takes one basic snail about 15 minutes and three upgraded ones about 2.5.
 - **Up to three snails:** the second costs 600 coins, the third 1,200. The upgrade and the on/off switch apply to all of them.
 - **Visible work:** snails head for the nearest algae, and it disappears where they are. They rest on clean glass.
-- **Glass cleaning** needs green glass, so with snails it is available less often; switching them off brings it back.
 - The **Cleaner shrimp** is now the **Playful shrimp**, because it adds fun and doesn't clean.
 
 ## Fish panel with fixed buttons (December 2026, v30)
@@ -560,3 +559,12 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **No timer.** Stars depend on taps: three for the fewest possible plus one. After 40 seconds the Hint button shows a piece to turn, and again every 12 seconds.
 - **Pay:** ordinary star coins, plus 15 to 72 coins once for each new star. Waking the whole grotto gives 5 pearls.
 - Levels are drawn in their solved state in `src/data/grotto.js`. The tests solve every one, and `solutions()` finds the fewest taps when a level opens. Stars are saved in `state.grotto.stars`.
+
+## Playtest fixes: joystick, sponge and helpers per tank (December 2026, v42)
+- **On-screen joystick** (`src/minigames/joystick.js`) in Big Gulp, Abyss Expedition, Shipwreck, Kelp forest, Reef Grand Prix and Splash Show, because a dragging finger covered the fish. It appears under the left thumb anywhere on the left half and follows it. The right thumb taps at the same time. Menus take taps everywhere. Fishing pond and Light chase still use dragging.
+- **Games and trips pay 85%** (`GAME_PAY`): star coins, coins picked up, the coral garden's coins and released fish. Contests, orders, medals and treasure are unchanged.
+- **Algae belongs to the tank.** No game shows it, and glass doesn't get dirtier during a game. Each tank gives its own warning.
+- **The sponge** (`src/sim/sponge.js`) replaces the Glass cleaning game. Take it from the Bag and rub. Cleanliness rises with every patch, and each fish gets up to 36 fun for a fully green tank. No timer, stars or coins.
+- **Growing up takes 20% longer:** 6 to 24 minutes of play.
+- **Helpers belong to one tank** and can't be moved. Prices are the same everywhere. In older saves they stay in the tank that was open. "Different helpers" goals count each kind once across all tanks.
+- The settings wheel has eight equal teeth.

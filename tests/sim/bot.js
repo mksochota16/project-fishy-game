@@ -17,6 +17,8 @@ import { THEMES_INFO, CAP_UPGRADES } from '../../src/data/upgrades.js';
 import { HELPERS } from '../../src/data/helpers.js';
 import { ACHIEVEMENTS, achStatus } from '../../src/data/achievements.js';
 import { TREASURES, fishSaleValue, MAX_LEVEL, incomePerHour, PEARL_WORTH } from '../../src/data/economy.js';
+import { SPONGE_FUN } from '../../src/sim/sponge.js';
+import { GAME_PAY } from '../../src/data/economy.js';
 import { ALL_GAMES } from '../../src/minigames/index.js';
 import { recordPearl } from '../../src/minigames/manager.js';
 import { dayKey } from '../../src/sim/daily.js';
@@ -194,14 +196,15 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     // a 2-star game (the manager's reward rules); solo games cheer one fish, the rest every fish
     const open = ALL_GAMES.filter((G) => st.player.level >= G.unlockLevel && !G.cannotStart(game));
     if (!open.length) return; // e.g. visiting a new, empty tank
-    const G = st.cleanliness < 55 && open.some((x) => x.id === 'glass') ? ALL_GAMES.find((x) => x.id === 'glass') : open[R.games % open.length];
+    // green glass: the sponge first
+    if (st.cleanliness < 55) { const fun = SPONGE_FUN * (92 - st.cleanliness) / 92; for (const f of st.fish) addFun(f, fun, game.events); st.cleanliness = 100; st.stats.cleaned++; }
+    const G = open[R.games % open.length];
     // long adventures pay 3× plus about 60 coins picked up; both sometimes halved as repeats
-    const stars = 2, coins = G.pay > 1 ? 24 * G.pay + 45 : 24, xp = 14;
+    const stars = 2, coins = Math.round((G.pay > 1 ? 24 * G.pay + 45 : 24) * GAME_PAY), xp = 14;
     const players = G.solo ? [st.fish[R.games % st.fish.length]] : st.fish;
     for (const f of players) { addFun(f, 12 + 12 * stars, game.events); addFriendship(f, 4 + 6 * stars, game.events); f.plays = (f.plays || 0) + 1; }
     st.player.coins += coins; st.stats.earned += coins; st.stats.games++;
     game.xp(xp);
-    if (G.id === 'glass') { st.cleanliness = 100; st.stats.cleaned++; }
     // records get rarer the more a game is played
     const rec = game.minigames.record(G.id);
     rec.plays++;
@@ -216,7 +219,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
 
   for (dayN = 0; dayN < days; dayN++) {
     // coral garden: two visits a day; a full reef takes about a week (measured with the reef's own autopilot)
-    if (st.player.level >= 6) { reefDays++; const n = Math.round(100 + 1000 * Math.min(1, reefDays / 7)); st.player.coins += n; st.stats.earned += n; }
+    if (st.player.level >= 6) { reefDays++; const n = Math.round((100 + 1000 * Math.min(1, reefDays / 7)) * GAME_PAY); st.player.coins += n; st.stats.earned += n; }
     const dayStart = start + dayN * 86400e3;
     if (dayN > 0) { SIM.now = dayStart; game.applyTimeAway(86400e3 - min * 60e3); }
     let s = 0, careT = 0, shopT = 0, tankT = 0;

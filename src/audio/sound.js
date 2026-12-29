@@ -261,6 +261,7 @@ const FX = {
   } },
   click: { gap: 40, play: (s) => s.tone(660, { type: 'triangle', dur: 0.05, vol: 0.07 }) },
   tick: { gap: 60, play: (s) => s.tone(520, { dur: 0.05, vol: 0.08, slideTo: 760 }) },
+  squeak: { gap: 170, play: (s) => { const f = 900 + Math.random() * 500; s.tone(f, { type: 'sine', dur: 0.09, vol: 0.05, slideTo: f * 1.5 }); } },
   sad: { gap: 1000, play: (s) => {
     s.tone(midi(64), { type: 'triangle', dur: 0.5, vol: 0.12 });
     s.tone(midi(60), { type: 'triangle', at: 0.35, dur: 0.8, vol: 0.12 });

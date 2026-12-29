@@ -91,7 +91,7 @@ export class MoonGrotto extends Adventure {
   }
   finish() { finishTrip(this, this.won ? this.lv.sleepers.length : 0); }
   extraRewards() {
-    const out = this.coins ? [`${ICONS.coin} ${this.coins} of the coins are for new stars`] : [];
+    const out = this.coins ? [`${ICONS.coin} ${this.paid(this.coins)} of the coins are for new stars`] : [];
     if (this.won) out.push(`${ICONS.star} ${LEVELS[this.level].name}: ${this.taps} tap${this.taps === 1 ? '' : 's'}, the fewest is ${this.par}`);
     if (this.fresh && this.level + 1 < LEVELS.length) out.push(`${ICONS.star} Level ${this.level + 2} is open`);
     if (this.all) out.push(`${ICONS.pearl || ICONS.star} The whole grotto is awake: +5 pearls`);

@@ -2,6 +2,7 @@
  * Fishing pond: rods, depths, fish and the catch book.
  * state.pond = { rod: 0..3, book: { speciesId: { n, best (cm) } } }
  */
+import { GAME_PAY } from './economy.js';
 import { SPECIES, isDemanding } from './species.js';
 
 export const LAYER_H = 1000;             // height of one depth in world units
@@ -36,7 +37,7 @@ export const usualCm = (sp) => Math.round(sp.adultSize * 24);
 export const rollSize = (r = Math.random) => (r() < 0.07 ? 1.3 + r() * 0.4 : 0.72 + (r() + r()) * 0.27);
 export const cmOf = (sp, size) => Math.max(1, Math.round(usualCm(sp) * size * 10) / 10);
 export const scoreOf = (layer, size, shiny) => Math.round(LAYERS[layer].points * (0.4 + 0.6 * size) * (shiny ? 2.5 : 1));
-export const releaseCoins = (layer) => 7 + layer * 6;
+export const releaseCoins = (layer) => Math.round((7 + layer * 6) * GAME_PAY);
 
 export function normalizePond(v) {
   const rod = Math.floor(Number(v?.rod)), book = {};

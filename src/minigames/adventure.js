@@ -6,6 +6,7 @@
 import { Minigame } from './base.js';
 import { rand } from '../core/rng.js';
 import { TAU } from '../core/util.js';
+import { GAME_PAY } from '../data/economy.js';
 import { fishStats } from '../data/stats.js';
 import { drawPopText } from '../render/minigameArt.js';
 import { ICONS } from '../ui/icons.js';
@@ -29,7 +30,9 @@ export class Adventure extends Minigame {
 
   participants() { return this.fish ? [this.fish] : []; }
   coinBonus() { return this.coins || 0; }
-  extraRewards() { return this.coins ? [`${ICONS.coin} ${this.coins} of the coins picked up on the way`] : []; }
+  /** What n coins from the game are really worth on the results card. */
+  paid(n) { return Math.round(n * GAME_PAY * (this.payK || 1)); }
+  extraRewards() { return this.paid(this.coins) ? [`${ICONS.coin} ${this.paid(this.coins)} of the coins picked up on the way`] : []; }
   /** The fish to draw: babies are shown a little bigger so they stay readable. */
   get hero() { return { ...this.fish, growth: Math.max(0.6, this.fish.growth) }; }
   /** The best score so far, for the record flag. */
