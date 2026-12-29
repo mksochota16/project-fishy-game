@@ -17,9 +17,6 @@ import { ICONS } from '../ui/icons.js';
 export const VISIT_COOLDOWN = 20 * 60e3;
 
 export const SPOTS = [
-  { id: 'kelp', title: 'Kelp forest', level: 14, prize: 'mossBall', water: ['#5fc7a8', '#0f5a52'],
-    blurb: 'Tall swaying kelp hides all sorts of treasures.',
-    props: [['kelpTall', 0.1, 1.2], ['kelpTall', 0.32, 1.3], ['leafyStalk', 0.48, 1.3], ['mossBall', 0.6, 1.3], ['kelpTall', 0.76, 1.2], ['seaweedOlive', 0.92, 1.3]] },
   { id: 'grotto', title: 'Moon grotto', level: 26, prize: 'crystals', water: ['#4a5fb0', '#120f3a'],
     blurb: 'A glowing cave under the moonlight. What sparkles in the dark?',
     props: [['cave', 0.2, 1.4], ['crystals', 0.42, 1.4], ['archRock', 0.62, 1.3], ['clam', 0.8, 1.3], ['crystals', 0.94, 1.1]] },

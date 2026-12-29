@@ -311,7 +311,7 @@ function devHooks() {
           if (!demo || mg.phase !== 'play') continue;
           const g = mg.active;
           if (mid === 'chase') { const q = [...g.plankton].sort((u, v) => (v.big - u.big) || (Math.hypot(u.x - g.orb.x, u.y - g.orb.y) - Math.hypot(v.x - g.orb.x, v.y - g.orb.y)))[0]; const p = q ? { x: q.x, y: q.y + 115 } : { x: W / 2, y: 500 }; s < 1 / 29 ? mg.down(p) : mg.move(p); }
-          if (['kelp', 'grotto'].includes(mid) && Math.round(s * 30) % 45 === 0) {
+          if (['grotto'].includes(mid) && Math.round(s * 30) % 45 === 0) {
             const th = g.things.find((x) => x.target && !x.found);
             if (th) mg.down({ x: th.x, y: th.y });
           }

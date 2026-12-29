@@ -543,3 +543,12 @@ Replaces the "find five things" picture. The id `coral`, unlock level 6 and the 
 - **12 wild animals** move in when their wish comes true, for example two fan corals or ten different kinds. They stay for good; each adds 5% to the reef's coins.
 - **Coins:** 2 to 6 an hour per coral, at most 6 hours' worth. New kinds, new animals and the whole collection give a bonus.
 - Stars count what you did during a visit. Rules in `src/data/coral.js`, drawings in `src/render/coralArt.js`.
+
+## Kelp forest: the maze (December 2026, v40)
+Replaces the "find five things" picture. The id `kelp`, unlock level 14 and the moss ball prize stay; the 20-minute rest is gone.
+- **Lead lost babies home.** Touch a baby and it follows; bring it to the nest in the middle. Arrows point to babies that are calling, and swum paths stay lighter.
+- **Twelve sizes,** from 7 × 5 cells with 3 babies to 14 × 9 with 6. Bringing everyone home opens the next size (`state.kelp.level`).
+- **Gates** of golden kelp open and close (3.4 s and 2.6 s). **Streams** only go one way and are always extra openings, so nothing can be cut off. Every maze is checked before it is used.
+- **Jellyfish** from size 3 glow and go dim in turns. A glowing one makes the last baby hide where it is; a dim one is harmless. Their rhythm differs from the gates', and they stay out of the babies' corners.
+- Dusk comes after 88 to 231 seconds. Time left gives extra points.
+- Rules in `src/data/kelp.js`, drawings in `src/render/kelpArt.js`.

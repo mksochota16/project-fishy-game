@@ -92,6 +92,8 @@ import { start as startGame, step as stepGame } from './sim/gameHarness.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae, AlgaeLayer } from '../src/render/algae.js';
 import { GAME_COUNT, TRIP_IDS } from '../src/data/achievements.js';
+import { KelpMaze } from '../src/minigames/kelp.js';
+import { buildMaze, solvable, sizeOf, distances, normalizeKelp } from '../src/data/kelp.js';
 import { CoralGarden } from '../src/minigames/coral.js';
 import { KINDS, ANIMALS, newReef, growReef, coinCap, plant, combine, spotsFor, arrivals, normalizeCoral } from '../src/data/coral.js';
 import { Wreck } from '../src/minigames/wreck.js';
@@ -1201,6 +1203,20 @@ test('coral garden: three weeks of visits find everything', () => {
     assert(g.state.player.coins >= 0 && g.reef.spots.every((s) => !s || (s.g >= 0 && s.g <= 1 && s.coins >= 0)), 'sane'); st = g.reef; assert(st.known.length >= seen, 'kept'); seen = st.known.length;
   }
   assert(seen === 20 && st.animals.length >= 9, `${seen} kinds, ${st.animals.length} animals`);
+});
+
+test('kelp forest: thousands of mazes of every size can be solved', () => {
+  for (let k = 0; k < 2400; k++) {
+    const L = k % 12 + 1, m = buildMaze(L), z = sizeOf(L); assert(solvable(m), `forest ${L}`);
+    assert(Object.keys(distances(m, m.home)).length === m.cols * m.rows && m.babies.length === z.babies && new Set(m.babies).size === z.babies && !m.babies.includes(m.home) && m.jellies.length <= z.jellies, 'babies and jellies');
+  }
+  assert(normalizeKelp(null).level === 1 && normalizeKelp({ level: 99 }).level === 12, 'junk'); const st = newGameState(); st.kelp = { level: 5 }; assert(parseImport(JSON.stringify(serialize(st))).state.kelp.level === 5, 'saved');
+});
+
+test('kelp forest: every size can be played to the end without getting stuck', () => {
+  let won = 0;
+  for (let k = 0; k < 24; k++) { const g = stepGame(startGame(KelpMaze, 'stripe_dart', (s) => { s.kelp = { level: k % 12 + 1 }; }), (x) => { assert(x.x > 0 && x.y > 0 && x.x < x.maze.cols * 220 && x.y < x.maze.rows * 220, 'inside'); return false; }, 400); assert(g.finished && g.saved >= 1, `forest ${k % 12 + 1}: ${g.saved}`); if (g.won) { won++; assert(g.stars() === 3 && g.state.kelp.level === Math.min(12, g.level + 1), 'grows'); } }
+  assert(won >= 20, `${won} of 24`);
 });
 
 test('reef match: finds runs, collapses, and new boards are fair', () => {

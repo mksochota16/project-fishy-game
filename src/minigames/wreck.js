@@ -179,7 +179,7 @@ export class Wreck extends Adventure {
 
   finish() { finishTrip(this, this.opened); }
   extraRewards() {
-    const out = [`${ICONS.star} Opened ${this.opened} of ${this.total} chests`, ...super.extraRewards()];
+    const out = [...super.extraRewards(), `${ICONS.star} Opened ${this.opened} of ${this.total} chests`];
     for (const i of this.newPages) out.push(`${ICONS.star} Diary, ${DIARY[i][0]}: “${DIARY[i][1]}”`);
     if (this.diaryDone) out.push(`${ICONS.pearl || ICONS.star} The whole diary: +${DIARY_PEARLS} pearls`);
     if (this.pearl) out.push(`${ICONS.pearl || ICONS.star} A pearl from a chest`);

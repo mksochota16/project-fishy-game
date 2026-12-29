@@ -4,6 +4,7 @@
  * `?minigame=id:seconds&mgDemo=1` and by tests/games-gallery.html; never
  * loaded in normal play.
  */
+import { around as kelpAround, allows as kelpAllows } from '../data/kelp.js';
 import { KINDS as CORALS } from '../data/coral.js';
 import { neighbours as wreckNeighbours, doorPoint as wreckDoor } from '../data/wreck.js';
 import { BANDS } from '../minigames/currentRush.js';
@@ -19,6 +20,17 @@ function wreckStep(g, a, b) {
   return { room: j, far: n };
 }
 export const PILOTS = {
+  kelp(g) {
+    if (g.endT) return;
+    const M = g.maze, here = g.cellAt(g.x, g.y), lost = g.kids.filter((k) => k.mood === 'lost').map((k) => g.cellAt(k.spot.x, k.spot.y));
+    const from = { [here]: here }, q = [here], goals = new Set(lost.length ? lost : [M.home]); let end = null;
+    while (q.length && end === null) { const i = q.shift(); if (goals.has(i)) { end = i; break; } for (const j of kelpAround(M, i)) if (from[j] === undefined && kelpAllows(M, i, j)) { from[j] = i; q.push(j); } }
+    let to = end; while (to !== null && from[to] !== here && to !== here) to = from[to];
+    const c = g.center(here), n = g.center(to), up = n.x === c.x, off = up ? g.x - c.x : g.y - c.y;
+    let p = n; if (to !== here && (!g.passable(here, to) || Math.abs(off) > 30)) p = c;
+    if (g.jellies.some((j) => Math.hypot(j.x - n.x, j.y - n.y) < 190 && (g.glows(j) || g.glows(j, 0.7))) && g.kids.some((k) => k.mood === 'follow')) p = c;
+    g.down({ x: p.x - g.camX, y: p.y - g.camY });
+  },
   /** One tap per call: brush, collect, combine something new, then plant what is missing for it. */
   coral(g) {
     const tap = (p) => { g.down({ x: p.x, y: p.y }); g.up(); }, R = g.reef, at = (i) => { const p = g.spot(i); return { x: p.x, y: p.y - 55 }; }, mid = (q) => ({ x: q.x + q.w / 2, y: q.y + q.h / 2 }), now = g.now();

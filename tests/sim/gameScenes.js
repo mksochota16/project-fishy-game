@@ -17,6 +17,7 @@ import { Wreck } from '../../src/minigames/wreck.js';
 import { ROOM_KINDS } from '../../src/data/wreck.js';
 import { CoralGarden } from '../../src/minigames/coral.js';
 import { KINDS, ANIMALS } from '../../src/data/coral.js';
+import { KelpMaze } from '../../src/minigames/kelp.js';
 import { Fishing } from '../../src/minigames/fishing.js';
 import { FeedingFrenzy } from '../../src/minigames/feedingFrenzy.js';
 
@@ -24,6 +25,12 @@ const TEAM = ['pearlback_grouper', 'sunny_dotfish', 'stripe_dart', 'lantern_tetr
 
 const pond = (rod, level = 30) => (st) => { st.pond = { rod, book: { stripe_dart: { n: 3, best: 21.4 }, moon_disc: { n: 1, best: 30 } } }; st.player.level = level; st.player.coins = 5000; };
 export const SCENES = {
+  kelp(show, log) {
+    const lv = (n) => (st) => { st.kelp = { level: n }; };
+    show('Forest 1', step(start(KelpMaze, 'stripe_dart', lv(1)), null, 2)); show('Forest 6', step(start(KelpMaze, 'stripe_dart', lv(6)), (x) => x.kids.some((k) => k.mood === 'follow'))); show('Forest 12', step(start(KelpMaze, 'moon_disc', lv(12)), (x) => x.kids.filter((k) => k.mood === 'follow').length > 2));
+    show('Closed gate', step(start(KelpMaze, 'stripe_dart', lv(8)), (x) => Object.values(x.maze.edges).some((e) => { if (e.kind !== 'gate' || x.gateOpen(e)) return false; const a = x.center(e.a); return Math.hypot(a.x - x.x, a.y - x.y) < 160; }))); show('Everyone home', step(start(KelpMaze, 'stripe_dart', lv(3)), (x) => x.won && x.endT > 0.6)); show('Dusk', step(start(KelpMaze, 'stripe_dart', lv(12)), (x) => x.left < x.total * 0.25));
+    for (const n of [1, 4, 8, 12]) log(`forest ${n}: ${trials(KelpMaze, TEAM.slice(1, 3), 60, (g) => ({ home: g.saved, bumps: g.bumps || 0, left: g.left }), lv(n)).join(' | ')}`);
+  },
   coral(show, log) {
     show('First visit', start(CoralGarden)); const T = Date.now();
     const full = (from) => (st) => { st.coral = { at: T, known: KINDS.map((k) => k.id), animals: ANIMALS.map((a) => a.id), spots: Array.from({ length: 14 }, (_, i) => ({ kind: KINDS[(i + from) % 20].id, g: i % 5 === 4 ? 0.5 : 1, coins: i % 3 ? 0 : 12, care: i % 4 ? T + 9e6 : 0 })) }; };
