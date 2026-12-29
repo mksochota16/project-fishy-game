@@ -27,6 +27,9 @@ import { migrate } from '../src/save/migrate.js';
 import { parseImport } from '../src/save/exportImport.js';
 import { elapsedSince } from '../src/save/saveManager.js';
 import { SaveStore } from '../src/save/storage.js';
+import { SettingsPanel } from '../src/ui/settings.js';
+import { newestVersion, updateNow } from '../src/ui/install.js';
+import { APP_VERSION as THIS_VERSION } from '../src/version.js';
 import { fishCapacity, fishSaleValue, xpToNext, coinValue, TREASURE_CAP_PER_FISH, TREASURE_CAP_TOTAL, treasureCapTotal, incomePerHour, incomeTarget } from '../src/data/economy.js';
 import { firstPrize } from '../src/sim/contests.js';
 import { lessonPrice, treatPrice, spaPrice } from '../src/data/care.js';
@@ -2035,6 +2038,53 @@ test('snails: buying up to three, old saves, and the Playful shrimp', async () =
   for (const [count, want] of [[undefined, 1], [0, 1], [99, 3], ['x', 1]]) { const bad = serialize(st); bad.helpers.snail = { tier: 1, on: true, opts: {}, count }; bad.checksum = checksum(bad); const n = load(bad).helpers.snail.count; assert(n === want, `${count} → ${n}`); }
   const raw = JSON.parse(await (await fetch('fixtures/save-v27.json')).text()); raw.helpers = { snail: { tier: 2, on: true, opts: {} } }; raw.checksum = checksum(raw);
   assert(load(raw).helpers.snail.count === 1 && load(raw).helpers.snail.tier === 2, 'older save');
+});
+
+test('fish panel: name first, then the stats, and warnings above the rest', async () => {
+  const st = newGameState(), a = st.fish[0];
+  for (const f of st.fish) Object.assign(f, { growth: 1, health: 100, hunger: 0, m: { x: 0, y: 0, size: 1 } });
+  const p = new FishPanel(Object.assign(fakeGame(st), { fishById: (id) => st.fish.find((f) => f.id === id), syncPanels() {}, wellbeing: { ctx: null } }));
+  const top = (s) => p.$(s).getBoundingClientRect().top, rows = p.$('.fp-rows');
+  try {
+    p.open(a);
+    assert(top('.fp-name') < top('.fp-species') && top('.fp-species') < top('.fp-stats') && top('.fp-stats') < top('.fp-rows'), 'order');
+    assert(!rows.contains(p.$('.fp-stats')) && !rows.contains(p.$('.fp-name')), 'stats do not scroll');
+    const s = fishStats(a), shown = [...p.el.querySelectorAll('.fp-stats em')].map((e) => +e.textContent);
+    assert(shown.join() === [s.speed, s.agility, s.stamina].join(), `numbers ${shown}`);
+    for (const c of ['age', 'stage', 'size', 'genes', 'growth', 'hunger', 'health', 'happy', 'why', 'pers', 'likes', 'ill', 'friend', 'tricks', 'treasure', 'extra', 'home']) assert(p.el.querySelectorAll(`.fp-rows .fp-${c}`).length === 1, `row ${c}`);
+    a.illness = { id: 'finrot', since: 0 }; p.refresh();
+    assert(!p.$('.fp-ill').hidden && top('.fp-ill') < top('.fp-hunger'), 'illness first');
+    a.illness = null; a.speciesId = 'frost_finner'; a.grace = 0; p.refresh();
+    const css = document.createElement('style'); css.textContent = [...(await (await fetch('../styles.css')).text()).matchAll(/^\.(fp-rows \{ display|fp-home\.trouble).*$/gm)].map((m) => m[0]).join('\n'); p.el.append(css);
+    assert(p.$('.fp-home').classList.contains('trouble') && top('.fp-home') < top('.fp-hunger'), 'wrong home first');
+  } finally { p.close(); p.el.remove(); }
+});
+
+test('updates: finds the newest version, and never reloads without a save', async () => {
+  const file = (text, ok = true) => async () => ({ ok, text: async () => text }), never = () => new Promise(() => {});
+  assert(await newestVersion(file('export const APP_VERSION = 46;')) === 46, 'reads the version');
+  assert(await newestVersion(file('<html>')) === null && await newestVersion(file('APP_VERSION = 9', false)) === null, 'unreadable');
+  assert(await newestVersion(async () => { throw new Error('offline'); }) === null && await newestVersion(never, 20) === null, 'offline or slow');
+  assert(await newestVersion() === THIS_VERSION, 'the real file');
+  let reloads = 0; const reload = () => reloads++;
+  assert(await updateNow(async () => false, { workers: null, reload }) === false && await updateNow(async () => { throw new Error('full'); }, { workers: null, reload }) === false && !reloads, 'no save, no reload');
+  const store = new SaveStore('fishy-lagoon-test-full'), set = Storage.prototype.setItem;
+  try { Storage.prototype.setItem = () => { throw new Error('full'); }; assert(await store.save({ savedAt: 1 }) === false, 'a failed save says so'); } finally { Storage.prototype.setItem = set; }
+  const st = newGameState(), p = new SettingsPanel(Object.assign(fakeGame(st), { syncPanels() {}, closePanels() {} }), { store: { lastSavedAt: 0 }, saveNow: async () => {} });
+  const note = () => p.$('.st-update-note').textContent, go = p.$('.st-reload');
+  try {
+    let asked = 0; const slow = () => { asked++; return new Promise((r) => setTimeout(() => r(THIS_VERSION + 1), 20)); };
+    await Promise.all([p.checkUpdate(slow), p.checkUpdate(slow)]);
+    assert(asked === 1 && note().includes(`${THIS_VERSION + 1} is ready`) && !go.hidden && go.textContent === 'Update now', `newer: ${note()}`);
+    for (const v of [THIS_VERSION, THIS_VERSION - 1]) { await p.checkUpdate(async () => v); assert(/newest/.test(note()) && go.textContent === 'Reload anyway', `same or older: ${note()}`); }
+    await p.updateGame(async () => false); assert(/couldn't be saved/.test(note()) && go.hidden, 'says why');
+    await p.checkUpdate(async () => null); assert(/online/.test(note()) && go.hidden, 'offline');
+  } finally { clearInterval(p.timer); p.el?.remove(); p.button?.remove(); }
+  window.FishyApp = {};
+  const q = new SettingsPanel(Object.assign(fakeGame(st), { syncPanels() {}, closePanels() {} }), { store: { lastSavedAt: 0 } });
+  try { assert(q.$('.set-update').hidden, 'hidden in the Android app'); } finally { delete window.FishyApp; q.el?.remove(); q.button?.remove(); }
+  const order = []; await updateNow(async () => { order.push('save'); }, { workers: null, reload: () => order.push('reload') });
+  assert(order.at(-1) === 'reload' && order[0] === 'save', order.join());
 });
 
 test('fish panel: the buttons stay outside the scrolling part, work, and explain themselves', () => {

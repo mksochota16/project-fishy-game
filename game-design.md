@@ -583,3 +583,7 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **Topics** (`TOPICS`) put similar news on one line ("3 fish are getting hungry") and remove what is solved: a fish has eaten, a quest is claimed, a visitor has left.
 - **Tapping news** leads to the fish, asking first if it lives in another tank, or to the right panel. The newest 40 messages of the last 3 days are saved in `state.news`.
 - **Growing up takes 1.3 times longer** in both steps: 7.8 to 31.2 minutes of play. Young fish keep their progress.
+
+## Fish panel order and the update button (December 2026, v45)
+- **Fish panel:** the name comes first, then species and rarity, then the picture with speed, agility and stamina next to it. None of that scrolls. Below it: warnings (illness, wrong home), hunger, health, happiness, growth, and then the rest.
+- **"Check for updates"** in Settings compares `src/version.js` on the website with the running version. "Update now" saves, lets the new service worker take over and reloads. Without a successful save it doesn't reload. It is hidden in the Android app, whose files are built in. The automatic update stays.

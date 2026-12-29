@@ -97,15 +97,17 @@ export class SaveStore {
   /**
    * Write a serialized save. The localStorage mirror is written synchronously
    * first (safe during pagehide); IndexedDB follows asynchronously.
+   * Resolves with false when neither worked.
    */
   save(data) {
     const json = JSON.stringify(data);
-    try { localStorage.setItem(this.LS_KEY, json); } catch (e) { this.lastError = e; }
+    let ok = true;
+    try { localStorage.setItem(this.LS_KEY, json); } catch (e) { this.lastError = e; ok = false; }
     this.lastSavedAt = data.savedAt;
-    if (!this.db) return Promise.resolve();
+    if (!this.db) return Promise.resolve(ok);
     return idbOp(this.db, 'readwrite', (s) => s.put(data, 'save'))
-      .then(() => this.maybeBackup(data))
-      .catch((e) => { this.lastError = e; });
+      .then(() => { ok = true; return this.maybeBackup(data); })
+      .then(() => ok, (e) => { this.lastError = e; return ok; });
   }
 
   async listBackups() {

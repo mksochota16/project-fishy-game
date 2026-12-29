@@ -8,7 +8,7 @@ import { confirmDialog, alertDialog, detailsList } from './dialogs.js';
 import { exportSave, pickSaveFile, parseImport } from '../save/exportImport.js';
 import { newGameState, normalize, summarize } from '../save/schema.js';
 import { migrate } from '../save/migrate.js';
-import { isStandalone, isApp } from './install.js';
+import { isStandalone, isApp, newestVersion, updateNow } from './install.js';
 import { APP_VERSION } from '../version.js';
 
 function when(ms) {
@@ -88,7 +88,12 @@ export class SettingsPanel {
         <h3>Start over</h3>
         <button class="btn btn-danger st-new">Start a new aquarium</button>
       </section>
-      <p class="note set-version">Fishy Lagoon version ${APP_VERSION}</p>`;
+      <p class="note set-version">Fishy Lagoon version ${APP_VERSION}</p>
+      <div class="set-update">
+        <button class="btn btn-small btn-ghost st-check">Check for updates</button>
+        <p class="note st-update-note" aria-live="polite" hidden></p>
+        <button class="btn btn-small st-reload" hidden></button>
+      </div>`;
     document.body.appendChild(this.el);
     this.$ = (s) => this.el.querySelector(s);
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -114,7 +119,40 @@ export class SettingsPanel {
     this.$('.st-install').addEventListener('click', () => { this.close(); this.game.keeper.askInstall(); });
     this.$('.st-tutorial').addEventListener('click', () => { this.close(); this.game.tutorial?.start(); });
     this.$('.st-breedguide').addEventListener('click', () => { this.close(); this.game.tutorial?.replayBreeding(); });
+    this.$('.set-update').hidden = isApp(); // the app has its files built in
+    this.$('.st-check').addEventListener('click', () => this.checkUpdate());
+    this.$('.st-reload').addEventListener('click', () => this.updateGame());
     this.timer = null;
+  }
+
+  updateNote(text, button = '', main = false) {
+    const b = this.$('.st-reload'), n = this.$('.st-update-note');
+    n.textContent = text; n.hidden = !text;
+    b.textContent = button; b.hidden = !button;
+    b.classList.toggle('btn-primary', main); b.classList.toggle('btn-ghost', !main);
+    (button ? b : n).scrollIntoView?.({ block: 'nearest' });
+  }
+
+  async checkUpdate(find = newestVersion) {
+    const b = this.$('.st-check');
+    if (b.disabled) return;
+    b.disabled = true;
+    this.updateNote('Checking…');
+    const v = await find();
+    b.disabled = false;
+    if (!v) this.updateNote("Couldn't check. Are you online?");
+    else if (v > APP_VERSION) this.updateNote(`Version ${v} is ready.`, 'Update now', true);
+    else this.updateNote('You have the newest version.', 'Reload anyway');
+  }
+
+  async updateGame(update = updateNow) {
+    const b = this.$('.st-reload');
+    if (b.disabled) return;
+    b.disabled = true;
+    this.$('.st-update-note').textContent = 'Saving and updating…';
+    const ok = await update(() => this.saves.saveNow());
+    b.disabled = false;
+    if (!ok) this.updateNote("Your game couldn't be saved, so nothing was changed. Export your save file first.");
   }
 
   get isOpen() { return this.el.classList.contains('open'); }
@@ -159,6 +197,7 @@ export class SettingsPanel {
     this.$('.st-music').checked = set.music !== false;
     this.$('.st-vibrate').checked = set.vibrate !== false;
     this.stick.open();
+    this.updateNote('');
     this.$('.st-daynight').checked = !set.alwaysDay;
     const list = await this.store.listBackups();
     const ul = this.$('.backup-list');

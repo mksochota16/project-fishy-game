@@ -39,26 +39,20 @@ export class FishPanel {
     this.el.innerHTML = `
       <button class="icon-btn panel-close" aria-label="Close">${ICONS.close}</button>
       <div class="fp-head">
-        <canvas class="fp-portrait" width="168" height="112"></canvas>
-        <div class="fp-title">
-          <div class="fp-name-row">
-            <span class="fp-name"></span>
-            <button class="icon-btn fp-rename" aria-label="Rename">${ICONS.pencil}</button>
-            <button class="icon-btn fp-star" aria-label="Star this fish" aria-pressed="false">${ICONS.star}</button>
-          </div>
-          <div class="fp-sub"><span class="fp-sex"></span><span class="fp-species"></span></div>
-          <span class="chip fp-rarity"></span>
+        <div class="fp-name-row">
+          <span class="fp-name"></span>
+          <button class="icon-btn fp-rename" aria-label="Rename">${ICONS.pencil}</button>
+          <button class="icon-btn fp-star" aria-label="Star this fish" aria-pressed="false">${ICONS.star}</button>
+        </div>
+        <div class="fp-sub"><span class="fp-sex"></span><span class="fp-species"></span><span class="chip fp-rarity"></span></div>
+        <div class="fp-top">
+          <canvas class="fp-portrait" width="168" height="112"></canvas>
+          <div class="fp-stats"></div>
         </div>
       </div>
       <div class="fp-rows">
-        <div class="fp-home" hidden><span>Home</span><div></div></div>
-        <div class="fp-row"><span>Age</span><b class="fp-age"></b></div>
-        <div class="fp-row"><span>Stage</span><b class="fp-stage"></b></div>
-        <div class="fp-row"><span>Size</span><b class="fp-size"></b></div>
-        <div class="fp-genes"></div>
-        <div class="fp-bar-row">
-          <div class="fp-bar-label"><span>${ICONS.sprout} Growth</span><em class="fp-growth-note"></em></div>
-          <div class="bar"><i class="fp-growth bar-fill growth"></i></div>
+        <div class="fp-ill" hidden>
+          <div class="fp-ill-text"><b class="fp-ill-name"></b><small class="fp-ill-why"></small></div>
         </div>
         <div class="fp-bar-row">
           <div class="fp-bar-label"><span>${ICONS.hunger} Hunger</span><em class="fp-hunger-note"></em></div>
@@ -73,16 +67,21 @@ export class FishPanel {
           <div class="bar"><i class="fp-happy bar-fill"></i></div>
           <div class="fp-why"></div>
         </div>
-        <div class="fp-row"><span>Personality</span><b class="fp-pers"></b></div>
-        <div class="fp-row"><span>Likes</span><b class="fp-likes"></b></div>
-        <div class="fp-ill" hidden>
-          <div class="fp-ill-text"><b class="fp-ill-name"></b><small class="fp-ill-why"></small></div>
+        <div class="fp-bar-row">
+          <div class="fp-bar-label"><span>${ICONS.sprout} Growth</span><em class="fp-growth-note"></em></div>
+          <div class="bar"><i class="fp-growth bar-fill growth"></i></div>
         </div>
         <div class="fp-row fp-friend-row"><span>Friendship</span><b class="fp-friend"></b></div>
         <div class="fp-row"><span>Tricks</span><b class="fp-tricks"></b></div>
-        <div class="fp-stats"></div>
-        <div class="fp-row fp-treasure-row"><span>Treasure</span><b class="fp-treasure"></b></div>
+        <div class="fp-row"><span>Personality</span><b class="fp-pers"></b></div>
+        <div class="fp-row"><span>Likes</span><b class="fp-likes"></b></div>
+        <div class="fp-genes"></div>
         <div class="fp-extra"></div>
+        <div class="fp-row fp-treasure-row"><span>Treasure</span><b class="fp-treasure"></b></div>
+        <div class="fp-row"><span>Age</span><b class="fp-age"></b></div>
+        <div class="fp-row"><span>Stage</span><b class="fp-stage"></b></div>
+        <div class="fp-row"><span>Size</span><b class="fp-size"></b></div>
+        <div class="fp-home" hidden><span>Home</span><div></div></div>
       </div>
       <div class="fp-actions">
         ${['pet', 'pair', 'hoops', 'show', 'treat', 'lesson', 'gift', 'tree', 'move', 'sell'].map((id) => `<button class="fp-act fp-${id}"></button>`).join('')}
@@ -281,6 +280,7 @@ export class FishPanel {
     }
     const home = homeLines(f, this.game.state), homeEl = this.$('.fp-home'), homeHtml = home.map(() => '<b></b>').join('');
     homeEl.hidden = !home.length;
+    homeEl.classList.toggle('trouble', home.some((l) => l.tone !== 'good')); // a warning goes to the top
     const hk = JSON.stringify(home);
     if (homeEl.dataset.key !== hk) {
       homeEl.dataset.key = hk;
@@ -298,7 +298,7 @@ export class FishPanel {
     if (this.game.buddy?.id() === f.id) this.$('.fp-friend').insertAdjacentHTML('beforeend', '<span class="chip fp-buddy">Best buddy</span>');
     const stats = fishStats(f);
     const sk = JSON.stringify(stats);
-    if (this.statKey !== sk) { this.statKey = sk; this.$('.fp-stats').innerHTML = statBarsHtml(stats, { compact: true, diff: traits(f) }); this.renderGenes(f); }
+    if (this.statKey !== sk) { this.statKey = sk; this.$('.fp-stats').innerHTML = statBarsHtml(stats, { diff: traits(f) }); this.renderGenes(f); }
     const ill = f.illness ? ILLNESSES[f.illness.id] : null;
     const illEl = this.$('.fp-ill');
     illEl.hidden = !ill;
@@ -350,7 +350,7 @@ export class FishPanel {
     if (stage !== this.lastStage) { this.drawPortrait(); this.lastStage = stage; }
 
     if (this.$('.fp-name')) this.$('.fp-name').textContent = f.name;
-    this.$('.fp-species').textContent = (f.morph && !sp.breedingOnly ? `${morphName(sp, f.morph)} ` : '') + sp.name + (f.shiny ? ' (shiny)' : '') + (f.origin === 'caught' ? ', caught at the pond' : '');
+    this.$('.fp-species').textContent = (f.morph && !sp.breedingOnly ? `${morphName(sp, f.morph)} ` : '') + sp.name + (f.origin === 'caught' ? ', caught at the pond' : '');
     this.$('.fp-sex').innerHTML = f.sex === 'm' ? ICONS.male : ICONS.female;
     this.$('.fp-sex').title = f.sex === 'm' ? 'Male' : 'Female';
     const r = RARITY[sp.rarity];

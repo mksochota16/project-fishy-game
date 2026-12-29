@@ -56,14 +56,8 @@ export function registerServiceWorker(params, hooks = {}) {
   setInterval(check, 30 * 60e3);
 
   // a new worker took over: reload into the new version at a quiet moment
-  let pending = false, reloading = false;
-  const reloadNow = async () => {
-    if (reloading) return;
-    reloading = true;
-    try { await hooks.save?.(); } catch { /* reload anyway */ }
-    try { sessionStorage.setItem('fl-updated', '1'); } catch { /* private mode */ }
-    location.reload();
-  };
+  let pending = false;
+  const reloadNow = () => reloadGame(hooks.save, true);
   const tryReload = () => { if (pending && !hooks.busy?.()) reloadNow(); };
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) return; // first install: this page is already current
@@ -72,6 +66,45 @@ export function registerServiceWorker(params, hooks = {}) {
   });
   document.addEventListener('visibilitychange', () => { if (pending && document.hidden) reloadNow(); });
   setInterval(tryReload, 5000);
+}
+
+let reloading = false;
+/** Save and reload, once. Unless `anyway`, stays when saving fails: resolves with false. */
+async function reloadGame(save, anyway = false, reload = () => location.reload()) {
+  if (reloading) return true;
+  reloading = true;
+  let ok = true;
+  try { ok = (await save?.()) !== false; } catch { ok = false; }
+  if (!ok && !anyway) { reloading = false; return false; }
+  try { sessionStorage.setItem('fl-updated', '1'); } catch { /* private mode */ }
+  reload();
+  return true;
+}
+
+const CHECK_MS = 8000;
+const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+
+/** The version on the website, past every cache (sw.js lets `?check` through), or null. */
+export async function newestVersion(get = (u) => fetch(u, { cache: 'no-store' }), ms = CHECK_MS) {
+  const read = async () => {
+    const res = await get(new URL(`../version.js?check=${Date.now()}`, import.meta.url).href);
+    return res?.ok ? Number(/APP_VERSION = (\d+)/.exec(await res.text())?.[1]) || null : null;
+  };
+  try { return await within(read(), ms); } catch { return null; }
+}
+
+/** Save, let the new service worker take over, and reload. False when the game can't be saved. */
+export async function updateNow(save, { workers = navigator.serviceWorker, reload, ms = CHECK_MS } = {}) {
+  try { if ((await save()) === false) return false; } catch { return false; }
+  try {
+    const reg = await within(workers?.getRegistration?.() ?? null, ms);
+    if (reg) {
+      const taken = new Promise((r) => workers.addEventListener('controllerchange', r, { once: true }));
+      await within(reg.update(), ms);
+      if (reg.installing || reg.waiting) await within(taken, ms);
+    }
+  } catch { /* reload without it: files come from the network first */ }
+  return reloadGame(save, false, reload);
 }
 
 /** True once, right after the page reloaded itself for an update. */
