@@ -4,6 +4,7 @@
  * `?minigame=id:seconds&mgDemo=1` and by tests/games-gallery.html; never
  * loaded in normal play.
  */
+import { BANDS } from '../minigames/currentRush.js';
 import { DISHES } from '../data/diner.js';
 import { dishOf } from '../minigames/feedingFrenzy.js';
 import { goodMoves, findRuns, baseGrid } from '../minigames/reefMatch.js';
@@ -20,8 +21,13 @@ export const PILOTS = {
   },
   rush(g) {
     // try holding and letting go: simulate both a moment ahead and take the safer one
-    const danger = (x, y) => {
+    const danger = (x, y, s) => {
       let d = 0;
+      const b = g.boss;
+      if (b) {
+        for (const k of b.bands) if (Math.abs(BANDS[k] - y) < 112 && (b.strike > 0 || s > b.warn - 0.5)) d += 60;
+        for (const q of b.balls) if (Math.hypot(q.x + q.vx * s - g.fx, q.y + q.vy * s - y) < 96) d += 100;
+      }
       for (const o of g.things) if (g.touches(o, x, y, 74, g.time)) d += 100;
       if (g.sword && (g.sword.state === 'warn' || g.sword.x > g.fx - 150) && Math.abs(g.sword.y - y) < 110) d += 60;
       return d;
@@ -31,7 +37,7 @@ export const PILOTS = {
       for (let k = 1; k <= 22; k++) {
         const want = hold(k) ? -520 : 500;
         vy += (want - vy) * 0.26; y = Math.max(150, Math.min(740, y + vy * 0.05));
-        c += danger(g.fx + g.speed * 0.05 * k, y) / (1 + k * 0.04);
+        c += danger(g.fx + g.speed * 0.05 * k, y, 0.05 * k) / (1 + k * 0.04);
       }
       const near = g.items.filter((i) => g.screenX(i.at) > g.fx && g.screenX(i.at) < g.fx + 700)[0];
       return c + Math.abs(y - (near ? near.y : 445)) * 0.01;

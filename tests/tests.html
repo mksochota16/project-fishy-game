@@ -65,7 +65,7 @@ import { SPOT_NOTES, Sound } from '../src/audio/sound.js';
 import { hookUpSound } from '../src/audio/hookup.js';
 import { SharkEscape, PLACES, PX_PER_M } from '../src/minigames/sharkEscape.js';
 import { SwipeReader, makeRow, laneState, ensureMissions, bookRun, newRunCounters, normalizeMissions, MISSIONS, MISSIONS_PER_DAY } from '../src/minigames/runner.js';
-import { CurrentRush, makeGate } from '../src/minigames/currentRush.js';
+import { CurrentRush, makeGate, makeSwarm, BANDS } from '../src/minigames/currentRush.js';
 import { SwimTower, towerPlace } from '../src/minigames/swimTower.js';
 import { HoopTraining, moveFor } from '../src/minigames/hoops.js';
 import { CatchFood, canEat, isDanger, grow } from '../src/minigames/catchFood.js';
@@ -1668,6 +1668,20 @@ test('Shark escape: two sharks always leave a lane next to the fish', () => {
   }
   assert(g.goal === 1000 && g.places.length === 5 && g.starThresholds()[2] === 1000, 'deep route');
   const h = startGame(SharkEscape); assert(!h.menu && h.goal === 600, 'the first run has no menu');
+});
+
+test('Current rush: bosses and jellyfish always leave a way past', () => {
+  for (let i = 0; i < 500; i++) {
+    const ys = makeSwarm(0).map((o) => o.y).sort((a, b) => a - b), edges = [150 - 72, ...ys, 736 + 72];
+    assert(Math.max(...edges.slice(1).map((y, k) => y - edges[k])) - 2 * 72 >= 150, 'opening in the swarm');
+  }
+  const g = startGame(CurrentRush); g.pos = g.nextBoss + 1; g.updateBoss(0.01); assert(g.boss?.kind === 'squid', 'the squid comes first');
+  g.boss.n = 5;
+  for (let i = 0; i < 300; i++) { g.y = 150 + (i * 37) % 586; g.bossSweep(); const free = BANDS.filter((_, k) => !g.boss.bands.includes(k)); assert(free.length && Math.min(...free.map((y) => Math.abs(y - g.y))) < 330, 'a free height within reach'); }
+  g.boss.bands = []; g.boss.warn = g.boss.strike = 0; g.boss.left = 0; g.boss.wait = 0; const coins = g.items.length; g.hearts = 1; g.updateBoss(0.01);
+  assert(g.bossesBeaten === 1 && g.items.length > coins + 20 && g.hearts === 2, 'coins and a heart');
+  const h = startGame(CurrentRush), n = h.hearts; h.ride = { kind: 'turtle', t: 9, shot: 1, armour: 3 };
+  for (let i = 0; i < 3; i++) { h.inv = 0; h.bump(); } assert(!h.ride && h.hearts === n, 'three bumps on the armour');
 });
 
 test('tanks: any level can buy one', () => {

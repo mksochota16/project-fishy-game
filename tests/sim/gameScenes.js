@@ -42,16 +42,20 @@ export const SCENES = {
 
   rush(show, log) {
     show('Start', step(start(CurrentRush), (g) => g.metres > 40));
-    for (const ride of ['sub', 'manta', 'horse']) {
+    for (const ride of ['sub', 'manta', 'horse', 'dolphin', 'turtle']) {
       const g = step(start(CurrentRush), (x) => x.metres > 60); g.hearts = 3; g.over = 0; g.inv = 0;
-      g.ride = { kind: ride, t: 12, shot: 0 }; step(g, (x) => x.metres > 72); show(ride, g);
+      g.ride = { kind: ride, t: 12, shot: 0, armour: 3 }; step(g, (x) => x.metres > 72); show(ride, g);
     }
     show('Swordfish warning', step(start(CurrentRush), (g) => g.sword?.t > 1));
     show('Swordfish', step(start(CurrentRush), (g) => g.sword?.state === 'go' && g.sword.x < 1500));
     show('Place change', step(start(CurrentRush), (g) => g.metres >= 245));
+    const boss = (n, until) => { const g = start(CurrentRush, 'stripe_dart'); g.pos = (750 * n - 60) * 90; g.nextAt = g.pos + 1500; g.nextBoss = 750 * n * 90; g.things = []; g.items = []; g.hearts = 9; return step(g, until, 60); };
+    show('Squid warning', boss(3, (g) => g.boss?.warn > 0.2 && g.boss.warn < 0.9)); show('Squid strike', boss(3, (g) => g.boss?.strike > 0 && g.boss.strike < 0.32 && g.boss.bands.length > 1)); show('Ink', boss(1, (g) => g.boss?.balls.length === 3 && g.boss.balls[0].x < 1200));
+    show('Pirates', boss(2, (g) => g.boss?.strike > 0 && g.boss.strike < 0.3)); show('Cannon', boss(2, (g) => g.boss?.balls.length === 3 && g.boss.balls[0].x < 1200)); show('Coin shower', boss(1, (g) => g.bossesBeaten && g.pos > g.nextAt - 3000));
+    for (const k of ['jelly', 'whirl']) show(k, (() => { const g = start(CurrentRush); g.pos = 310 * 90; g.nextAt = g.pos + 1500; g.things = []; return step(g, (x) => { x.hearts = 4; return x.things.some((o) => o.kind === k && x.screenX(o.at) < x.fx + 700 && x.screenX(o.at) > x.fx + 200); }, 60); })());
     show('Record flag', step(start(CurrentRush, 'moon_disc', (st) => { st.games.rush = { best: 100 }; }), (g) => g.metres >= 95));
     const o = step(start(CurrentRush), (g) => g.metres > 30); o.inv = 0; o.hearts = 1; o.ride = null; o.bump(); step(o, (g) => g.over > 0.4); show('Washed out', o);
-    trials(CurrentRush, TEAM, 8).forEach(log);
+    trials(CurrentRush, TEAM, 8, (g) => ({ bosses: g.bossesBeaten })).forEach(log);
   },
 
   tower(show, log) {

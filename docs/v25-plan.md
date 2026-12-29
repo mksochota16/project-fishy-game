@@ -86,7 +86,7 @@ Swipe feel, sound timing and fun still need the user's own playtest.
 - [x] Reef Rescue (also: a baby turtle can always be swapped straight down, because the turtle levels felt stuck)
 - [x] Swim tower (stars now at 30 / 85 / 165 m, because climbs go higher)
 - [x] Shark escape (deep route pays 50 extra coins at its cave)
-- [ ] Current rush
+- [x] Current rush (a beaten boss also gives a heart back)
 - [ ] Big Gulp
 - [ ] Reef Grand Prix
 - [ ] Abyss Expedition
