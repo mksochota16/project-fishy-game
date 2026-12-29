@@ -43,7 +43,8 @@ export class BuddySystem {
     const st = this.game.state;
     if (!st || this.game.minigames?.active?.constructor.scene) return;
     const b = bestBuddy(st);
-    if (!b || !b.m) return;
+    // a buddy resting in another tank keeps its last position, so check that it is here
+    if (!b?.m || !st.fish.includes(b)) return;
     const m = b.m;
     const y = m.y - 46 * m.size - 14 + Math.sin(t * 2) * 2;
     ctx.save();

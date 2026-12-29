@@ -52,7 +52,7 @@ import { updateIllness, illnessRisk } from '../src/sim/illness.js';
 import { morphName, paletteFor as palFor } from '../src/render/fishArt.js';
 import { HelperSystem } from '../src/sim/helpers.js';
 import { speciesStats, fishStats } from '../src/data/stats.js';
-import { bestBuddy, BUDDY_MIN } from '../src/sim/buddy.js';
+import { bestBuddy, BuddySystem, BUDDY_MIN } from '../src/sim/buddy.js';
 import { FoodSystem, ROT_DIRT } from '../src/sim/food.js';
 import { Tutorial } from '../src/ui/tutorial.js';
 import { allFish, swapTank, addTank, moveFishTo, tankCount, tankFishCap, splitIntoTanks } from '../src/sim/tanks.js';
@@ -909,6 +909,17 @@ test('best buddy: most games played (at least the minimum), ties to the closer f
   assert(bestBuddy(st) === c, 'most games wins');
 });
 
+test('best buddy: the ribbon only shows in the tank the fish is in', () => {
+  const st = newGameState(), f = createFish('sunny_dotfish'); f.plays = BUDDY_MIN; f.m = { x: 300, y: 300, size: 1 }; st.fish = [f]; addTank(st);
+  const buddy = new BuddySystem({ state: st, drawAboveFish: [], events: new Events() });
+  const shown = () => { let n = 0; buddy.draw(new Proxy({}, { get: () => () => { n++; }, set: () => true }), 0); return n > 0; };
+  assert(shown(), 'own tank');
+  swapTank(st, 1); assert(bestBuddy(st) === f && !shown(), 'still the buddy, but not drawn in the other tank');
+  swapTank(st, 0); assert(shown(), 'back again');
+  assert(moveFishTo(st, f, 1) === null && !shown(), 'moved away');
+  swapTank(st, 1); f.m = { x: 300, y: 300, size: 1 }; assert(shown(), 'shown in its new tank');
+});
+
 test('minigames: record pearl once a day, star thresholds rise, game list complete', () => {
   const rec = { best: 0 };
   assert(recordPearl(rec, true, 2, '2027-01-01') === 1, 'first record pays');
@@ -1587,7 +1598,7 @@ test('heredity: fast parents have fast babies, and mutations go both ways', () =
 
 test('heredity: careful breeding helps, but only up to the limit', () => {
   const r = seeded('lines');
-  let pair = [makeFish('stripe_dart', { growth: 1 }), makeFish('stripe_dart', { growth: 1 })], first = 0;
+  let pair = [0, 1].map(() => makeFish('stripe_dart', { growth: 1, genes: wildGenes(r) })), first = 0;
   for (let n = 1; n <= 60; n++) {
     const kids = Array.from({ length: 8 }, () => makeFish('stripe_dart', { genes: inherit(...pair, r) })).sort((a, b) => traits(b).speed - traits(a).speed);
     pair = kids.slice(0, 2);
