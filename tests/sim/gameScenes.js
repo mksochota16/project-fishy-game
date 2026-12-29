@@ -13,6 +13,8 @@ import { TreasureDive, DEPTH } from '../../src/minigames/treasureDive.js';
 import { FishRace } from '../../src/minigames/race.js';
 import { TRACKS } from '../../src/data/raceTracks.js';
 import { dayTarget } from '../../src/data/diner.js';
+import { Wreck } from '../../src/minigames/wreck.js';
+import { ROOM_KINDS } from '../../src/data/wreck.js';
 import { Fishing } from '../../src/minigames/fishing.js';
 import { FeedingFrenzy } from '../../src/minigames/feedingFrenzy.js';
 
@@ -20,6 +22,13 @@ const TEAM = ['pearlback_grouper', 'sunny_dotfish', 'stripe_dart', 'lantern_tetr
 
 const pond = (rod, level = 30) => (st) => { st.pond = { rod, book: { stripe_dart: { n: 3, best: 21.4 }, moon_disc: { n: 1, best: 30 } } }; st.player.level = level; st.player.coins = 5000; };
 export const SCENES = {
+  wreck(show, log) {
+    const pages = (st) => { st.wreck = { pages: 4 }; };
+    show('Start', start(Wreck, 'stripe_dart', pages)); { const b = start(Wreck, 'stripe_dart', pages); b.page = 2; show('Diary', b); }
+    for (const k of ['Main deck', ...ROOM_KINDS, "Captain's cabin"]) { const g = start(Wreck); g.phase = 'swim'; const r = g.plan.rooms.find((x) => x.kind === k) || Object.assign(g.plan.rooms.find((x) => ROOM_KINDS.includes(x.kind)), { kind: k }); g.x = (r.i % 4 + 0.5) * 1100; g.y = (Math.floor(r.i / 4) + 0.5) * 620; g.moveCam(1); step(g, null, 0.8, () => {}); show(k, g); }
+    show('Chase', step(start(Wreck), (x) => x.octo.mood === 'chase' && x.octo.wake <= 0)); show('Ink', step(start(Wreck), (x) => x.ink > 1.5));
+    for (const sp of TEAM) log(trials(Wreck, [sp], 25, (g) => ({ chests: g.opened, caught: g.caught || 0 }))[0]);
+  },
   fishing(show, log) {
     show('Rods', start(Fishing, 'stripe_dart', pond(1))); { const b = start(Fishing, 'stripe_dart', pond(1)); b.book = true; show('Catch book', b); }
     show('Cast', step(start(Fishing, 'stripe_dart', pond(3)), (x) => x.phase === 'aim'));

@@ -4,11 +4,32 @@
  * `?minigame=id:seconds&mgDemo=1` and by tests/games-gallery.html; never
  * loaded in normal play.
  */
+import { neighbours as wreckNeighbours, doorPoint as wreckDoor } from '../data/wreck.js';
 import { BANDS } from '../minigames/currentRush.js';
 import { DISHES } from '../data/diner.js';
 import { dishOf } from '../minigames/feedingFrenzy.js';
 import { goodMoves, findRuns, baseGrid } from '../minigames/reefMatch.js';
+/** The way through the wreck: first step from room a to room b through doors that can be passed. */
+function wreckStep(g, a, b) {
+  const from = { [a]: a }, queue = [a];
+  while (queue.length) { const i = queue.shift(); if (i === b) break; for (const j of wreckNeighbours(i)) { const e = g.edge(i, j); if (from[j] === undefined && e && (e.kind !== 'lock' || g.keys.includes(e.lock))) { from[j] = i; queue.push(j); } } }
+  if (from[b] === undefined) return null;
+  let j = b, n = 0; while (from[j] !== a && j !== a) { j = from[j]; n++; }
+  return { room: j, far: n };
+}
 export const PILOTS = {
+  wreck(g) {
+    if (g.phase === 'menu') { const r = g.goButton; g.down({ x: r.x + 20, y: r.y + 20 }); g.up(); return; }
+    if (g.phase !== 'swim') return;
+    const here = g.roomAt(g.x, g.y), P = g.plan;
+    const targets = [...P.keys.filter((k) => !k.got).map((k) => [k, 0]), ...P.chests.filter((c) => !c.done).map((c) => [{ ...c, y: c.y - 30 }, 0.3]), ...P.coins.filter((c) => !c.got && g.seen[c.room]).map((c) => [c, 0.2])];
+    let best = null;
+    for (const [q, extra] of targets) { const s = wreckStep(g, here, q.room); if (!s) continue; const v = s.far * 2 + (q.room === here ? 0 : 1) + extra + Math.hypot(q.x - g.x, q.y - g.y) / 1500; if (!best || v < best.v) best = { v, q, s }; }
+    if (!best) return;
+    let to = best.q;
+    if (best.q.room !== here) { const d = wreckDoor(here, best.s.room), side = d.vertical ? { x: Math.sign(d.x - g.x) * 190, y: 0 } : { x: 0, y: Math.sign(d.y - g.y) * 190 }, off = d.vertical ? Math.abs(g.y - d.y) : Math.abs(g.x - d.x); to = off > 50 ? { x: d.x - side.x, y: d.y - side.y } : { x: d.x + side.x, y: d.y + side.y }; }
+    g.down({ x: to.x - g.camX, y: to.y - g.camY });
+  },
   fishing(g) {
     if (g.phase === 'dock') { const r = g.castButton; g.down({ x: r.x + 40, y: r.y + 40 }); g.up(); return; }
     if (g.phase === 'aim') { g.down({ x: g.worldW * (0.3 + Math.random() * 0.4), y: 600 }); g.up(); return; }

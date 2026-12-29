@@ -10,6 +10,7 @@ import { normalizeMedals } from '../data/medals.js';
 import { normalizeDay } from '../data/diner.js';
 import { normalizeGp } from '../data/raceTracks.js';
 import { normalizeLoot } from '../data/loot.js';
+import { normalizeWreck } from '../data/wreck.js';
 import { normalizePond } from '../data/pond.js';
 import { normalizeAbyss } from '../data/abyss.js';
 import { normalizeReef } from '../data/reefLevels.js';
@@ -82,6 +83,7 @@ export function newGameState(now = Date.now()) {
     reefStars: null,
     abyss: null,
     pond: null,
+    wreck: null,
     loot: [],
     gp: null,
     dinerDay: 1,
@@ -399,6 +401,7 @@ export function normalize(data) {
     reefStars: normalizeReef(data.reefStars),
     abyss: normalizeAbyss(data.abyss),
     pond: normalizePond(data.pond),
+    wreck: normalizeWreck(data.wreck),
     loot: normalizeLoot(data.loot),
     gp: normalizeGp(data.gp),
     dinerDay: normalizeDay(data.dinerDay),

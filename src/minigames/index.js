@@ -14,7 +14,8 @@ import { FeedingFrenzy } from './feedingFrenzy.js';
 import { FishRace } from './race.js';
 import { ReefMatch } from './reefMatch.js';
 import { Fishing } from './fishing.js';
+import { Wreck } from './wreck.js';
 import { VISIT_GAMES } from './visit.js';
 
 export const ALL_GAMES = [LightChase, BubblePop, FishRace, ReefMatch, GlassClean, HoopTraining, ShellMemory, CatchFood, FishSays, SharkEscape, FeedingFrenzy, SwimTower, CurrentRush, TreasureDive,
-  Fishing, ...VISIT_GAMES];
+  Fishing, Wreck, ...VISIT_GAMES];

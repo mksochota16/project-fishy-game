@@ -63,7 +63,7 @@ export class PlayPanel extends SidePanel {
     const intro = document.createElement('p');
     intro.className = 'play-intro';
     intro.textContent = tab === 'trips'
-      ? 'Little trips away from the tank: go fishing, or explore a spot and hunt for hidden things. Each trip needs a short rest before you go again.'
+      ? 'Trips away from the tank: fish in deep water, explore the sunken ship and visit other wild places.'
       : 'Games cheer your fish up and build friendship. In some, you pick one fish to play with, and its speed, agility and stamina matter.';
     el.appendChild(intro);
     const grid = document.createElement('div');

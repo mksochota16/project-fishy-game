@@ -525,3 +525,12 @@ Replaces the old bobber game. The id `fishing`, the unlock level and old records
 - **Catch book:** how many of each kind and the biggest in cm, in `state.pond`. A new record size gives 5 extra points.
 - Caught fish can stay if they are at most 3 levels ahead of you. Fish with special needs, hunters and stingers are never in the pond.
 - Data in `src/data/pond.js`, drawings in `src/render/pondArt.js`.
+
+## Shipwreck: explore the ship (December 2026, v38)
+Replaces the "find five things" picture. The id `wreck`, records and the anchor prize stay; the 20-minute rest is gone, and pay follows the big games.
+- **Twelve rooms** in a 4 × 3 plan, different on every visit and dark until you enter. Rooms are built in four stages: a door into a later stage needs that stage's key, which always lies in the stage before, so every plan can be finished.
+- **Red, blue and golden keys**, crates to push aside (stamina), eleven chests and loose coins. The captain's cabin with the big chest always comes last.
+- **The octopus** naps, wanders and chases what it sees. It is slower than every fish. If it catches you it squirts ink and takes up to 6 coins. Keeping still in a big jar hides you.
+- **Three minutes** until the tide turns. Opening every chest early gives extra points.
+- **The captain's diary:** ten pages, two per visit, kept in `state.wreck.pages`. The whole diary gives 5 pearls.
+- Rules in `src/data/wreck.js`, drawings in `src/render/wreckArt.js`. `src/minigames/trip.js` holds what all trips share (prize, count, event).

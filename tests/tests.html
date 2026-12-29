@@ -92,6 +92,8 @@ import { start as startGame, step as stepGame } from './sim/gameHarness.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae, AlgaeLayer } from '../src/render/algae.js';
 import { GAME_COUNT, TRIP_IDS } from '../src/data/achievements.js';
+import { Wreck } from '../src/minigames/wreck.js';
+import { buildWreck, normalizeWreck } from '../src/data/wreck.js';
 import { Fishing, stockPond } from '../src/minigames/fishing.js';
 import { POND_FISH, layerOf, pondPool, scoreOf, metres, normalizePond, buyRod, noteCatch } from '../src/data/pond.js';
 import { isDemanding as isDemandingSp } from '../src/data/species.js';
@@ -1140,6 +1142,31 @@ test('fishing: whole trips with every rod, rods, the catch book and saving', () 
   assert(!noteCatch(st, 'stripe_dart', 20) && noteCatch(st, 'stripe_dart', 22) && !noteCatch(st, 'stripe_dart', 21), 'records');
   const back = parseImport(JSON.stringify(serialize(st))).state; assert(back.pond.rod === 2 && back.pond.book.stripe_dart.best === 22 && back.pond.book.stripe_dart.n === 3, 'saved');
   assert(normalizePond({ rod: 9, book: { nobody: { n: 1 }, stripe_dart: { n: -1 } } }).rod === 0 && !Object.keys(normalizePond({ book: 5 }).book).length, 'junk');
+});
+
+test('shipwreck: thousands of plans can all be finished, and the diary is kept', () => {
+  for (let k = 0; k < 4000; k++) {
+    const P = buildWreck(), keys = new Set(), seen = new Set([P.start]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const q of P.keys) if (seen.has(q.room) && !keys.has(q.lock)) { keys.add(q.lock); grew = true; }
+      for (const e of Object.values(P.edges)) if (seen.has(e.a) !== seen.has(e.b) && (e.kind !== 'lock' || keys.has(e.lock))) { seen.add(e.a); seen.add(e.b); grew = true; }
+    }
+    assert(seen.size === 12 && keys.size === 3 && P.chests.length === 11 && P.chests.filter((c) => c.page).length === 2, 'every room can be reached');
+  }
+  const st = newGameState(); st.wreck = { pages: 7 };
+  assert(parseImport(JSON.stringify(serialize(st))).state.wreck.pages === 7 && normalizeWreck({ pages: 99 }).pages === 10 && normalizeWreck('x').pages === 0, 'saved');
+});
+
+test('shipwreck: whole visits end, never leave the ship, and doors need keys', () => {
+  for (let k = 0; k < 8; k++) {
+    const g = startGame(Wreck, 'stripe_dart', (s) => { s.wreck = { pages: 9 }; });
+    stepGame(g, (x) => { assert(x.phase === 'menu' || !x.blocked(x.x, x.y), 'inside a wall'); return false; }, 260);
+    assert(g.finished && g.time < 200 && g.opened >= 5 && g.coins >= 0 && g.state.wreck.pages <= 10, `ends: ${g.time} ${g.opened}`);
+    g.finish(); assert(g.log['trip:done'] === 1 && g.state.stats.trips === 1, 'counted');
+  }
+  const g = startGame(Wreck), e = Object.values(g.plan.edges).find((x) => x.kind === 'lock'); g.phase = 'swim';
+  g.knock(e, 0.1); assert(e.kind === 'lock', 'locked'); g.keys.push(e.lock); g.knock(e, 0.1); assert(e.kind === 'open', 'opened');
 });
 
 test('reef match: finds runs, collapses, and new boards are fair', () => {

@@ -17,9 +17,6 @@ import { ICONS } from '../ui/icons.js';
 export const VISIT_COOLDOWN = 20 * 60e3;
 
 export const SPOTS = [
-  { id: 'wreck', title: 'Shipwreck', level: 1, prize: 'anchor', water: ['#4fb8d8', '#145a7a'],
-    blurb: 'Explore an old sunken ship and hunt for lost things.',
-    props: [['shipwreck', 0.55, 1.5], ['chest', 0.22, 1.2], ['rock', 0.08, 1.4], ['seaweedGreen', 0.34, 1.2], ['anchor', 0.85, 1.2], ['pebbles', 0.7, 1.3]] },
   { id: 'coral', title: 'Coral garden', level: 6, prize: 'seaFan', water: ['#6fe0f0', '#1d8fb8'],
     blurb: 'A bright garden of corals full of hiding spots.',
     props: [['brainCoral', 0.12, 1.3], ['seaFan', 0.3, 1.2], ['branchCoral', 0.46, 1.3], ['anemone', 0.62, 1.3], ['tubeCoral', 0.78, 1.3], ['lettuceCoral', 0.92, 1.2]] },
