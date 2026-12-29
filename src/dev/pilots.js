@@ -69,8 +69,11 @@ export const PILOTS = {
     }
     if (g.flop > 0) return;
     const gift = g.gifts.filter((c) => c.y > 580 && c.t > 1).sort((a, b) => Math.abs(a.x - g.x) - Math.abs(b.x - g.x))[0];
+    // go for an open wish when its prop is out
+    const prop = g.wants('target') && g.ring ? g.ring.x : g.wants('boing') && g.tramp ? g.tramp.x : g.wants('ball') && g.ball && g.ball.y > 400 ? g.ball.x : null;
+    if (prop !== null) { const p = { x: prop, y: 830 }; g.target ? g.move(p) : g.down(p); if (Math.abs(g.x - prop) < 25 && g.y > 815) g.up(); return; }
     if (gift && Math.abs(gift.x - g.x) < 400) { const p = { x: gift.x, y: gift.y }; g.target ? g.move(p) : g.down(p); return; }
-    const h = g.hoops.filter((q) => q.pop === 0).sort((a, b) => g.recent.lastIndexOf('hoop-' + a.kind) - g.recent.lastIndexOf('hoop-' + b.kind) || Math.abs(a.x - g.x) - Math.abs(b.x - g.x))[0];
+    const h = g.hoops.filter((q) => q.pop === 0).sort((a, b) => g.wants(b.kind) - g.wants(a.kind) || g.recent.lastIndexOf('hoop-' + a.kind) - g.recent.lastIndexOf('hoop-' + b.kind) || Math.abs(a.x - g.x) - Math.abs(b.x - g.x))[0];
     if (!h) return;
     const p = { x: h.x, y: 830 };
     g.target ? g.move(p) : g.down(p);
@@ -98,7 +101,7 @@ export const PILOTS = {
     if (g.phase === 'choose') g.down({ x: g.worldW / 2 - 260, y: 790 });
     if (g.phase !== 'pick') return;
     const want = Math.random() < 0.9, s = g.shells.find((h) => !h.picked && h.pearl === want) || g.shells.find((h) => !h.picked);
-    g.down({ x: s.x, y: 590 });
+    g.down({ x: s.x + g.shift, y: 590 });
   },
   reef(g) {
     if (g.phase === 'map') { const i = g.saved.findIndex((x) => !x); g.page = Math.floor(Math.max(0, i) / 20); g.down(g.nodePos(Math.max(0, i))); return; }

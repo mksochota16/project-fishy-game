@@ -79,7 +79,9 @@ export const SCENES = {
     show('Hoops', step(start(HoopTraining, 'moon_disc'), (g) => g.time > 32 && g.air && g.hoops.length > 3));
     show('Crowd', step(start(HoopTraining, 'stripe_dart', all), (g) => g.wave > 1 && g.cheer > 60));
     const f = step(start(HoopTraining), (g) => g.air && !g.rising && g.vy > 300); f.trick = { id: 'flip', t: 0, dur: 9, dir: 1 }; step(f, (g) => g.flop > 0 && g.flop < 0.95); show('Belly flop', f);
-    trials(HoopTraining, TEAM, 15, (g) => ({ leaps: g.leaps })).forEach((l) => log('no tricks, ' + l));
+    const pr = step(start(HoopTraining, 'moon_disc'), (g) => g.time > 24 && g.tramp && g.ring && g.ball && g.air && !g.rising); show('Props', pr);
+    const en = step(start(HoopTraining), (g) => g.time > 26 && g.air); en.cheer = 100; en.programme[0].done = true; step(en, (g) => g.encore > 0 && g.encore < 9.6); show('Encore', en);
+    trials(HoopTraining, TEAM, 15, (g) => ({ leaps: g.leaps, wishes: g.programme.filter((r) => r.done).length, encore: g.hadEncore ? 1 : 0 })).forEach((l) => log('no tricks, ' + l));
     trials(HoopTraining, ['stripe_dart'], 15).forEach((l) => log(l));
   },
 
@@ -106,10 +108,12 @@ export const SCENES = {
     show('Ink', at(3, (g) => g.puff?.t > 0.2));
     show('Two pearls', at(4, (g) => g.pt > 1));
     show('Hats swap', at(6, (g) => g.act?.kind === 'hats' && g.act.t > 0.4));
+    show('Lights out', at(8, (g) => g.dark > 0.3 && g.dark < 0.6)); show('Three pearls', at(9, (g) => g.pt > 1)); show('Duel, three at a time', at(10, (g) => g.act?.kind === 'three' && g.act.t > 0.4)); show('High waves', at(12, (g) => Math.abs(g.shift) > 60));
+    { const h = at(15, (g) => g.act?.kind === 'hop' && g.act.t > 0.45); h.state.loot = ['hat', 'scope', 'compass', 'anchor', 'bottle', 'skull']; show('Pearl hop, full shelf', h); }
     show('Found', at(1, (g) => g.phase === 'reveal' && g.pot > 0 && g.pt > 0.6));
     show('Choice', at(3, (g) => g.phase === 'choose'));
     const m = at(5, (g) => g.phase === 'pick'); m.down({ x: m.shells.find((s) => !s.pearl).x, y: 590 }); step(m, (g) => g.pt > 0.9); show('Missed', m);
-    trials(ShellMemory, ['stripe_dart'], 40, (g) => ({ rounds: g.round })).forEach(log);
+    trials(ShellMemory, ['stripe_dart'], 40, (g) => ({ rounds: g.round, won: g.won, duels: g.duelsWon })).forEach(log);
   },
 
   reef(show, log) {

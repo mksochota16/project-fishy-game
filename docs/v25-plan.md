@@ -91,6 +91,6 @@ Swipe feel, sound timing and fun still need the user's own playtest.
 - [x] Reef Grand Prix
 - [x] Abyss Expedition (the relic "Key to nowhere" opens the hatch)
 - [x] The Salty Snail
-- [ ] Splash Show
-- [ ] Pirate market
+- [x] Splash Show
+- [x] Pirate market (15 rounds, pay 3 instead of 2 because a game is longer)
 - [ ] Final checks and publishing

@@ -101,3 +101,25 @@ export function drawBubbleText(ctx, x, y, text, W) {
   ctx.beginPath(); ctx.moveTo(x + 34, y + 20); ctx.lineTo(x - 26, y + 54); ctx.lineTo(x + 84, y + 34); ctx.fill();
   ctx.fillStyle = '#2b2450'; ctx.textAlign = 'center'; ctx.fillText(text, x + w / 2, y + 12);
 }
+
+/** The loose table top that slides about in high waves. */
+export function drawTray(ctx, x0, x1, y, tilt) {
+  ctx.fillStyle = '#5b3820'; ctx.fillRect(x0, y + 8, x1 - x0, 16);
+  ctx.fillStyle = '#d19a5e'; ctx.fillRect(x0, y - 6, x1 - x0, 18);
+  for (const x of [x0 + 40, x1 - 40]) { circle(ctx, '#3b2413', x, y + 28, 13); ctx.strokeStyle = '#b8bfc9'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y + 28); ctx.lineTo(x + Math.cos(tilt * 0.08) * 11, y + 28 + Math.sin(tilt * 0.08) * 11); ctx.stroke(); }
+}
+
+/** A trophy on the shelf, or its dark outline while it is still missing. */
+export function drawLoot(ctx, id, x, y, have, t) {
+  const c = (v) => (have ? v : 'rgba(20,10,4,0.45)');
+  const box = (v, ...a) => { ctx.fillStyle = c(v); ctx.fillRect(...a); };
+  const line = (v, w, ...p) => { ctx.strokeStyle = c(v); ctx.lineWidth = w; ctx.beginPath(); for (const q of p) ctx.lineTo(...q); ctx.stroke(); };
+  ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round';
+  if (id === 'hat') { ctx.fillStyle = c('#2f4aa0'); ctx.beginPath(); ctx.moveTo(-46, 28); ctx.quadraticCurveTo(-36, -30, 0, -34); ctx.quadraticCurveTo(36, -30, 46, 28); ctx.quadraticCurveTo(0, 8, -46, 28); ctx.fill(); line('#ffd23f', 5, [-40, 24], [-18, 14], [18, 14], [40, 24]); circle(ctx, c('#ffd23f'), 0, -6, 9); }
+  if (id === 'scope') { ctx.rotate(-0.5); box('#d9a02e', -44, -9, 34, 18); box('#b87d1c', -12, -13, 30, 26); box('#f0c04a', 16, -17, 28, 34); fillEll(ctx, c('#bfefff'), 44, 0, 5, 15); }
+  if (id === 'compass') { circle(ctx, c('#d9a02e'), 0, 4, 34); circle(ctx, c('#fff6df'), 0, 4, 26); const a = have ? Math.sin(t * 1.7) * 0.6 : 0.4; line('#e2574c', 6, [0, 4], [Math.cos(a) * 20, 4 + Math.sin(a) * 20]); line('#46639c', 6, [0, 4], [-Math.cos(a) * 20, 4 - Math.sin(a) * 20]); }
+  if (id === 'anchor') { line('#ffd23f', 9, [0, -22], [0, 34]); line('#ffd23f', 8, [-16, -10], [16, -10]); ctx.beginPath(); ctx.arc(0, 6, 28, 0.35, Math.PI - 0.35); ctx.stroke(); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, -29, 8, 0, TAU); ctx.stroke(); }
+  if (id === 'bottle') { fillEll(ctx, c('#9fdcef'), -6, 10, 40, 26); box('#9fdcef', 30, 2, 16, 16); box('#b87d4a', 44, 0, 9, 20); if (have) { ctx.fillStyle = '#7a4a28'; ctx.beginPath(); ctx.moveTo(-28, 14); ctx.lineTo(16, 14); ctx.lineTo(8, 27); ctx.lineTo(-20, 27); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-6, -11); ctx.lineTo(14, 11); ctx.lineTo(-6, 11); ctx.fill(); } }
+  if (id === 'skull') { line('#8d5a34', 6, [-34, 38], [-34, -36]); const w = have ? Math.sin(t * 3) * 4 : 0; ctx.fillStyle = c('#1c1c33'); ctx.beginPath(); ctx.moveTo(-32, -34); ctx.quadraticCurveTo(4, -44 + w, 42, -32); ctx.lineTo(42, 16); ctx.quadraticCurveTo(4, 6 + w, -32, 16); ctx.fill(); if (have) { circle(ctx, '#ffffff', 5, -14, 12); ctx.fillStyle = '#ffffff'; ctx.fillRect(-2, -6, 14, 9); circle(ctx, '#1c1c33', 0, -15, 3.5); circle(ctx, '#1c1c33', 10, -15, 3.5); } }
+  ctx.restore();
+}

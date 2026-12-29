@@ -98,3 +98,36 @@ export function drawCheer(ctx, x, y, w, k, mult, t) {
   ctx.strokeStyle = '#6b4a12'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x - 6, y + 14 + (k > 0.3 ? 2 : 14), 10, k > 0.3 ? 0.2 : Math.PI + 0.4, k > 0.3 ? Math.PI - 0.2 : TAU - 0.4); ctx.stroke();
   ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.font = '900 36px ui-rounded, "Nunito", system-ui, sans-serif'; ctx.fillText(`×${mult}`, x + w + 20, y + 28);
 }
+
+export function drawBall(ctx, x, y, spin) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(spin);
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = ['#ff5d6c', '#ffffff', '#ffd23f', '#ffffff', '#4f9df0', '#ffffff'][i]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 44, i * TAU / 6, (i + 1) * TAU / 6); ctx.fill(); }
+  circle(ctx, '#ffffff', 0, 0, 9);
+  ctx.restore();
+  circle(ctx, 'rgba(255,255,255,0.45)', x - 15, y - 17, 10);
+}
+
+/** A floating trampoline; dip 0..1 is how far the last bounce pushed it in. */
+export function drawTrampoline(ctx, x, y, dip, alpha, t) {
+  ctx.save(); ctx.globalAlpha = Math.max(0, alpha); ctx.translate(x, y + Math.sin(t * 2.2) * 4);
+  fillEll(ctx, '#e2574c', 0, 10, 108, 30); fillEll(ctx, '#ffffff', 0, 5, 104, 26); fillEll(ctx, '#ff8a5c', 0, 2, 100, 24);
+  fillEll(ctx, '#2c3f66', 0, 2 + dip * 8, 80, 17); fillEll(ctx, '#46639c', 0, 5 + dip * 12, 58, 10);
+  ctx.restore();
+}
+
+export function drawTarget(ctx, x, y, t) {
+  const p = 1 + Math.sin(t * 4) * 0.04;
+  for (const [r, c] of [[80, '#ffffff'], [62, '#ff5d6c'], [42, '#ffffff'], [22, '#ff5d6c']]) fillEll(ctx, c, x, y, r * p, r * 0.26 * p);
+}
+
+/** The crowd's three wishes, ticked off as they come true. */
+export function drawProgramme(ctx, x, y, list) {
+  ctx.fillStyle = 'rgba(24,30,66,0.72)'; ctx.fillRect(x, y, 372, 122);
+  ctx.textAlign = 'left'; ctx.font = '800 22px ui-rounded, "Nunito", system-ui, sans-serif';
+  list.forEach((r, i) => {
+    const cy = y + 25 + i * 36;
+    circle(ctx, r.done ? '#7fe07a' : 'rgba(255,255,255,0.28)', x + 22, cy, 11);
+    if (r.done) { ctx.strokeStyle = '#17442a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + 16, cy); ctx.lineTo(x + 21, cy + 5); ctx.lineTo(x + 28, cy - 5); ctx.stroke(); }
+    ctx.fillStyle = r.done ? '#b9f5b0' : '#ffffff'; ctx.fillText(r.text, x + 42, cy + 8, 320);
+  });
+}

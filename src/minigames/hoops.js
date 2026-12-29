@@ -5,6 +5,8 @@
  * landing, or it is a belly flop. The crowd loves variety and gets bored of
  * repeats. Two stars teach the fish its next trick, if its friendship is
  * high enough (level 3+) and it has a free trick slot.
+ * Every show has a programme of three requests, props float in one by one, and
+ * a full cheer meter starts an encore: ten seconds of double points.
  * Speed leaps higher, agility does tricks faster, stamina keeps the crowd warm.
  */
 import { Adventure } from './adventure.js';
@@ -16,7 +18,7 @@ import { canLearn, learnNext, trickSlots } from '../sim/tricks.js';
 import { friendLevel, TRICK_LEVEL } from '../data/traits.js';
 import { SwipeReader } from './runner.js';
 import { drawFishAt } from '../render/minigameArt.js';
-import { drawStadium, drawPool, drawHoop, drawCheer } from '../render/showArt.js';
+import { drawStadium, drawPool, drawHoop, drawCheer, drawBall, drawTrampoline, drawTarget, drawProgramme } from '../render/showArt.js';
 import { drawTreasure } from '../sim/treasures.js';
 import { ICONS } from '../ui/icons.js';
 
@@ -39,6 +41,15 @@ const HOOP = {
   ring: { r: 98, pts: 12 }, move: { r: 98, pts: 18 }, fire: { r: 104, pts: 26 }, gold: { r: 62, pts: 34 },
 };
 
+const ENCORE = 10;                // seconds of double points
+/** What the crowd can ask for: one easy wish, one hoop and one prop per show. */
+export const REQUESTS = {
+  mix: 'A hoop and a trick in one leap', two: 'Two tricks in one leap', clean: 'Four good leaps in a row',
+  fire: 'Leap through fire', gold: 'Thread a golden hoop',
+  ball: 'Bump the beach ball twice', boing: 'Bounce on the trampoline', target: 'Land in the target',
+};
+const WISHES = [['mix', 'two', 'clean'], ['fire', 'gold'], ['ball', 'boing', 'target']];
+
 /** Which move a swipe performs for a fish with these tricks. */
 export const moveFor = (swipe, tricks = []) => (tricks.includes(SWIPE_MOVE[swipe]) ? SWIPE_MOVE[swipe] : 'flip');
 
@@ -46,7 +57,7 @@ export class HoopTraining extends Adventure {
   static id = 'hoops';
   static title = 'Splash Show';
   static blurb = 'Leap, twirl and thread hoops for a cheering crowd. Best friends learn tricks!';
-  static howTo = 'Drag your fish down, then let go to leap: deeper means higher. Swipe in the air to do tricks and fly through the hoops, but finish the trick before you land. The crowd loves variety! Two stars teach a trick to fish at friendship level 3 or higher.';
+  static howTo = 'Drag your fish down, then let go to leap: deeper means higher. Swipe in the air to do tricks and fly through the hoops, but finish the trick before you land. The crowd loves variety! Grant its three wishes, and fill the cheer meter for an encore with double points. Two stars teach a trick to fish at friendship level 3 or higher.';
   static statHint = 'Speed leaps higher, agility does tricks faster, stamina keeps the crowd excited.';
   static duration = 75;
   static unlockLevel = 2;
@@ -80,18 +91,44 @@ export class HoopTraining extends Adventure {
     this.hoopT = 0;
     this.learned = null;
     this.leaps = 0;
+    this.programme = WISHES.map((w) => ({ id: pick(w), done: false }));
+    this.programmeDone = false;
+    this.encore = 0; this.hadEncore = false;
+    this.ball = null; this.bumps = 0;
+    this.tramp = null; this.trampAt = 22;
+    this.ring = null;
     for (let i = 0; i < 2; i++) this.addHoop();
     this.hint = 'Drag down, then let go to leap';
   }
 
-  starThresholds() { return [150, 350, 700]; }
+  starThresholds() { return [150, 350, 1200]; }
   /** Points multiplier from the cheer meter: 1, 1.5, 2, 2.5. */
-  get mult() { return 1 + Math.min(3, Math.floor(this.cheer / 25)) * 0.5; }
+  get mult() { return (1 + Math.min(3, Math.floor(this.cheer / 25)) * 0.5) * (this.encore > 0 ? 2 : 1); }
+  wants(id) { return this.programme.some((r) => r.id === id && !r.done); }
+
+  /** The crowd's wish came true. */
+  grant(id) {
+    const r = this.programme.find((q) => q.id === id && !q.done);
+    if (!r) return;
+    r.done = true;
+    this.score += 30;
+    this.cheer = Math.min(100, this.cheer + 12);
+    this.addCoins(3);
+    this.popAt(this.worldW / 2, 250, 'Wish granted! +30', '#ffb3f0');
+    this.emit('minigame:pop');
+    if (this.programme.some((q) => !q.done)) return;
+    this.programmeDone = true;
+    this.addCoins(5);
+    this.wave = 2;
+    this.popAt(this.worldW / 2, 320, 'Programme complete!', '#ffe680');
+  }
   get power() { return statLerp(this.stats.speed, 0.93, 1.05); }
 
   addHoop() {
     const k = clamp(this.time / 50, 0, 1), W = this.worldW;
-    const kind = chance(0.14) ? 'gold' : chance(0.12 + k * 0.2) ? 'fire' : chance(0.12 + k * 0.3) ? 'move' : 'ring';
+    // a wish for a special hoop is always possible
+    const wish = this.time > 6 && ['fire', 'gold'].find((q) => this.wants(q) && !this.hoops.some((h) => h.kind === q));
+    const kind = wish || (chance(0.14) ? 'gold' : chance(0.12 + k * 0.2) ? 'fire' : chance(0.12 + k * 0.3) ? 'move' : 'ring');
     let x = W / 2;
     for (let i = 0; i < 12; i++) { x = rand(W * 0.14, W * 0.86); if (this.hoops.every((h) => Math.abs(h.x - x) > 280)) break; }
     this.hoops.push({ kind, x, x0: x, y: rand(235, 420), r: HOOP[kind].r, ph: rand(0, TAU), pop: 0 });
@@ -129,7 +166,7 @@ export class HoopTraining extends Adventure {
     this.air = true;
     this.pressed = { moved: true };  // the finger that launched is not a tap
     this.target = null;
-    this.leap = { pts: 0, names: [], bad: false };
+    this.leap = { pts: 0, names: [], bad: false, tricks: 0, hoops: 0, boings: 0 };
   }
 
   doTrick(swipe) {
@@ -157,12 +194,24 @@ export class HoopTraining extends Adventure {
     this.fade(dt);
     this.flop = Math.max(0, this.flop - dt);
     this.wave = Math.max(0, this.wave - dt);
-    this.cheer = Math.max(0, this.cheer - dt * statLerp(this.stats.stamina, 2.2, 1.1));
+    if (this.encore > 0) {
+      this.encore -= dt;
+      this.wave = Math.max(this.wave, 0.5);
+      if (this.encore <= 0) { this.encore = 0; this.cheer = 45; }
+    } else {
+      if (this.cheer >= 100) {
+        this.encore = ENCORE; this.hadEncore = true;
+        this.popAt(this.worldW / 2, 390, 'Encore! Double points!', '#ffe680');
+        this.emit('minigame:pop');
+      }
+      this.cheer = Math.max(0, this.cheer - dt * statLerp(this.stats.stamina, 2.2, 1.1));
+    }
+    this.updateProps(dt, t);
     this.updateHoops(dt, t);
     this.updateGifts(dt, t);
     if (this.air) this.fly(dt); else this.swim(dt, t);
     this.x = clamp(this.x, 60, this.worldW - 60);
-    if (this.leaps > 0) this.hint = this.air ? 'Swipe for a trick!' : this.cheer >= 75 ? 'The crowd goes wild!' : 'Dive deep and leap';
+    if (this.leaps > 0) this.hint = this.encore > 0 ? 'Encore! Double points!' : this.air ? 'Swipe for a trick!' : this.cheer >= 75 ? 'The crowd goes wild!' : 'Dive deep and leap';
   }
 
   swim(dt, t) {
@@ -199,6 +248,7 @@ export class HoopTraining extends Adventure {
         const n = this.perform(this.trick.id, m.pts, this.x, this.y);
         this.popAt(this.x, this.y - 60, `${m.name} +${n}`, '#ffffff');
         this.emit('minigame:point');
+        this.leap.tricks++;
         this.trick = null;
       }
     }
@@ -210,6 +260,8 @@ export class HoopTraining extends Adventure {
         h.pop = 0.001;
         const n = this.perform(`hoop-${h.kind}`, HOOP[h.kind].pts, h.x, h.y);
         this.cheer = Math.min(100, this.cheer + 5);
+        this.leap.hoops++;
+        this.grant(h.kind);
         this.popAt(h.x, h.y - 40, `${h.kind === 'gold' ? 'Bullseye!' : h.kind === 'fire' ? 'Hot stuff!' : 'Hoop!'} +${n}`, '#ffe680');
         this.emit('minigame:point');
       } else if (h.kind === 'fire') {
@@ -220,6 +272,18 @@ export class HoopTraining extends Adventure {
         this.emit('minigame:bonk');
       }
     }
+    const tr = this.tramp;
+    if (tr && this.vy > 0 && this.y >= LINE - 30 && Math.abs(this.x - tr.x) < 95 && this.leap.boings < 2) {
+      // a trick in progress simply carries on through the bounce
+      this.leap.boings++; tr.uses--; tr.dip = 1;
+      this.y = LINE - 31;
+      this.vy = -880 * this.power;
+      const n = this.perform('boing', 12, this.x, this.y);
+      this.popAt(this.x, this.y - 60, `Boing! +${n}`, '#bfe9ff');
+      this.emit('minigame:pop');
+      this.grant('boing');
+      return;
+    }
     if (this.y >= LINE && this.vy > 0) this.land();
   }
 
@@ -227,6 +291,11 @@ export class HoopTraining extends Adventure {
     this.air = false;
     this.leaps++;
     this.y = LINE + 10;
+    if (!this.trick && this.ring && Math.abs(this.x - this.ring.x) < 78) {
+      this.popAt(this.x, LINE - 150, `On target! +${this.perform('target', 14, this.x, LINE)}`, '#ffe680');
+      this.grant('target');
+      this.placeRing();
+    }
     const l = this.leap;
     this.leap = null;
     if (this.trick) {
@@ -243,13 +312,55 @@ export class HoopTraining extends Adventure {
     this.burst(this.x, LINE, '#e8fbff', 14, { left: 300, right: 300 });
     if (!l || l.pts <= 0) { this.streak = 0; return; }
     this.streak = Math.min(5, this.streak + 1);
+    if (l.tricks >= 2) this.grant('two');
+    if (l.tricks && l.hoops) this.grant('mix');
+    if (this.streak >= 4) this.grant('clean');
     const pts = Math.round(l.pts * this.mult * (1 + 0.1 * (this.streak - 1)));
     this.score += pts;
     this.popAt(this.x, LINE - 90, `${pts >= 90 ? 'Amazing!' : pts >= 45 ? 'Great!' : 'Nice!'} ${pts}`, '#d6ffbf');
     if (pts >= 45) this.wave = 1.2;
     // happy crowds throw coins into the pool
-    const n = Math.min(6, Math.floor(pts / 18));
+    const n = Math.min(4, Math.floor(pts / 40));
     for (let i = 0; i < n; i++) this.gifts.push({ x: clamp(this.x + rand(-330, 330), 60, this.worldW - 60), y: rand(330, 420), vx: rand(-40, 40), vy: rand(-300, -120), t: 9 });
+  }
+
+  // ---------- props ----------
+
+  /** The target keeps to the half of the pool without the trampoline. */
+  placeRing() {
+    const side = this.tramp ? 1 - this.tramp.side : chance(0.5) ? 1 : 0;
+    this.ring = { side, x0: this.worldW * (side ? 0.72 : 0.28), x: 0, ph: rand(0, TAU) };
+    this.ring.x = this.ring.x0;
+  }
+
+  updateProps(dt, t) {
+    const W = this.worldW;
+    if (!this.ball && this.time > 10) this.ball = { x: W * rand(0.35, 0.65), y: -60, vx: 0, vy: 0, cool: 0, spin: 0 };
+    if (!this.ring && this.time > 15) this.placeRing();
+    if (this.ring) this.ring.x = this.ring.x0 + Math.sin(t * 0.7 + this.ring.ph) * W * 0.07;
+    if (!this.tramp && this.time > this.trampAt) {
+      const side = this.ring ? 1 - this.ring.side : 0;
+      this.tramp = { side, x: W * (side ? rand(0.68, 0.8) : rand(0.2, 0.32)), uses: 4, t: 18, dip: 0 };
+    }
+    if (this.tramp) {
+      this.tramp.t -= dt;
+      this.tramp.dip = Math.max(0, this.tramp.dip - dt * 3);
+      if ((this.tramp.t <= 0 || this.tramp.uses <= 0) && this.tramp.dip <= 0) { this.tramp = null; this.trampAt = this.time + 8; }
+    }
+    const b = this.ball;
+    if (!b) return;
+    b.cool -= dt;
+    b.vy += 700 * dt; b.y += b.vy * dt; b.x += b.vx * dt; b.spin += b.vx * dt * 0.02;
+    if (b.y > LINE - 34) { b.y = LINE - 34; b.vy = b.vy > 160 ? -b.vy * 0.4 : 0; b.vx = damp(b.vx, 0, 2, dt); }
+    if (b.x < 80 || b.x > W - 80) { b.x = clamp(b.x, 80, W - 80); b.vx = -b.vx * 0.7; }
+    if (this.air && !this.rising && this.leap && b.cool <= 0 && Math.hypot(b.x - this.x, b.y - this.y) < 96) {
+      b.cool = 0.5;
+      b.vy = -rand(560, 680); b.vx = clamp((b.x - this.x) * 3, -200, 200);
+      const n = this.perform('ball', 10, b.x, b.y);
+      this.popAt(b.x, b.y - 50, `Bump! +${n}`, '#ffd9a8');
+      this.emit('minigame:pop');
+      if (++this.bumps >= 2) this.grant('ball');
+    }
   }
 
   updateHoops(dt, t) {
@@ -286,6 +397,8 @@ export class HoopTraining extends Adventure {
   extraRewards() {
     const out = super.extraRewards(), f = this.fish;
     if (!f) return out;
+    const wishes = this.programme.filter((r) => r.done).length;
+    if (wishes) out.push(`${ICONS.star} ${this.programmeDone ? 'Programme complete' : `${wishes} of 3 wishes granted`}`);
     if (this.learned) out.push(`${ICONS.star} New trick: ${this.learned.name}`);
     else if (friendLevel(f.friendship) < TRICK_LEVEL) out.push(`Tricks can be learned from friendship level ${TRICK_LEVEL}`);
     else if (canLearn(f)) out.push('Earn two stars to learn a trick');
@@ -298,7 +411,8 @@ export class HoopTraining extends Adventure {
     if (!this.hoops) return;
     const W = this.worldW;
     drawStadium(ctx, W, LINE, this.cheer / 100, Math.min(1, this.wave), t);
-    drawCheer(ctx, W / 2 - 220, 128, 400, this.cheer / 100, this.mult, t);
+    drawProgramme(ctx, 40, 196, this.programme.map((r) => ({ text: REQUESTS[r.id], done: r.done })));
+    drawCheer(ctx, W / 2 - 220, 128, 400, this.encore > 0 ? this.encore / ENCORE : this.cheer / 100, this.mult, t);
     const hoop = (h, front) => {
       ctx.save();
       ctx.globalAlpha = 1 - h.pop;
@@ -311,7 +425,10 @@ export class HoopTraining extends Adventure {
     if (!wet) this.drawHero(ctx, t);
     for (const h of this.hoops) hoop(h, true);
     for (const c of this.gifts) if (c.y < LINE + 20) drawTreasure(ctx, 'coin', c.x, c.y, 1.5, t);
+    if (this.ball) drawBall(ctx, this.ball.x, this.ball.y, this.ball.spin);
     drawPool(ctx, W, LINE, t);
+    if (this.ring) drawTarget(ctx, this.ring.x, LINE + 4, t);
+    if (this.tramp) drawTrampoline(ctx, this.tramp.x, LINE - 4, this.tramp.dip, Math.min(1, this.tramp.t), t);
     for (const c of this.gifts) if (c.y >= LINE + 20) { ctx.globalAlpha = Math.min(1, c.t); drawTreasure(ctx, 'coin', c.x, c.y, 1.5, t); }
     ctx.globalAlpha = 1;
     if (wet) {

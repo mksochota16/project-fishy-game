@@ -85,6 +85,7 @@ import { SPECIES as ALL_SPECIES } from '../src/data/species.js';
 import { bodyMap } from '../src/render/geneArt.js';
 import { medalsOf, awardMedals, normalizeMedals } from '../src/data/medals.js';
 import { goodMoves } from '../src/minigames/reefMatch.js';
+import { normalizeLoot } from '../src/data/loot.js';
 import { start as startGame, step as stepGame } from './sim/gameHarness.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae } from '../src/render/algae.js';
@@ -1427,7 +1428,7 @@ test('long games: autopilots finish, earn stars and coins', () => {
 
 test('Pirate market: tricks arrive one at a time, doubling risks only the pot', () => {
   let seen = 0;
-  for (let r = 1; r <= MAX_ROUNDS; r++) { const p = roundPlan(r), n = [p.ink, r >= 4, p.hats, p.fake].filter(Boolean).length; assert(n - seen <= 1 && p.pearls < p.shells, `round ${r}`); seen = n; }
+  for (let r = 1; r <= MAX_ROUNDS; r++) { const p = roundPlan(r), n = Math.max(seen, [r >= 3, r >= 4, r >= 5, p.hats, p.fake, r >= 8, r >= 9, r >= 10, r >= 11, r >= 15].filter(Boolean).length); assert(n - seen <= 1 && p.pearls < p.shells && !(p.dark && r < 8) && !(p.moves && r < 11), `round ${r}`); seen = n; }
   const g = startGame(ShellMemory);
   const guess = (right) => { while (g.phase !== 'pick') g.update(1 / 30); for (const s of g.shells.filter((x) => x.pearl === right).slice(0, right ? 9 : 1)) g.down({ x: s.x, y: 590 }); while (g.phase === 'reveal' && !g.finished) g.update(1 / 30); };
   guess(true); assert(g.pot === 10 && g.score === 0, 'at stake'); g.keep(); assert(g.score === 10, 'kept');
@@ -1740,6 +1741,38 @@ test('Abyss Expedition: the hatch, the drowned moon, sets, tasks and decoys', ()
   const b = dive(all.slice(0, 18), { bag: 1, decoy: 1 }); assert(b.room === 9 && b.vmax > dive([]).vmax, 'bonuses');
   b.down({ ...b.button }); assert(b.lure && b.decoys === 0, 'decoy out'); b.foes = [{ kind: 'jelly', x: b.x, y: b.y, y0: b.y, vx: 1, ph: 0 }]; b.updateFoes(0.03, 0); assert(b.bumps === 0, 'foes look away'); b.lure = null; b.updateFoes(0.03, 0); assert(b.bumps === 1, 'and back');
   const k = dive([]); k.task = DIVE_TASKS.find((t) => t.id === 'gems'); k.bag = ['gem', 'gem', 'gem']; k.deepest = 900; k.y = 30; k.update(0.03, 0); assert(k.taskDone && k.coinBonus() === 24 + 40, `task pays ${k.coinBonus()}`);
+});
+
+test('Pirate market: duels fill the shelf, hops and slides stay fair', () => {
+  assert(JSON.stringify(normalizeLoot(['skull', 'x', 'hat', 'hat'])) === '["hat","skull"]' && normalizeLoot(5).length === 0, 'repair');
+  for (const w of [1200, 1948]) {
+    const g = startGame(ShellMemory);
+    for (let r = 1; r <= MAX_ROUNDS; r++) {
+      assert(g.round === r, `round ${g.round}, not ${r}`);
+      let n = 0;
+      while (g.phase !== 'pick') { g.update(1 / 30); assert(++n < 1500, `round ${r} never ends`); }
+      assert(g.shells.filter((s) => s.pearl).length === g.plan.pearls && g.shells.every((s) => s.lift === 0 && s.arc === 0), `round ${r}: pearls`);
+      const xs = g.shells.map((s) => s.x).sort((a, b) => a - b); assert(xs.every((x, i) => Math.abs(x - g.slotX(i, xs.length)) < 1), `round ${r}: shells in place`);
+      for (const s of g.shells.filter((q) => q.pearl)) g.down({ x: s.x + g.shift, y: 590 });
+      while (g.phase === 'reveal') g.update(1 / 30);
+      if (g.phase === 'choose') g.keep();
+      if (g.finished) break;
+    }
+    assert(g.won === 15 && g.duelsWon === 3 && g.state.loot.length === 3 && g.finished, `won ${g.won}`);
+  }
+});
+
+test('Splash Show: wishes, trampoline, target and encore', () => {
+  const g = startGame(HoopTraining); g.hoops = [];
+  assert(g.programme.length === 3, 'three wishes');
+  g.programme = ['boing', 'target', 'two'].map((id) => ({ id, done: false }));
+  g.air = true; g.leap = { pts: 0, names: [], tricks: 2, hoops: 0, boings: 0 }; g.tramp = { side: 0, x: 500, uses: 4, t: 9, dip: 0 };
+  g.x = 500; g.y = 540; g.vx = 0; g.vy = 500; g.fly(0.03); assert(g.air && g.vy < 0 && g.programme[0].done, 'bounced');
+  g.tramp = null; g.ring = { side: 1, x: 500, x0: 500, ph: 0 }; g.y = 558; g.vy = 500; g.fly(0.03);
+  assert(!g.air && g.programmeDone, 'target and two tricks'); assert(g.score >= 90, 'paid');
+  g.cheer = 100; g.update(0.02, 0); const m = g.mult; assert(g.encore > 0 && g.hadEncore && m === 5, `encore ×${m}`);
+  for (let i = 0; i < 520; i++) g.update(0.02, i * 0.02); assert(g.encore === 0, 'encore ends');
+  g.time = 20; g.programme = [{ id: 'fire', done: false }]; g.hoops = []; g.addHoop(); assert(g.hoops[0].kind === 'fire', 'a wanted hoop always comes');
 });
 
 test('tanks: any level can buy one', () => {
