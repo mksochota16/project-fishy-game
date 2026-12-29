@@ -28,13 +28,9 @@ let eyeScale = 1;
 /** Young fish get bigger eyes: set before drawing a fish, reset to 1 after. */
 export function setEyeScale(k) { eyeScale = k; }
 export const eyeScaleNow = () => eyeScale;
-let eyeLog = null;
-/** Report every eye drawn (used once per species to keep markings off the eyes). */
-export function setEyeLog(fn) { eyeLog = fn; }
 
 export function eye(ctx, x, y, r, blink = 0, sad = 0, lid = '#888') {
   r *= eyeScale;
-  eyeLog?.(ctx, x, y, r);
   const open = 1 - blink * 0.92;
   fillEll(ctx, '#ffffff', x, y, r, r * open);
   if (open > 0.35) {
@@ -78,12 +74,39 @@ export function smile(ctx, x, y, w, color) {
   ctx.stroke();
 }
 
-/** Run `fn` clipped to the current body path builder. */
-export function clipped(ctx, bodyPath, fn) {
-  ctx.save();
-  bodyPath();
-  ctx.clip();
+// ---------- a fish's own looks (set by geneArt.js, neutral for everything else) ----------
+
+let finK = 1, tailK = 1, shading = null;
+/** Fin and tail size (1 = normal) and `shade(ctx)`, which paints the soft body shading. */
+export function setLook(fin = 1, tail = 1, shade = null) { finK = fin; tailK = tail; shading = shade; }
+/** Call at the joint of a tail or side fin, before drawing it: it grows from there. */
+export const growTail = (ctx) => { if (tailK !== 1) ctx.scale(tailK, tailK); };
+export const growFin = (ctx) => { if (finK !== 1) ctx.scale(finK, finK); };
+export const finSize = () => finK;
+/** Draw a back or belly fin that stands on the height `y`, taller or shorter. */
+export function standing(ctx, y, fn) {
+  if (finK === 1) { fn(); return; }
+  ctx.save(); ctx.translate(0, y); ctx.scale(1, finK); ctx.translate(0, -y);
   fn();
   ctx.restore();
 }
+/** Paint the shading once, inside the current clip. */
+export function shadeHere(ctx) {
+  if (!shading) return;
+  const fn = shading; shading = null;
+  ctx.save(); fn(ctx); ctx.restore();
+}
 
+/**
+ * Run `fn` clipped to the current body path builder. The first such shape of a
+ * fish is its body and gets the shading, under the species' own pattern; pass
+ * `isBody` false for a shape that comes before the body.
+ */
+export function clipped(ctx, bodyPath, fn, isBody = true) {
+  ctx.save();
+  bodyPath();
+  ctx.clip();
+  if (isBody) shadeHere(ctx);
+  fn();
+  ctx.restore();
+}

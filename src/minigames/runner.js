@@ -33,16 +33,16 @@ export const LANES = 3;
  * One row of obstacles. `prev` is the row before it (or null), `hard` 0..1.
  * The row's `path` lane is always free or breakable and never more than one
  * lane from the previous path, so every track can be swum without a bump.
- * place: { solid: [kinds], breakable: kind, mover?: kind }
+ * place: { solid: [kinds], breakable: kind, mover?: kind }. `walls` false leaves out full walls.
  */
-export function makeRow(place, prev, hard) {
+export function makeRow(place, prev, hard, walls = true) {
   const from = prev ? prev.path : 1;
   const path = Math.max(0, Math.min(LANES - 1, from + randInt(-1, 1)));
   const others = [0, 1, 2].filter((l) => l !== path);
   const blocks = [];
   const add = (lane, kind, extra) => blocks.push({ lane, kind, breakable: kind === place.breakable, ...extra });
-  // a wall you have to dash through: never two in a row, because the dash needs a moment to recharge
-  const wall = !!prev && !prev.wall && chance(0.12 + hard * 0.1);
+  // a wall you have to dash through: never two in a row, and the game leaves extra room before it
+  const wall = walls && !!prev && !prev.wall && chance(0.12 + hard * 0.1);
   if (wall) {
     add(path, place.breakable);
     for (const l of others) add(l, pick(place.solid));

@@ -82,7 +82,7 @@ import { ownStats as geneStats, speciesStats as plainStats } from '../src/data/s
 import { babyForecast, rollOffspring as rollBaby } from '../src/sim/breeding.js';
 import { createFish as makeFish } from '../src/sim/fish.js';
 import { SPECIES as ALL_SPECIES } from '../src/data/species.js';
-import { bodyMap } from '../src/render/geneArt.js';
+import { BODY } from '../src/render/geneArt.js';
 import { medalsOf, awardMedals, normalizeMedals } from '../src/data/medals.js';
 import { goodMoves } from '../src/minigames/reefMatch.js';
 import { normalizeLoot } from '../src/data/loot.js';
@@ -1601,10 +1601,10 @@ test('heredity: hidden stripes come back in a later generation', () => {
   const r = seeded('stripes'), hid = parentWith({ mark: MARKS.indexOf('stripes') }), plain = parentWith({ mark: 0 });
   hid.genes.a[geneAt('mark')] = 0;
   assert(traits(hid).mark === 'stripes' && traits(plain).mark === 'none', 'parents');
-  // spots over hidden freckles: some babies of a plain partner show the hidden freckles
-  const p = parentWith({ mark: MARKS.indexOf('spots') }); p.genes.b[geneAt('mark')] = MARKS.indexOf('freckles');
+  // a two-tone body over a hidden pale belly: some babies of a plain partner show the hidden one
+  const p = parentWith({ mark: MARKS.indexOf('tail') }); p.genes.b[geneAt('mark')] = MARKS.indexOf('belly');
   const seen = Array.from({ length: 400 }, () => traits({ genes: inherit(p, plain, r) }).mark);
-  assert(seen.filter((m) => m === 'freckles').length > 120 && seen.filter((m) => m === 'spots').length > 120, 'both copies are passed on');
+  assert(seen.filter((m) => m === 'belly').length > 120 && seen.filter((m) => m === 'tail').length > 120, 'both copies are passed on');
 });
 
 test('heredity: the forecast, notes and saves', () => {
@@ -1624,8 +1624,8 @@ test('heredity: the forecast, notes and saves', () => {
   assert(geneStats(parentWith({ speed: 5 })).speed === geneStats(parentWith({ speed: 0 })).speed + 5, 'stats use the genes');
 });
 
-test('heredity: every species has room for markings, and hybrids inherit too', () => {
-  for (const sp of ALL_SPECIES) { const m = bodyMap(sp); assert(m.dots.length >= 2 && m.bars.length >= 1, `${sp.id}: ${m.dots.length} dots, ${m.bars.length} stripes`); }
+test('heredity: every species can be shaded, and hybrids inherit too', () => {
+  for (const sp of ALL_SPECIES) assert(BODY[sp.art]?.length >= 5, sp.id);
   const st = newGameState(), baby = rollBaby(st, makeFish('puffer_pom', { growth: 1, sex: 'm' }), makeFish('spotted_boxfish', { growth: 1, sex: 'f' }));
   assert(baby.genes.a.length === GENES.length, 'hybrid baby');
 });
@@ -1782,6 +1782,67 @@ test('a save from version 24 opens: fish get lasting genes, new fields start emp
   assert(JSON.stringify(a.state.fish.map((f) => f.genes)) === JSON.stringify(b.state.fish.map((f) => f.genes)), 'the same ones on every load');
   assert(a.state.abyss.relics.join() === 'conch,key' && a.state.abyss.gear.fins === 3 && !a.state.abyss.gear.decoy, 'dive gear kept');
   assert(a.state.loot.length === 0 && a.state.medals.length === 0 && a.state.dinerDay === 9, 'new fields');
+});
+
+test('a save from version 25 opens: stats and family stay, new look genes last', async () => {
+  const text = await (await fetch('fixtures/save-v25.json')).text(), raw = JSON.parse(text), a = parseImport(text), b = parseImport(text);
+  assert(a.ok && a.state.fish.length === 10, 'opened');
+  for (const f of a.state.fish) {
+    const old = raw.fish.find((x) => x.id === f.id);
+    for (const c of ['a', 'b']) {
+      assert(old.genes[c].length === 10 && f.genes[c].length === GENES.length, 'longer now');
+      for (const i of [0, 1, 2, 8, 9]) assert(f.genes[c][i] === old.genes[c][i], `${f.name} gene ${i}`);
+    }
+    assert(JSON.stringify(f.kin) === JSON.stringify(old.kin) && !features(f).some((x) => /spot|freckle|patch/.test(x.text)), 'family kept, no dots');
+  }
+  assert(JSON.stringify(a.state.fish.map((f) => f.genes)) === JSON.stringify(b.state.fish.map((f) => f.genes)), 'the same on every load');
+});
+
+test('heredity: eyes, fins and tails blend, mutate both ways and keep their limits', () => {
+  const r = seeded('eyes'), big = parentWith({ eye: 12, finSize: 20, tailSize: 20, belly: 20 }), small = parentWith({ eye: -4, finSize: -4, tailSize: -4, belly: -4 });
+  for (const id of ['eye', 'finSize', 'tailSize', 'belly']) {
+    const kids = Array.from({ length: 3000 }, () => ({ genes: inherit(big, small, r) })), v = kids.map((k) => traits(k)[id]), mid = (traits(big)[id] + traits(small)[id]) / 2;
+    assert(Math.abs(v.reduce((p, q) => p + q) / v.length - mid) < 1.2, `${id} blends`);
+    const mut = Array.from({ length: 3000 }, () => ({ genes: inherit(small, small, r) })).filter((k) => k.genes.mut.includes(id)).map((k) => traits(k)[id]);
+    assert(mut.some((x) => x < -5) && mut.some((x) => x > -3), `${id} mutates both ways`);
+    assert(v.every((x) => Math.abs(x) <= GENES[geneAt(id)].max), `${id} limit`);
+  }
+});
+
+test('Shark escape: a badly timed dash never leaves the fish stuck at a full wall', () => {
+  let walls = 0;
+  for (const deep of [false, true]) for (let n = 0; n < 60; n++) {
+    const g = startGame(SharkEscape); if (deep) g.route = 'deep'; g.startRun();
+    g.stats = { ...g.stats, agility: 0, speed: 0 }; g.zones = g.zones.filter((z) => z.kind === 'cave'); g.nextPower = 1e9; g.items = [];
+    let seen = null, wasteAt = 0;
+    for (let i = 0; i < 9000 && !g.home; i++) {
+      g.hearts = 3; g.shield = false;
+      const wall = g.rows.find((q) => q.wall && q.at - g.pos > -95), d = wall ? wall.at - g.pos : 1e9;
+      if (wall && wall !== seen) { seen = wall; wasteAt = 100 + Math.random() * 1000; walls++; }
+      const next = g.rows.filter((q) => q.at - g.pos > -90).sort((x, y) => x.at - y.at)[0];
+      if (next && next.path !== g.lane) g.act(next.path < g.lane ? 'up' : 'down');
+      // waste one dash at a random moment, then dash again only once the wall is close
+      if (d < wasteAt) { g.act('right'); wasteAt = -1; }
+      if (wasteAt < 0 && d < 330 && d > 120 && g.dash <= 0) g.act('right');
+      const before = g.bumps; g.update(0.016, i * 0.016);
+      assert(g.bumps === before, `bumped at ${Math.round(g.metres)} m, ${Math.round(d)} px from a wall`);
+    }
+    assert(g.home > 0, 'reached the cave');
+  }
+  assert(walls > 300, `${walls} walls`);
+});
+
+test('Shark escape: walls keep their distance and never stand in a special stretch', () => {
+  for (let n = 0; n < 40; n++) {
+    const g = startGame(SharkEscape); g.route = 'deep'; g.startRun(); const zones = [...g.zones], rows = new Set();
+    for (let k = 0; k < 400; k++) { g.pos += 250; g.fill(); g.rows.forEach((q) => rows.add(q)); }
+    const list = [...rows].sort((x, y) => x.at - y.at);
+    list.forEach((q, i) => {
+      if (!q.wall) return;
+      assert(q.at - list[i - 1].at >= 745, `room ${q.at - list[i - 1].at}`);
+      assert(!zones.some((z) => q.at > z.at - 260 && q.at < z.at + z.len), 'clear of zones');
+    });
+  }
 });
 
 test('Abyss Expedition: the kraken does not wake through its floor', () => {

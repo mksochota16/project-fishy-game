@@ -25,6 +25,7 @@ export const SCENES = {
     }
     const p = start(SharkEscape, 'moon_disc'); step(p, (x) => x.metres >= 30); p.power.turtle = 4; p.power.magnet = 6; show('Turtle + magnet', p);
     const s = start(SharkEscape, 'bubble_puff'); step(s, (x) => x.metres >= 30); s.shield = true; s.dash = 0.3; s.time = 1; show('Shield, dash, missions', s);
+    show('Full wall', step(start(SharkEscape), (x) => { const r = x.wallAhead(560); return r && r.at - x.pos > 480; }));
     show('Lunge warning', step(start(SharkEscape), (x) => x.lunge?.t > 0.6));
     show('Lunge', step(start(SharkEscape), (x) => x.lunge?.state === 'dash' && x.lunge.t > 0.4));
     show('Leap', step(start(SharkEscape), (x) => x.leap?.k > 0.4));

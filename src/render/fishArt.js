@@ -13,7 +13,7 @@
  */
 import { BELLA_ART, BELLA_PALETTES, BELLA_BOUNDS } from './bellaArt.js';
 import { TAU, mixHex } from '../core/util.js';
-import { ell, fillEll, circle, eye, smile, clipped } from './fishKit.js';
+import { ell, fillEll, circle, eye, smile, clipped, growTail, growFin, standing } from './fishKit.js';
 import { FISH_ART2, FISH_BOUNDS2, PALETTES2 } from './fishArt2.js';
 import { FISH_ART3, FISH_BOUNDS3, PALETTES3 } from './fishArt3.js';
 
@@ -48,7 +48,7 @@ function sunnyDotfish(ctx, p, a) {
   // tail
   ctx.save();
   ctx.translate(-30, 0);
-  ctx.rotate(a.tail);
+  ctx.rotate(a.tail); growTail(ctx);
   ctx.fillStyle = p.fin;
   ctx.beginPath();
   ctx.moveTo(4, 0);
@@ -61,16 +61,20 @@ function sunnyDotfish(ctx, p, a) {
   // dorsal + ventral fins
   const f = Math.sin(a.fin) * 2;
   ctx.fillStyle = p.fin;
+  standing(ctx, -25, () => {
   ctx.beginPath();
   ctx.moveTo(-20, -24);
   ctx.quadraticCurveTo(-8 + f, -46, 14, -27);
   ctx.closePath();
   ctx.fill();
+  });
+  standing(ctx, 26, () => {
   ctx.beginPath();
   ctx.moveTo(-10, 26);
   ctx.quadraticCurveTo(-2 - f, 40, 10, 27);
   ctx.closePath();
   ctx.fill();
+  });
 
   const body = () => ell(ctx, 0, 0, 38, 31);
   body();
@@ -93,7 +97,7 @@ function sunnyDotfish(ctx, p, a) {
   // pectoral fin
   ctx.save();
   ctx.translate(2, 8);
-  ctx.rotate(0.5 + Math.sin(a.fin * 1.3) * 0.25);
+  ctx.rotate(0.5 + Math.sin(a.fin * 1.3) * 0.25); growFin(ctx);
   fillEll(ctx, p.fin, -8, 0, 10, 5);
   ctx.restore();
 
@@ -108,7 +112,7 @@ function bubblePuff(ctx, p, a) {
   // tail
   ctx.save();
   ctx.translate(-R + 4, 0);
-  ctx.rotate(a.tail * 1.2);
+  ctx.rotate(a.tail * 1.2); growTail(ctx);
   ctx.fillStyle = p.fin;
   ctx.beginPath();
   ctx.moveTo(4, 0);
@@ -144,7 +148,7 @@ function bubblePuff(ctx, p, a) {
   // little side fin
   ctx.save();
   ctx.translate(-2, 10);
-  ctx.rotate(0.4 + Math.sin(a.fin * 1.6) * 0.35);
+  ctx.rotate(0.4 + Math.sin(a.fin * 1.6) * 0.35); growFin(ctx);
   fillEll(ctx, p.fin, -7, 0, 9, 5);
   ctx.restore();
 
@@ -158,7 +162,7 @@ function stripeDart(ctx, p, a) {
   // forked tail
   ctx.save();
   ctx.translate(-42, 0);
-  ctx.rotate(a.tail * 0.9);
+  ctx.rotate(a.tail * 0.9); growTail(ctx);
   ctx.fillStyle = p.fin;
   ctx.beginPath();
   ctx.moveTo(6, 0);
@@ -171,16 +175,20 @@ function stripeDart(ctx, p, a) {
   // long low dorsal + anal fin
   const f = Math.sin(a.fin) * 1.5;
   ctx.fillStyle = p.fin;
+  standing(ctx, -13, () => {
   ctx.beginPath();
   ctx.moveTo(-26, -13);
   ctx.quadraticCurveTo(-8, -28 + f, 16, -15);
   ctx.closePath();
   ctx.fill();
+  });
+  standing(ctx, 13, () => {
   ctx.beginPath();
   ctx.moveTo(-22, 13);
   ctx.quadraticCurveTo(-12, 24 - f, 0, 15);
   ctx.closePath();
   ctx.fill();
+  });
 
   const body = () => {
     ctx.beginPath();
@@ -207,7 +215,7 @@ function stripeDart(ctx, p, a) {
 
   ctx.save();
   ctx.translate(22, 6);
-  ctx.rotate(0.6 + Math.sin(a.fin * 1.4) * 0.3);
+  ctx.rotate(0.6 + Math.sin(a.fin * 1.4) * 0.3); growFin(ctx);
   fillEll(ctx, p.fin, -6, 0, 8, 3.5);
   ctx.restore();
 
@@ -218,7 +226,7 @@ function cherryGuppy(ctx, p, a) {
   // huge flowing tail – two-segment bend so it ripples
   ctx.save();
   ctx.translate(-14, 0);
-  ctx.rotate(a.tail * 0.7);
+  ctx.rotate(a.tail * 0.7); growTail(ctx);
   const bend = Math.sin(a.fin * 0.8) * 6 + a.tail * 14;
   ctx.fillStyle = p.tail;
   ctx.beginPath();
@@ -242,12 +250,14 @@ function cherryGuppy(ctx, p, a) {
   // dorsal flag fin
   const f = Math.sin(a.fin) * 3;
   ctx.fillStyle = p.fin;
+  standing(ctx, -11, () => {
   ctx.beginPath();
   ctx.moveTo(-6, -13);
   ctx.quadraticCurveTo(-4, -32, -24 + f, -26);
   ctx.quadraticCurveTo(-14, -18, -12, -10);
   ctx.closePath();
   ctx.fill();
+  });
 
   const body = () => ell(ctx, 8, 0, 27, 16);
   body();
@@ -260,7 +270,7 @@ function cherryGuppy(ctx, p, a) {
 
   ctx.save();
   ctx.translate(12, 6);
-  ctx.rotate(0.6 + Math.sin(a.fin * 1.5) * 0.3);
+  ctx.rotate(0.6 + Math.sin(a.fin * 1.5) * 0.3); growFin(ctx);
   fillEll(ctx, p.fin, -5, 0, 7, 3.2);
   ctx.restore();
 

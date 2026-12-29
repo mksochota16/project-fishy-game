@@ -4,7 +4,7 @@
  * anim.phase is the raw swim phase (used for body waves).
  */
 import { TAU } from '../core/util.js';
-import { ell, fillEll, circle, eye, smile, clipped } from './fishKit.js';
+import { ell, fillEll, circle, eye, smile, clipped, growTail, growFin, finSize, standing, shadeHere } from './fishKit.js';
 
 /** Animated rainbow gradient for legendary fins. */
 function rainbow(ctx, t, x0, x1) {
@@ -72,7 +72,7 @@ function ribbonEel(ctx, p, a) {
     spine.push([x, y, th]);
     top.push([x, y - th]);
     bot.push([x, y + th * 0.9]);
-    if (f > 0.12) frill.push([x, y - th - 6 * (1 - f * 0.7)]);
+    if (f > 0.12) frill.push([x, y - th - 6 * (1 - f * 0.7) * finSize()]);
   }
   // dorsal frill
   ctx.fillStyle = p.fin;
@@ -104,6 +104,13 @@ function ribbonEel(ctx, p, a) {
   const [hx, hy] = spine[0];
   fillEll(ctx, p.body, hx - 2, hy, 14, 12.5);
   fillEll(ctx, p.belly, hx, hy + 6, 11, 5);
+  clipped(ctx, () => {
+    ctx.beginPath();
+    top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    for (let i = N; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]);
+    ctx.closePath();
+    ctx.moveTo(hx + 12, hy); ctx.ellipse(hx - 2, hy, 14, 12.5, 0, 0, TAU, true);
+  }, () => {});
   for (const i of [5, 9, 13, 17, 20]) circle(ctx, p.spot, spine[i][0], spine[i][1] - spine[i][2] * 0.4, 2.6 - i * 0.06);
   eye(ctx, hx + 2, hy - 4, 7.5, a.blink, a.sad, p.body);
   smile(ctx, hx + 11, hy + 4, 6, p.mouth);
@@ -112,7 +119,7 @@ function ribbonEel(ctx, p, a) {
 function moonDisc(ctx, p, a) {
   ctx.save();
   ctx.translate(-30, 0);
-  ctx.rotate(a.tail * 0.8);
+  ctx.rotate(a.tail * 0.8); growTail(ctx);
   ctx.fillStyle = p.fin;
   ctx.beginPath();
   ctx.moveTo(4, 0);
@@ -124,18 +131,22 @@ function moonDisc(ctx, p, a) {
 
   const f = Math.sin(a.fin) * 2.5;
   ctx.fillStyle = p.fin;
+  standing(ctx, -30, () => {
   ctx.beginPath();
   ctx.moveTo(12, -36);
   ctx.quadraticCurveTo(-8, -64 + f, -40, -54 + f);
   ctx.quadraticCurveTo(-30, -36, -24, -22);
   ctx.closePath();
   ctx.fill();
+  });
+  standing(ctx, 30, () => {
   ctx.beginPath();
   ctx.moveTo(12, 36);
   ctx.quadraticCurveTo(-8, 64 - f, -40, 54 - f);
   ctx.quadraticCurveTo(-30, 36, -24, 22);
   ctx.closePath();
   ctx.fill();
+  });
 
   const body = () => ell(ctx, 0, 0, 34, 42);
   body();
@@ -157,7 +168,7 @@ function moonDisc(ctx, p, a) {
   });
   ctx.save();
   ctx.translate(4, 10);
-  ctx.rotate(0.5 + Math.sin(a.fin * 1.3) * 0.3);
+  ctx.rotate(0.5 + Math.sin(a.fin * 1.3) * 0.3); growFin(ctx);
   fillEll(ctx, p.fin, -7, 0, 9, 4.5);
   ctx.restore();
   eye(ctx, 15, -12, 10, a.blink, a.sad, p.body);
@@ -167,7 +178,7 @@ function moonDisc(ctx, p, a) {
 function lanternTetra(ctx, p, a) {
   ctx.save();
   ctx.translate(-26, 0);
-  ctx.rotate(a.tail);
+  ctx.rotate(a.tail); growTail(ctx);
   ctx.globalAlpha *= 0.85;
   ctx.fillStyle = p.fin;
   ctx.beginPath();
@@ -192,12 +203,14 @@ function lanternTetra(ctx, p, a) {
   ctx.restore();
 
   ctx.fillStyle = p.fin;
+  standing(ctx, -10, () => {
   ctx.beginPath();
   ctx.moveTo(-4, -11);
   ctx.quadraticCurveTo(-8, -22 + Math.sin(a.fin) * 1.5, -16, -18);
   ctx.quadraticCurveTo(-12, -12, -12, -9);
   ctx.closePath();
   ctx.fill();
+  });
 
   const body = () => {
     ctx.beginPath();
@@ -230,7 +243,7 @@ function fanfinBetta(ctx, p, a) {
 
   ctx.save();
   ctx.translate(-20, 0);
-  ctx.rotate(a.tail * 0.6);
+  ctx.rotate(a.tail * 0.6); growTail(ctx);
   ctx.fillStyle = finFill;
   ctx.beginPath();
   ctx.moveTo(4, -6);
@@ -251,18 +264,22 @@ function fanfinBetta(ctx, p, a) {
   ctx.restore();
 
   ctx.fillStyle = finFill;
+  standing(ctx, -11, () => {
   ctx.beginPath();
   ctx.moveTo(14, -12);
   ctx.bezierCurveTo(4, -40, -26, -50 + w * 4, -42, -34 + w * 3);
   ctx.quadraticCurveTo(-26, -22, -14, -12);
   ctx.closePath();
   ctx.fill();
+  });
+  standing(ctx, 11, () => {
   ctx.beginPath();
   ctx.moveTo(12, 12);
   ctx.bezierCurveTo(2, 40, -24, 56 - w * 4, -42, 40 - w * 3);
   ctx.quadraticCurveTo(-26, 24, -14, 12);
   ctx.closePath();
   ctx.fill();
+  });
 
   const body = () => ell(ctx, 4, 0, 30, 14);
   body();
@@ -274,7 +291,7 @@ function fanfinBetta(ctx, p, a) {
   });
   ctx.save();
   ctx.translate(14, 6);
-  ctx.rotate(0.6 + Math.sin(a.fin * 1.4) * 0.3);
+  ctx.rotate(0.6 + Math.sin(a.fin * 1.4) * 0.3); growFin(ctx);
   fillEll(ctx, finFill, -6, 0, 8, 3.5);
   ctx.restore();
   eye(ctx, 22, -3, 7.5, a.blink, a.sad, p.body);
@@ -293,7 +310,7 @@ function roundRect(ctx, x, y, w, h, r) {
 function spottedBoxfish(ctx, p, a) {
   ctx.save();
   ctx.translate(-34, 0);
-  ctx.rotate(a.tail * 0.8);
+  ctx.rotate(a.tail * 0.8); growTail(ctx);
   ctx.fillStyle = p.fin;
   ctx.beginPath();
   ctx.moveTo(4, 0);
@@ -304,11 +321,13 @@ function spottedBoxfish(ctx, p, a) {
   ctx.restore();
 
   ctx.fillStyle = p.fin;
+  standing(ctx, -22, () => {
   ctx.beginPath();
   ctx.moveTo(-6, -22);
   ctx.quadraticCurveTo(-14, -34 + Math.sin(a.fin * 2) * 2, -22, -22);
   ctx.closePath();
   ctx.fill();
+  });
 
   const body = () => roundRect(ctx, -34, -24, 70, 46, 17);
   body();
@@ -324,7 +343,7 @@ function spottedBoxfish(ctx, p, a) {
   // paddling pectoral fin
   ctx.save();
   ctx.translate(8, 6);
-  ctx.rotate(0.3 + Math.sin(a.fin * 3) * 0.5);
+  ctx.rotate(0.3 + Math.sin(a.fin * 3) * 0.5); growFin(ctx);
   fillEll(ctx, p.fin, -6, 0, 8, 4);
   ctx.restore();
   eye(ctx, 18, -8, 9.5, a.blink, a.sad, p.body);
@@ -335,7 +354,7 @@ function spottedBoxfish(ctx, p, a) {
 function zebraGlider(ctx, p, a) {
   ctx.save();
   ctx.translate(-40, 0);
-  ctx.rotate(a.tail * 0.9);
+  ctx.rotate(a.tail * 0.9); growTail(ctx);
   ctx.fillStyle = p.fin;
   ctx.beginPath();
   ctx.moveTo(4, 0);
@@ -354,20 +373,24 @@ function zebraGlider(ctx, p, a) {
     ctx.quadraticCurveTo(-32, -40, -32, -18);
     ctx.closePath();
   };
+  standing(ctx, -19, () => {
   sail();
   ctx.fillStyle = p.sail;
   ctx.fill();
   clipped(ctx, sail, () => {
     ctx.fillStyle = p.stripe;
     for (const x of [-22, -8, 6]) ctx.fillRect(x, -80, 6, 70);
+  }, false);
   });
   ctx.fillStyle = p.fin;
+  standing(ctx, 21, () => {
   ctx.beginPath();
   ctx.moveTo(6, 22);
   ctx.quadraticCurveTo(-8, 40 - f, -24, 34);
   ctx.quadraticCurveTo(-20, 26, -18, 20);
   ctx.closePath();
   ctx.fill();
+  });
 
   const body = () => ell(ctx, 0, 0, 44, 24);
   body();
@@ -394,7 +417,7 @@ function zebraGlider(ctx, p, a) {
 function pearlbackGrouper(ctx, p, a) {
   ctx.save();
   ctx.translate(-44, 0);
-  ctx.rotate(a.tail * 0.7);
+  ctx.rotate(a.tail * 0.7); growTail(ctx);
   ctx.fillStyle = p.fin;
   ctx.beginPath();
   ctx.moveTo(4, 0);
@@ -405,17 +428,21 @@ function pearlbackGrouper(ctx, p, a) {
   ctx.restore();
 
   ctx.fillStyle = p.fin;
+  standing(ctx, -22, () => {
   ctx.beginPath();
   ctx.moveTo(26, -26);
   ctx.bezierCurveTo(10, -42 + Math.sin(a.fin) * 2, -30, -40, -40, -18);
   ctx.lineTo(-24, -20);
   ctx.closePath();
   ctx.fill();
+  });
+  standing(ctx, 24, () => {
   ctx.beginPath();
   ctx.moveTo(-8, 26);
   ctx.quadraticCurveTo(-22, 38, -34, 20);
   ctx.closePath();
   ctx.fill();
+  });
 
   const body = () => {
     ctx.beginPath();
@@ -441,7 +468,7 @@ function pearlbackGrouper(ctx, p, a) {
   fillEll(ctx, p.lip, 49, 9, 7, 4);
   ctx.save();
   ctx.translate(10, 8);
-  ctx.rotate(0.5 + Math.sin(a.fin * 1.2) * 0.25);
+  ctx.rotate(0.5 + Math.sin(a.fin * 1.2) * 0.25); growFin(ctx);
   fillEll(ctx, p.fin, -9, 0, 12, 6);
   ctx.restore();
   eye(ctx, 30, -10, 8.5, a.blink, a.sad, p.body);
@@ -458,7 +485,7 @@ function leafyDrifter(ctx, p, a) {
   const leaf = (x, y, ang, len, color) => {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(ang + Math.sin(a.t * 1.6 + x + y) * 0.15);
+    ctx.rotate(ang + Math.sin(a.t * 1.6 + x + y) * 0.15); growFin(ctx);
     fillEll(ctx, color, -len / 2, 0, len / 2, len * 0.22);
     ctx.restore();
   };
@@ -474,12 +501,16 @@ function leafyDrifter(ctx, p, a) {
   leaf(6, -6, 0.2, 20, p.leaf);
 
   // body tube
+  const tube = () => {
+    ctx.beginPath();
+    for (let i = 0; i < spine.length; i++) ctx.lineTo(spine[i][0] + widths[i], spine[i][1]);
+    for (let i = spine.length - 1; i >= 0; i--) ctx.lineTo(spine[i][0] - widths[i] * 0.6, spine[i][1]);
+    ctx.closePath();
+  };
+  tube();
   ctx.fillStyle = p.body;
-  ctx.beginPath();
-  for (let i = 0; i < spine.length; i++) ctx.lineTo(spine[i][0] + widths[i], spine[i][1]);
-  for (let i = spine.length - 1; i >= 0; i--) ctx.lineTo(spine[i][0] - widths[i] * 0.6, spine[i][1]);
-  ctx.closePath();
   ctx.fill();
+  clipped(ctx, tube, () => {});
   ctx.strokeStyle = p.ring;
   ctx.lineWidth = 2;
   for (let i = 1; i < 7; i++) {
@@ -490,6 +521,7 @@ function leafyDrifter(ctx, p, a) {
     ctx.stroke();
   }
   // head + snout
+  ctx.fillStyle = p.body;
   fillEll(ctx, p.body, 10, -42, 13, 10.5, -0.25);
   ctx.beginPath();
   ctx.moveTo(18, -48);
@@ -501,7 +533,7 @@ function leafyDrifter(ctx, p, a) {
   // fluttering little back fin
   ctx.save();
   ctx.translate(-10, 2);
-  ctx.rotate(Math.sin(a.fin * 4) * 0.35);
+  ctx.rotate(Math.sin(a.fin * 4) * 0.35); growFin(ctx);
   fillEll(ctx, p.fin, -6, 0, 7, 3.5);
   ctx.restore();
   eye(ctx, 13, -44, 6, a.blink, a.sad, p.body);
@@ -539,6 +571,7 @@ function starlightRay(ctx, p, a) {
   ctx.save();
   body();
   ctx.clip();
+  shadeHere(ctx);
   fillEll(ctx, p.top, -2, -26, 36, 14);
   // constellation dots that twinkle
   const stars = [[-4, -30], [6, -18], [-14, -16], [12, -8], [-20, -6], [-6, -40], [2, -8]];
@@ -573,7 +606,7 @@ function crystalFinling(ctx, p, a) {
 
   ctx.save();
   ctx.translate(-32, 0);
-  ctx.rotate(a.tail);
+  ctx.rotate(a.tail); growTail(ctx);
   ctx.fillStyle = p.fin;
   ctx.strokeStyle = p.edge;
   ctx.lineWidth = 1.5;
@@ -589,6 +622,7 @@ function crystalFinling(ctx, p, a) {
   ctx.fillStyle = p.fin;
   ctx.strokeStyle = p.edge;
   ctx.lineWidth = 1.5;
+  standing(ctx, -17, () => {
   ctx.beginPath();
   ctx.moveTo(10, -18);
   ctx.quadraticCurveTo(-6, -40 + Math.sin(a.fin) * 2, -22, -30);
@@ -596,6 +630,7 @@ function crystalFinling(ctx, p, a) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  });
 
   const body = () => ell(ctx, 0, 0, 36, 20);
   body();

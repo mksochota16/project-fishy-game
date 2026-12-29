@@ -48,12 +48,15 @@ const POWER_TIME = { magnet: 8, turtle: 5, decoy: 8 };
 const POWER_TEXT = { magnet: 'Coin magnet!', turtle: 'Turtle ride!', decoy: 'Go get it, shark!' };
 const DASH_TIME = 0.45, DASH_WAIT = 1;
 const FLIP_COINS = 3;
+// full walls: extra clear water before one, where its arrow shows, where the dash is
+// ready again whatever came before, and how close a running dash carries on until it is through
+const WALL_ROOM = 0.5, WALL_SIGN = 1000, WALL_READY = 700, WALL_HOLD = 500;
 
 export class SharkEscape extends Adventure {
   static id = 'shark';
   static title = 'Shark escape';
   static blurb = 'Race through the open sea with a shark on your tail. Can you reach the safe cave?';
-  static howTo = 'Swipe up or down to change lanes. Swipe right to dash through things with a golden ring, and left to brake. When a red "!" shows, the shark is about to lunge along that lane: get out! A wind-up fish keeps the shark busy for a while. Reach the cave at 600 m to open the deep route. You keep the coins you pick up.';
+  static howTo = 'Swipe up or down to change lanes. Swipe right to dash through things with a golden ring, and left to brake. When all three lanes are blocked, follow the "Dash!" arrow: your dash is always ready there. When a red "!" shows, the shark is about to lunge along that lane: get out! A wind-up fish keeps the shark busy for a while. Reach the cave at 600 m to open the deep route. You keep the coins you pick up.';
   static statHint = 'Speed pulls away from the shark, agility changes lanes faster, stamina gives extra hearts.';
   static unlockLevel = 8;
 
@@ -124,7 +127,7 @@ export class SharkEscape extends Adventure {
   /** Lay the track a screen or so ahead. */
   fill() {
     while (this.nextAt < this.pos + this.worldW + 500) {
-      const at = this.nextAt;
+      let at = this.nextAt;
       const zone = this.zones.find((z) => at > z.at - 260 && at < z.at + z.len);
       if (zone) {
         this.nextAt = zone.at + zone.len + (zone.kind === 'leap' ? 750 : 60); // a leap needs time to look around after landing
@@ -133,11 +136,13 @@ export class SharkEscape extends Adventure {
       }
       const hard = clamp(at / (CAVE_M * PX_PER_M), 0, 1);
       const place = this.places[Math.min(this.places.length - 1, Math.floor(at / (PLACE_M * PX_PER_M)))];
-      const row = makeRow(PLACES[place], this.prevRow, hard);
+      const step = 660 - 160 * hard, late = at + step * WALL_ROOM;
+      // no wall where the extra room would push it into a special stretch
+      const row = makeRow(PLACES[place], this.prevRow, hard, !this.zones.some((z) => late > z.at - 260 && late < z.at + z.len));
+      if (row.wall) at = late;
       row.at = at;
       row.blocks.forEach((b) => { b.ph = rand(0, TAU); });
       this.rows.push(row);
-      const step = 660 - 160 * hard;
       // a trail of coins, or now and then a power-up, leads through to the next gap
       if (at > this.nextPower) {
         this.items.push({ kind: pick(['magnet', 'shield', 'turtle', 'decoy']), at: at + step / 2, y: LANE_Y[row.path] });
@@ -146,8 +151,13 @@ export class SharkEscape extends Adventure {
         for (let i = 0; i < 4; i++) this.items.push({ kind: 'coin', at: at + step * 0.26 + i * 72, y: LANE_Y[row.path] });
       }
       this.prevRow = row;
-      this.nextAt += step;
+      this.nextAt = at + step;
     }
+  }
+
+  /** The full wall coming up within `px`, or undefined. It counts until the fish is all the way through. */
+  wallAhead(px) {
+    return this.rows.find((r) => r.wall && !r.blocks.some((b) => b.breakable && b.gone) && r.at - this.pos > -90 && r.at - this.pos < px);
   }
 
   // ---------- controls ----------
@@ -205,8 +215,9 @@ export class SharkEscape extends Adventure {
     this.pos += v * dt;
 
     this.inv = Math.max(0, this.inv - dt);
+    if (this.dash <= dt && this.dash > 0 && this.wallAhead(WALL_HOLD)) this.dash = dt * 1.01;
     this.dash = Math.max(0, this.dash - dt);
-    this.dashWait = Math.max(0, this.dashWait - dt);
+    this.dashWait = this.dash <= 0 && this.wallAhead(WALL_READY) ? 0 : Math.max(0, this.dashWait - dt);
     if (!this.leap) for (const k of Object.keys(this.power)) this.power[k] = Math.max(0, this.power[k] - dt);
     this.gap = Math.min(1, this.gap + (statLerp(this.stats.speed, 0.015, 0.05) + (this.power.decoy > 0 ? 0.3 : 0)) * dt);
     if (this.brake > 0) { this.brake -= dt; this.gap -= 0.16 * dt; }
@@ -232,6 +243,7 @@ export class SharkEscape extends Adventure {
     const place = PLACES[this.places[Math.min(this.places.length - 1, Math.floor(m / PLACE_M))]].name;
     this.run.places = Math.min(this.places.length, 1 + Math.floor(m / PLACE_M));
     this.hint = m < 12 ? 'Swipe up or down to change lanes' : `${place} · ${this.goal - m} m to the cave`;
+    if (this.run.walls < 2 && !this.leap && this.wallAhead(WALL_SIGN)) this.hint = 'All lanes blocked: swipe right to dash through the golden ring!';
     this.checkMissions();
     if (this.pos >= this.goal * PX_PER_M) {
       this.home = 0.001;
@@ -432,6 +444,7 @@ export class SharkEscape extends Adventure {
       const x = this.screenX(r.at);
       if (x < W + 150) for (const b of r.blocks) if (!b.gone) drawObstacle(ctx, b.kind, x, this.blockY(b, t), t + b.ph, b.breakable);
     }
+    if (!this.leap && !this.home) this.drawWallSign(ctx, t);
     for (const it of this.items) {
       const x = this.screenX(it.at);
       if (x > W + 60) continue;
@@ -462,6 +475,24 @@ export class SharkEscape extends Adventure {
       ctx.fillStyle = `rgba(255,70,70,${0.2 + Math.sin(t * 16) * 0.08})`;
       for (const q of this.lunge.lanes) ctx.fillRect(0, LANE_Y[q] - 82, W, 164);
     }
+  }
+
+  /** A glowing arrow in the lane where a full wall can be broken. */
+  drawWallSign(ctx, t) {
+    const r = this.wallAhead(WALL_SIGN);
+    if (!r) return;
+    const y = LANE_Y[r.path], x = this.screenX(r.at) - 190, near = clamp((WALL_SIGN - (r.at - this.pos)) / 200, 0, 1);
+    ctx.save();
+    ctx.globalAlpha *= near * clamp((r.at - this.pos - 150) / 120, 0, 1);
+    ctx.fillStyle = `rgba(255,214,74,${0.26 + Math.sin(t * 9) * 0.08})`;
+    ctx.fillRect(x - 330, y - 78, 440, 156);
+    ctx.translate(x + Math.sin(t * 9) * 8, y);
+    ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#7a4a00'; ctx.lineWidth = 6; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-150, -34); ctx.lineTo(30, -34); ctx.lineTo(30, -62); ctx.lineTo(92, 0); ctx.lineTo(30, 62); ctx.lineTo(30, 34); ctx.lineTo(-150, 34); ctx.closePath();
+    ctx.stroke(); ctx.fill();
+    ctx.fillStyle = '#5a3600'; ctx.font = '800 46px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Dash!', -48, 2);
+    ctx.restore();
   }
 
   drawChaser(ctx, t, fx) {

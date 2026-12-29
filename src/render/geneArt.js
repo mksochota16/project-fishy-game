@@ -1,14 +1,16 @@
 /**
- * Draws a fish with its own inherited looks: shifted colours, body shape and
- * markings. Every place that draws a real fish goes through paintFish().
+ * Draws a fish with its own inherited looks: shifted colours, eye, fin and
+ * tail size, body shape and soft body shading. Every place that draws a real
+ * fish goes through paintFish().
  *
- * Markings must stay on the body and off the eye for every species, so each
- * species is drawn once into a small hidden canvas and measured.
+ * The shading is painted by the fish art itself (fishKit.js: clipped), right
+ * on the plain body: cut to its outline and under the pattern, side fin and
+ * eye. It is always a softly fading shade of the fish's own colour.
  */
-import { TAU } from '../core/util.js';
+import { mixHex } from '../core/util.js';
 import { FISH_ART, FISH_BOUNDS, paletteFor, shiftHex } from './fishArt.js';
-import { setEyeLog, eyeScaleNow, setEyeScale } from './fishKit.js';
-import { traits, seeded, TINTS } from '../sim/genes.js';
+import { eyeScaleNow, setEyeScale, setLook } from './fishKit.js';
+import { traits, TINTS } from '../sim/genes.js';
 
 const cache = new Map();
 const FINS = /fin|tail|spike|stripe|dots?$|spot|crest|frill|ray|ribbon|mane|horn|antenna|lure/i;
@@ -17,99 +19,88 @@ const step = (v, s) => Math.round(v / s) * s;
 /** Palette and cache key for a fish: species, morph, shiny and its own colour genes. */
 export function fishPalette(sp, f, morph = 0) {
   const m = f?.morph || morph || 0, shiny = !!f?.shiny, T = traits(f);
-  const hue = step(T.hue, 4), fin = step(T.fin, 8), light = step(T.light, 3);
-  const key = `${sp.art}|${sp.palette || ''}|${m}|${shiny ? 1 : 0}|${hue}|${fin}|${light}`;
+  const hue = step(T.hue, 4), fin = step(T.fin, 6), light = step(T.light, 3), belly = step(T.belly, 7);
+  const key = `${sp.art}|${sp.palette || ''}|${m}|${shiny ? 1 : 0}|${hue}|${fin}|${light}|${belly}`;
   const base = paletteFor(sp, m, shiny);
-  if (!base || (!hue && !fin && !light)) return { pal: base, key };
+  if (!base || (!hue && !fin && !light && !belly)) return { pal: base, key };
   let pal = cache.get(key);
   if (!pal) {
     if (cache.size > 600) cache.clear();
     pal = {};
-    for (const [k, v] of Object.entries(base)) pal[k] = typeof v === 'string' && v[0] === '#' && v.length === 7 ? shiftHex(v, FINS.test(k) ? fin : hue, light / 100) : v;
+    for (const [k, v] of Object.entries(base)) {
+      const turn = FINS.test(k) ? fin : k === 'belly' ? hue + belly : hue;
+      pal[k] = typeof v === 'string' && v[0] === '#' && v.length === 7 ? shiftHex(v, turn, light / 100) : v;
+    }
     cache.set(key, pal);
   }
   return { pal, key };
 }
 
-// ---------- where markings can go ----------
+// ---------- body shading ----------
 
-const spots = new Map();
-const N = 160;             // hidden canvas size; one pixel is about one art unit
-/** Safe places on a species' body: { dots: [[x, y, r]], bars: [[x, top, bottom]], back }. */
-function bodyMap(sp, opaque = 235) {
-  let out = spots.get(sp.art);
-  if (out && opaque === 235) return out;
-  out = { dots: [], bars: [] };
-  spots.set(sp.art, out);
-  const c = document.createElement('canvas'); c.width = c.height = N;
-  const g = c.getContext('2d', { willReadFrequently: true }), eyes = [], keep = eyeScaleNow();
-  g.translate(N / 2, N / 2);
-  // the eye is measured at its young, larger size so it stays clear at every age
-  setEyeScale(1.45);
-  setEyeLog((ctx, x, y, r) => { const m = ctx.getTransform(); eyes.push([m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, r]); });
-  // two tail and fin positions: only what is covered in both counts as body
-  const solid = new Uint8Array(N * N).fill(1);
-  for (const [tail, fin] of [[0.32, 1.5], [-0.32, 4.6]]) {
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, N, N); g.restore();
-    g.save(); FISH_ART[sp.art](g, paletteFor(sp, 0, false), { tail, fin, phase: fin, blink: 0, t: 0.1, sad: 0, puff: 0, happy: true }); g.restore();
-    const px = g.getImageData(0, 0, N, N).data;
-    for (let i = 0; i < N * N; i++) if (px[i * 4 + 3] < opaque) solid[i] = 0;
+/** Body of each drawing: left, top, right, bottom, where the face starts, and 1 for fish that swim upright. */
+export const BODY = {
+  sunnyDotfish: [-38, -31, 38, 31, 4], bubblePuff: [-34, -34, 34, 34, 0], stripeDart: [-46, -18, 56, 17, 26], cherryGuppy: [-19, -16, 35, 16, 13],
+  ribbonEel: [-80, -14, 68, 14, 46], moonDisc: [-34, -42, 34, 42, 4], lanternTetra: [-28, -13, 34, 12, 12], fanfinBetta: [-26, -14, 34, 14, 13],
+  spottedBoxfish: [-34, -24, 36, 22, 7], zebraGlider: [-44, -24, 44, 24, 18], pearlbackGrouper: [-46, -30, 52, 29, 20], leafyDrifter: [-14, -36, 12, 50, -34, 1],
+  starlightRay: [-34, -48, 30, 0, 18], crystalFinling: [-36, -20, 36, 20, 11], pebbleGoby: [-36, -18, 38, 17, 8], mintMolly: [-36, -23, 36, 23, 10],
+  emberWrasse: [-46, -16, 48, 14, 14], tigerBarb: [-32, -28, 38, 25, 11], pufferPom: [-30, -26, 30, 26, 3], curlySeahorse: [-16, -30, 11, 26, -30, 1],
+  glassAngel: [-22, -32, 32, 32, 10], jellyBell: [-36, -34, 36, 8, -14, 1], flutterfin: [-28, -29, 32, 29, 12], paddleTurtle: [-34, -28, 32, 8, 30],
+  sapphireTang: [-36, -25, 36, 25, 13], thornyLionet: [-36, -18, 40, 18, 15], lanternAngler: [-34, -30, 34, 30, 3], speckledMoray: [-100, -18, 52, 18, 30],
+  paintboxDragonet: [-34, -18, 38, 17, 13], hammerPup: [-44, -14, 34, 13, 26], giantSunfloat: [-36, -38, 42, 38, 17], velvetManta: [-34, -13, 38, 11, 19],
+};
+const luma = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
+const shades = new Map();
+/** The shade for a body colour: { rgb, a } with the strongest opacity. */
+function shadeOf(body, mark, tint) {
+  const base = /^#[0-9a-f]{6}$/i.test(body || '') ? body : '#cfeef8', key = `${base}|${mark}|${tint}`;
+  let out = shades.get(key);
+  if (!out) {
+    if (shades.size > 600) shades.clear();
+    const l = luma(base), turn = TINTS[tint] || 0;
+    // very pale fish get slightly darker stripes, everything else lighter ones
+    const dark = mark === 'back' || (mark === 'tail' ? l > 0.45 : mark === 'stripes' && l > 0.82);
+    // darker and lighter keep the colour's strength, so no fish turns grey or muddy
+    const turned = shiftHex(base, mark === 'tail' ? turn * 0.8 || 14 : turn, dark ? -0.15 : 0.16);
+    const c = dark ? (l > 0.82 ? mixHex(base, '#5a7fb0', 0.4) : turned) : mixHex(turned, '#ffffff', mark === 'tail' ? 0.12 : mark === 'belly' ? 0.45 : 0.32), n = parseInt(c.slice(1), 16);
+    out = { rgb: `${n >> 16},${(n >> 8) & 255},${n & 255}`, a: { belly: 0.85, back: 0.8, tail: 0.8, stripes: dark ? 0.55 : 0.65 }[mark] };
+    shades.set(key, out);
   }
-  setEyeLog(null); setEyeScale(keep);
-  // distance to the edge of the body (two passes)
-  const d = new Float32Array(N * N);
-  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (solid[i]) d[i] = Math.min(d[i - 1] + 1, d[i - N] + 1, d[i - N - 1] + 1.41, d[i - N + 1] + 1.41); }
-  for (let y = N - 2; y > 0; y--) for (let x = N - 2; x > 0; x--) { const i = y * N + x; if (solid[i]) d[i] = Math.min(d[i], d[i + 1] + 1, d[i + N] + 1, d[i + N + 1] + 1.41, d[i + N - 1] + 1.41); }
-  for (const [ex, ey, r] of eyes) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) d[y * N + x] = Math.min(d[y * N + x], Math.max(0, Math.hypot(x - ex, y - ey) - r - 2));
-  // the face stays plain: nothing in front of the eye
-  const front = eyes.length ? Math.max(...eyes.map((e) => e[0] - e[2])) : N;
-  const depth = (x, y) => (x < front ? d[y * N + x] : 0);
-  const r = seeded(sp.art), used = [];
-  for (let n = 0; n < 900 && used.length < 14; n++) {
-    const x = 4 + Math.floor(r() * (N - 8)), y = 4 + Math.floor(r() * (N - 8)), k = depth(x, y);
-    if (k < 4.5) continue;
-    const rad = Math.min(k - 1.5, 3.2 + r() * 3.4);
-    if (used.some(([a, b, q]) => Math.hypot(a - x, b - y) < q + rad + 3)) continue;
-    used.push([x, y, rad]); out.dots.push([x - N / 2, y - N / 2, rad]);
-  }
-  // stripes: straight runs through the thickest part of the body
-  let left = N, right = 0, deep = 0;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (depth(x, y) > 5) { left = Math.min(left, x); right = Math.max(right, x); deep = Math.max(deep, depth(x, y)); }
-  const count = Math.max(2, Math.min(4, Math.round((right - left) / 14)));
-  for (let i = 0; i < count && right > left; i++) {
-    const x = Math.round(left + (right - left) * (i + 0.5) / count);
-    let best = [0, 0], from = -1;
-    for (let y = 0; y <= N; y++) { const ok = y < N && depth(x, y) > 4; if (ok && from < 0) from = y; if (!ok && from >= 0) { if (y - from > best[1] - best[0]) best = [from, y]; from = -1; } }
-    if (best[1] - best[0] > 5) out.bars.push([x - N / 2, best[0] - N / 2, best[1] - N / 2]);
-  }
-  if (out.dots.length < 2 && opaque === 235) return bodyMap(sp, 110); // see-through fish
   return out;
 }
 
-function drawMarks(ctx, sp, T, fade) {
-  const map = bodyMap(sp);
-  ctx.save();
-  ctx.globalAlpha *= (T.mark === 'freckles' ? 0.8 : 0.62) * fade;
-  ctx.fillStyle = ctx.strokeStyle = TINTS[T.tint][1];
-  if (T.mark === 'stripes') {
-    ctx.lineCap = 'round'; ctx.lineWidth = 5;
-    for (const [x, y0, y1] of map.bars) { ctx.beginPath(); ctx.moveTo(x, y0 + 1); ctx.quadraticCurveTo(x - 3, (y0 + y1) / 2, x, y1 - 1); ctx.stroke(); }
-  } else if (T.mark === 'patch') {
-    // the biggest dots nearest the back, run together
-    for (const [x, y, r] of [...map.dots].sort((a, b) => a[1] - b[1]).slice(0, 4)) { ctx.beginPath(); ctx.ellipse(x, y, r * 1.25, r, 0, 0, TAU); ctx.fill(); }
-  } else {
-    const small = T.mark === 'freckles';
-    for (const [x, y, r] of small ? map.dots : map.dots.slice(0, 8)) { ctx.beginPath(); ctx.arc(x, y, small ? Math.min(2, r * 0.45) : r, 0, TAU); ctx.fill(); }
+function shade(ctx, art, pal, T, fade) {
+  const box = BODY[art];
+  if (!box) return;
+  const [x0, y0, x1, y1, face, upright] = box, w = x1 - x0, h = y1 - y0;
+  const { rgb, a } = shadeOf(pal.body || pal.bell || pal.shell || pal.top, T.mark, T.tint);
+  const col = (k) => `rgba(${rgb},${(a * fade * k).toFixed(3)})`;
+  if (T.mark === 'belly' || T.mark === 'back') {
+    // a wide soft glow along the edge that fades towards the face
+    const top = T.mark === 'back', cx = upright ? (top ? x0 : x1) : x0 + w * 0.42, cy = upright ? (y0 + y1) / 2 : top ? y0 : y1;
+    ctx.translate(cx, cy); ctx.scale(upright ? w * 0.75 : w * 0.62, upright ? h * 0.62 : h * 0.62);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, col(1)); g.addColorStop(0.45, col(0.72)); g.addColorStop(1, col(0));
+    ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2);
+    return;
   }
-  ctx.restore();
+  // along the body, from the tail to where the face starts
+  const from = upright ? y1 : x0, to = T.mark === 'tail' ? from + (face - from) * 0.95 : face, slant = upright ? 0 : (to - from) * 0.05;
+  const g = upright ? ctx.createLinearGradient(0, from, 0, to) : ctx.createLinearGradient(from, slant, to, -slant);
+  if (T.mark === 'tail') { g.addColorStop(0, col(1)); g.addColorStop(0.3, col(0.8)); g.addColorStop(1, col(0)); } else {
+    const n = Math.max(2, Math.min(5, Math.round(Math.abs(to - from) / 15)));
+    for (let i = 0; i < n; i++) { const m = (i + 0.5) / n, q = 0.36 / n; g.addColorStop(m - q, col(0)); g.addColorStop(m - q * 0.35, col(1)); g.addColorStop(m + q * 0.35, col(1)); g.addColorStop(m + q, col(0)); }
+  }
+  ctx.fillStyle = g;
+  if (upright) ctx.fillRect(x0 - 8, to, w + 16, from - to + 8); else ctx.fillRect(x0 - 8, y0 - 8, to - x0 + 8, h + 16);
 }
 
-/** Draw a fish's art with its shape and markings. The caller has set position, scale and palette. */
+/** Draw a fish's art with its own looks. The caller has set position, scale and palette. */
 export function paintFish(ctx, sp, pal, anim, f, fade = 1) {
-  const art = FISH_ART[sp.art], T = traits(f);
+  const art = FISH_ART[sp.art], T = traits(f), eyes = eyeScaleNow();
   if (T.shape) ctx.scale(1 + T.shape / 100, 1 - T.shape / 100);
-  if (anim.puff && T.mark !== 'none') fade *= 1 - 0.3 * anim.puff;
-  art(ctx, pal, anim);
-  if (T.mark !== 'none') drawMarks(ctx, sp, T, fade);
+  if (T.eye) setEyeScale(eyes * (1 + T.eye / 100));
+  setLook(1 + T.finSize / 100, 1 + T.tailSize / 100, T.mark === 'none' ? null : (c) => shade(c, sp.art, pal, T, fade));
+  try { art(ctx, pal, anim); } finally { setLook(); setEyeScale(eyes); }
 }
-export { FISH_BOUNDS, bodyMap };
+export { FISH_BOUNDS };

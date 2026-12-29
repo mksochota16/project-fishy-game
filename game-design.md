@@ -417,3 +417,11 @@ Eight new activities, all available from level 1 (existing unlock levels are unc
 
 ### Saves
 - New optional fields: `genes` on fish and eggs, `medals`, `loot`, `gp.cups2`, and `decoy` in the abyss gear. The save version stays 3.
+
+## Natural looks and fair walls (December 2026, v26)
+**This section overrides the v25 notes above where they differ.** The plan is in `docs/v26-plan.md`.
+- **No dots:** freckles, spots and patches are gone as inherited looks, because they read as a rash. Spots on a fish's skin that are not part of its species only ever mean illness.
+- **What differs instead:** eye size (up to 15%), fin and tail size (up to 25% each), a slight turn of the body, fin and belly colours, and soft body shading: pale belly, dark back, two-tone body or soft stripes. Shading is always a shade of the fish's own colour, fades out softly and lies under the species' pattern.
+- The new looks are inherited and mutate like the others. Stats are unchanged. Fish from v25 keep stats and family; new genes come from their id. New genes are only ever added at the end of the list in `src/sim/genes.js`.
+- The fish panel names the shading and the clearest other looks, five at most.
+- **Shark escape walls:** all three lanes can be blocked, with one golden ring to dash through. The dash is always ready when a wall comes near, there is 50% more room before it, and a "Dash!" arrow shows the lane.
