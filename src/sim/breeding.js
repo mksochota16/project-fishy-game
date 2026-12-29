@@ -10,6 +10,7 @@
  * Offspring: usually the parents' species; small chance of a rare shiny
  * colour variant; looks and stats are inherited from both (genes.js); certain pairs can hatch a breeding-only legendary.
  */
+import { nextGen, relative } from './family.js';
 import { babyEaters, nameList } from './company.js';
 import { UNHAPPY, VERY_HAPPY } from './happiness.js';
 import { rand, randInt, chance } from '../core/rng.js';
@@ -145,7 +146,6 @@ export function fixCooldowns(state, now = Date.now()) {
 }
 
 /** A fish by id in any tank. */
-const anyFish = (st, id) => st.fish.find((f) => f.id === id) || (st.tanks || []).flatMap((t) => t.fish || []).find((f) => f.id === id);
 
 /** Likely stats of the babies of two fish: { speed: [low, high], … }. Mixed pairs use the average of both species. */
 export function babyForecast(a, b) {
@@ -298,7 +298,7 @@ export class BreedingSystem {
         special: !!child.special,
         parentSpecies: a.speciesId,
         parents: [a.id, b.id],
-        genes: child.genes, kin: [a.name, b.name],
+        genes: child.genes, kin: [a.name, b.name], gen: nextGen(a, b),
         xf: (baseX + (i - (n - 1) / 2) * 26 + rand(-6, 6)) / worldW,
         y: SAND_Y + rand(10, 34),
         progress: rand(0, 0.05),
@@ -309,7 +309,7 @@ export class BreedingSystem {
       // the secret: one glimmering egg that always hatches into Bella
       st.eggs.push({
         id: newId(), speciesId: 'bella', morph: 0, shiny: false, special: true,
-        parentSpecies: a.speciesId, parents: [a.id, b.id], kin: [a.name, b.name],
+        parentSpecies: a.speciesId, parents: [a.id, b.id], kin: [a.name, b.name], gen: nextGen(a, b),
         xf: Math.min(0.97, (baseX + ((n + 1) / 2) * 26) / worldW), y: SAND_Y + rand(10, 34),
         progress: 0, hatchMin: SPECIES_BY_ID.bella.hatchMin,
       });
@@ -372,7 +372,7 @@ export class BreedingSystem {
     const game = this.game, st = game.state;
     st.eggs.splice(st.eggs.indexOf(e), 1);
     const x = e.xf * game.renderer.worldW;
-    const f = game.spawn(e.speciesId, { growth: 0, hunger: 25, morph: e.morph || 0, shiny: !!e.shiny, parents: e.parents, genes: e.genes, kin: e.kin });
+    const f = game.spawn(e.speciesId, { growth: 0, hunger: 25, morph: e.morph || 0, shiny: !!e.shiny, parents: e.parents, genes: e.genes, kin: e.kin, gen: e.gen });
     if (wrongHome(f, st)) f.grace = GRACE_BABY; // time to find it a better tank
     f.m.x = x;
     f.m.y = e.y - 30;
@@ -388,7 +388,7 @@ export class BreedingSystem {
     } else {
       game.toasts.show(`A baby ${sp.name} hatched! Meet ${f.name}.`, { icon: 'sprout', tone: 'good' });
     }
-    const [p, q] = (e.parents || []).map((id) => anyFish(st, id)), note = birthNote(f, p, q);
+    const [p, q] = (e.parents || []).map((id) => relative(st, id)?.fish), note = birthNote(f, p, q);
     if (note) setTimeout(() => game.toasts.show(note, { icon: 'sparkle', tone: 'good', ms: 6000 }), 900);
     st.stats.hatched++;
     if (e.shiny) {

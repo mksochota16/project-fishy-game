@@ -184,6 +184,23 @@ export function joinRisks(state, who, i) {
   return out;
 }
 
+/** The same for a whole group moving to tank `i` together: one sentence per problem. */
+export function groupRisks(state, group, i) {
+  const list = fishIn(state, i).filter((f) => !group.includes(f)), all = [...list, ...group], env = envIn(state, i), out = [];
+  const together = (a, b) => group.includes(a) || group.includes(b), kinds = (fish) => [...new Set(fish.map((f) => f.speciesId))].map((id) => fish.filter((f) => f.speciesId === id));
+  for (const [hs, does, end] of [[all.filter((f) => spOf(f).hunts), 'eat', '.'], [all.filter((f) => spOf(f).harms), 'hurt', ', but never kill them.']]) {
+    for (const same of kinds(hs)) {
+      const prey = all.filter((o) => same.some((h) => together(h, o) && (does === 'eat' ? canEat(h, o, all, true) : canHurt(h, o))));
+      if (prey.length) out.push(`${nameList(same)} will ${does} ${nameList(prey)}${end}`);
+    }
+  }
+  const lost = all.filter((f) => wrongHome(f, { fish: all, env }) && (group.includes(f) || !wrongHome(f, { fish: list, env })));
+  for (const same of kinds(lost)) out.push(`${nameList(same)} would slowly die there. ${wrongHome(same[0], { fish: all, env })}.`);
+  const alone = all.filter((f) => spOf(f).wishes === 'alone' && all.length > 1);
+  if (alone.length) out.push(`${nameList(alone)} would rather live alone, but would be in no danger.`);
+  return out;
+}
+
 /** The best other tank with room where nothing goes wrong, or -1. */
 export function betterTank(state, who, not = activeIndex(state)) {
   let best = -1, bestScore = -Infinity;

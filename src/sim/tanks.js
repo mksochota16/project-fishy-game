@@ -110,21 +110,32 @@ export function addTank(state, now = Date.now()) {
   return i;
 }
 
+/** The fish of tank `i`, on screen or not. */
+export const fishOfTank = (state, i) => (i === activeIndex(state) ? state.fish : state.tanks?.[i]?.fish || []);
+
+/** Which tank a fish lives in, or -1. */
+export function tankOfFish(state, f) {
+  for (let i = 0; i < tankCount(state); i++) if (fishOfTank(state, i).includes(f)) return i;
+  return -1;
+}
+
+/** A stored tank seen as if it were on screen. Its lists are the real ones. */
+export const tankView = (state, i) => (i === activeIndex(state) ? state : { ...state, ...Object.fromEntries(TANK_KEYS.map((k) => [k, state.tanks[i][k]])), upgrades: { ...state.upgrades, ...state.tanks[i].upgrades } });
+
 /**
- * Move fish `f` from the on-screen tank to tank `i`. The fish keeps all its
+ * Move fish `f` from the tank it is in to tank `i`. The fish keeps all its
  * stats. Returns an error message, or null on success.
  */
-export function moveFishTo(state, f, i, now = Date.now()) {
-  const a = activeIndex(state);
-  if (i === a) return 'It is already in this tank.';
-  const target = state.tanks?.[i];
-  if (!target) return 'That tank does not exist.';
-  if (tankFull(state, i)) return `${target.name} is full.`;
-  const k = state.fish.indexOf(f);
-  if (k < 0) return 'That fish is not in this tank.';
-  state.fish.splice(k, 1);
+export function moveFishTo(state, f, i) {
+  const from = tankOfFish(state, f);
+  if (from < 0) return 'That fish is not in this tank.';
+  if (i === from) return 'It is already in this tank.';
+  if (!state.tanks?.[i]) return 'That tank does not exist.';
+  if (tankFull(state, i)) return `${state.tanks[i].name} is full.`;
+  const list = fishOfTank(state, from);
+  list.splice(list.indexOf(f), 1);
   delete f.m;
-  target.fish.push(f);
+  fishOfTank(state, i).push(f);
   return null;
 }
 

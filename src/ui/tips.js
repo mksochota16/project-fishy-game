@@ -5,6 +5,7 @@
 const TIPS = {
   play: 'Games cheer your fish up and build friendship. Daily tasks and contests live here too.',
   fishdex: 'Every fish you meet goes in the Fishdex. Tap a card to see how to get it. Rare fish recipes reveal step by step.',
+  fish: 'All your fish in every tank. Sort them, see who needs help, or move and sell several at once.',
   helpers: 'Helpers work while you play: snails clean the glass (you can have three), the crab collects treasures, the octopus plays matchmaker.',
   contests: 'Pick a grown-up fish to enter. Happy, friendly fish do best, and shiny or rare ones shine at the Beauty show.',
   night: "It's night in your lagoon! Most fish doze off near the sand. Night fish glow. You can turn this off in Settings.",
@@ -25,6 +26,7 @@ export class Tips {
     const ev = game.events;
     ev.on('panel:opened', (p) => {
       if (p === game.play) this.show('play');
+      else if (p === game.manager) this.show('fish');
       else if (p === game.fishdex) this.show('fishdex');
     });
     ev.on('shop:tab', (id) => { if (id === 'helpers') this.show('helpers'); });

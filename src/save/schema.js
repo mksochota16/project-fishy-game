@@ -27,6 +27,7 @@ import { SAND_Y } from '../render/background.js';
 import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
 import { defaultTankName } from '../sim/tanks.js';
 import { GRACE_LONG } from '../sim/company.js';
+import { normalizeFamily, normalizeRecords, syncFamily } from '../sim/family.js';
 
 export const SAVE_FORMAT = 'fishy-lagoon-save';
 export const SAVE_VERSION = 3;
@@ -34,7 +35,7 @@ export const SAVE_VERSION = 3;
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'morph', 'shiny', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
   'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil',
-  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats', 'bests', 'plays', 'origin', 'genes', 'kin', 'grace'];
+  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats', 'bests', 'plays', 'origin', 'genes', 'kin', 'grace', 'gen'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
 export function newGameState(now = Date.now()) {
@@ -82,6 +83,8 @@ export function newGameState(now = Date.now()) {
     dinerDay: 1,
     medals: [],
     contests: {},
+    family: {},
+    records: {},
     colorPotion: 0,
     spaAt: 0,
     shinies: [],
@@ -207,6 +210,7 @@ function normalizeTank(data, warnings) {
       parents: Array.isArray(f.parents) ? f.parents.slice(0, 2) : null,
       genes: normalizeGenes(f.genes, f.speciesId, typeof f.id === 'string' ? f.id : d.id),
       kin: normalizeKin(f.kin),
+      gen: Math.floor(num(f.gen, f.kin ? 1 : 0, 0, 9999)),
       boostUntil: num(f.boostUntil, 0, 0),
       loveUntil: num(f.loveUntil, 0, 0),
       growUntil: num(f.growUntil, 0, 0),
@@ -254,6 +258,7 @@ function normalizeTank(data, warnings) {
         parents: Array.isArray(e.parents) ? e.parents.slice(0, 2) : [],
         genes: normalizeGenes(e.genes, e.speciesId, typeof e.id === 'string' ? e.id : 'egg'),
         kin: normalizeKin(e.kin),
+        gen: Math.floor(num(e.gen, 1, 0, 9999)),
         xf: num(e.xf, 0.5, 0, 1),
         y: num(e.y, SAND_Y + 20, SAND_Y, 900),
         progress: num(e.progress, 0, 0, 1),
@@ -388,6 +393,8 @@ export function normalize(data) {
     dinerDay: normalizeDay(data.dinerDay),
     medals: normalizeMedals(data.medals),
     contests: normalizeContests(data.contests),
+    family: normalizeFamily(data.family),
+    records: normalizeRecords(data.records),
     colorPotion: Math.floor(num(data.colorPotion, 0, 0, 99)),
     spaAt: num(data.spaAt, 0, 0),
     themesOwned: Array.from(new Set(['lagoon', ...(Array.isArray(data.themesOwned) ? data.themesOwned : [])]))
@@ -414,6 +421,7 @@ export function normalize(data) {
     if (old.length) state.flags.needsNews = true;
   }
   for (const f of allFishOf(state)) if (!state.discovered.includes(f.speciesId)) state.discovered.push(f.speciesId);
+  syncFamily(state);
   rebuildDex(state); // fills in records for saves from before the Fishdex
   return { state, warnings };
 }

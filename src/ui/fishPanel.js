@@ -20,6 +20,7 @@ import { fishSaleValue, TREASURES } from '../data/economy.js';
 import { canProduce } from '../sim/treasures.js';
 import { homeLines } from '../sim/company.js';
 import { moveWithCare } from './homeDialog.js';
+import { openFamilyTree } from './familyTree.js';
 import { confirmDialog, detailsList, choiceDialog } from './dialogs.js';
 import { breedStatus, partnerReport } from '../sim/breeding.js';
 import { tankCount, activeIndex, tankUsed, tankFishCap } from '../sim/tanks.js';
@@ -84,7 +85,7 @@ export class FishPanel {
         <div class="fp-extra"></div>
       </div>
       <div class="fp-actions">
-        ${['pet', 'pair', 'hoops', 'show', 'treat', 'lesson', 'gift', 'move', 'sell'].map((id) => `<button class="fp-act fp-${id}"></button>`).join('')}
+        ${['pet', 'pair', 'hoops', 'show', 'treat', 'lesson', 'gift', 'tree', 'move', 'sell'].map((id) => `<button class="fp-act fp-${id}"></button>`).join('')}
       </div>`;
     document.body.appendChild(this.el);
     this.$ = (sel) => this.el.querySelector(sel);
@@ -92,6 +93,7 @@ export class FishPanel {
     this.$('.panel-close').addEventListener('click', () => this.close());
     this.$('.fp-rename').addEventListener('click', () => this.rename());
     this.$('.fp-sell').addEventListener('click', () => this.sell());
+    this.$('.fp-tree').addEventListener('click', () => { if (this.fish) openFamilyTree(this.game, this.fish.id); });
     this.$('.fp-move').addEventListener('click', () => this.move());
     this.$('.fp-pet').addEventListener('click', () => { if (this.fish) { this.game.wellbeing.pet(this.fish); this.refresh(); } });
     this.$('.fp-treat').addEventListener('click', () => { if (this.fish) this.game.hospital.treat(this.fish); this.update?.(); });
@@ -334,6 +336,7 @@ export class FishPanel {
     this.act('treat', { icon: ICONS.medicine, label: 'Medicine', dim: !st.medicine, hidden: !sick });
     this.act('lesson', { icon: ICONS.lesson, label: 'Lesson', sub: priceHtml({ coins: lessonPrice(f) }), dim: !!lessonBlocked(st, f), hidden: lvl < LESSON.level });
     this.act('gift', { icon: ICONS.gift, label: 'Treat', sub: priceHtml({ coins: treatPrice(f) }), dim: !!treatBlocked(st, f), hidden: lvl < TREAT.level });
+    this.act('tree', { icon: ICONS.tree, label: 'Family', hidden: !f.genes });
     this.act('move', { icon: ICONS.tank, label: 'Move', hidden: tankCount(st) < 2 });
     this.act('sell', { icon: ICONS.sell, label: 'Sell', sub: priceHtml(fishSaleValue(f)), hidden: !!speciesOf(f).noSell });
   }

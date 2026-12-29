@@ -119,6 +119,13 @@ import { createMotion, updateMotion } from '../src/sim/behaviour.js';
 import { fishSize, drawSize } from '../src/sim/fish.js';
 import { canProduce } from '../src/sim/treasures.js';
 
+import { syncFamily, treeOf, treeFacts, childrenOf, relative, checkRecords, normalizeFamily, recordOf, GENERATIONS } from '../src/sim/family.js';
+import { bulkLocked, saleNotes, fishRows, FishManager, SORTS, SHOWS } from '../src/ui/fishManager.js';
+import { layoutTree } from '../src/ui/familyTree.js';
+import { groupRisks } from '../src/sim/company.js';
+import { tankOfFish, fishOfTank } from '../src/sim/tanks.js';
+import { Game } from '../src/game.js';
+
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
 const queue = [];
@@ -1923,7 +1930,7 @@ test('fish panel: the buttons stay outside the scrolling part, work, and explain
   p.move = () => did.push('move'); p.sell = () => did.push('sell');
   try {
     p.open(a);
-    assert(shown() === 'pet,pair,hoops,show,lesson,gift,move,sell', shown());
+    assert(shown() === 'pet,pair,hoops,show,lesson,gift,tree,move,sell', shown());
     assert(!p.el.querySelector('.fp-rows button') && p.$('.fp-actions').parentNode === p.el, 'no action scrolls away');
     assert(btn('pair').querySelector('.fp-badge')?.textContent === '1' && document.querySelector('.fp-pair') === btn('pair'), 'partner badge, and the guide finds it');
     btn('show').click(); btn('lesson').click();
@@ -1933,8 +1940,8 @@ test('fish panel: the buttons stay outside the scrolling part, work, and explain
     assert(did.join() === 'pet,pair,hoops,show,move,sell', did.join());
     const coins = st.player.coins; btn('gift').click(); assert(st.player.coins < coins, 'treat bought');
     a.illness = { id: 'finrot', since: 0 }; p.refresh(); btn('treat').click();
-    assert(shown() === 'pet,pair,hoops,treat,lesson,gift,move,sell' && did.at(-1) === 'treat', `sick: ${shown()}`);
-    a.illness = null; st.player.level = 5; st.tanks.length = 1; p.refresh(); assert(shown() === 'pet,pair,hoops,show,sell', `level 5: ${shown()}`);
+    assert(shown() === 'pet,pair,hoops,treat,lesson,gift,tree,move,sell' && did.at(-1) === 'treat', `sick: ${shown()}`);
+    a.illness = null; st.player.level = 5; st.tanks.length = 1; p.refresh(); assert(shown() === 'pet,pair,hoops,show,tree,sell', `level 5: ${shown()}`);
     const bella = Object.assign(createFish('bella', { growth: 1 }), { m: { size: 1 } }); st.fish.push(bella); p.open(bella);
     assert(btn('sell').hidden, 'Bella is not for sale');
   } finally { p.onPanelClosed = null; p.close(); p.el.remove(); }
@@ -2332,6 +2339,129 @@ test('needs: the update message shows once and lists the fish', async () => {
   assert(o && o.querySelectorAll('.home-news li').length === 8 && /2 hours of play/.test(o.textContent), 'shown');
   o.querySelector('.dialog-actions button').click(); await p; document.querySelectorAll('.overlay').forEach((x) => x.remove());
   assert(tellHomeNews(g) === null && !document.querySelector('.overlay'), 'once');
+});
+
+/** Breeds `gens` generations with real eggs. Each generation has a new outside partner. */
+function breedLine(st, gens, id = 'stripe_dart') {
+  const g = fakeGame(st); Object.assign(g, { renderer: { worldW: 1600 }, particles: { spawnBubble() {} }, xp() {} });
+  g.spawn = (sid, o) => { const b = createFish(sid, o); b.m = createMotion(1600, 1); st.fish.push(b); return b; };
+  let a = createFish(id, { growth: 1, sex: 'm', name: 'Gen0' }); st.fish.push(a);
+  const line = [a], mates = [];
+  for (let k = 1; k <= gens; k++) {
+    const b = createFish(id, { growth: 1, sex: a.sex === 'm' ? 'f' : 'm', name: `Mate${k}` }); st.fish.push(b); mates.push(b);
+    BreedingSystem.prototype.layEggs.call({ game: g }, { a, b, meet: { x: 500 } }); syncFamily(st);
+    const e = st.eggs.find((x) => x.speciesId === id) || st.eggs[0]; e.speciesId = id; st.eggs.length = 0; st.eggs.push(e);
+    BreedingSystem.prototype.hatch.call({ game: g }, e);
+    a = st.fish.at(-1); a.growth = 1; a.name = `Gen${k}`; line.push(a);
+  }
+  return { line, mates };
+}
+
+test('family: the tree is right after five generations, and stays right after everyone else is sold and saved', () => {
+  const st = newGameState(); st.fish = []; const { line, mates } = breedLine(st, 6), last = line[6];
+  assert(last.gen === 6 && line.every((f, k) => f.gen === k), 'generation numbers');
+  const check = (state, what) => {
+    let n = treeOf(state, last.id);
+    for (let k = 6; k > 1; k--) {
+      const kid = line[k];
+      assert(n.parents && n.parents.length === 2 && n.parents.map((p) => p.id).join() === kid.parents.join(), `${what}: parents of ${kid.name}`);
+      assert(n.parents.some((p) => p.id === line[k - 1].id && p.name === `Gen${k - 1}`) && n.parents.some((p) => p.id === mates[k - 1].id), `${what}: ${kid.name}`);
+      const me = n.parents.find((p) => p.id === line[k - 1].id); assert(JSON.stringify(geneStats(me.fish)) === JSON.stringify(geneStats(line[k - 1])), `${what}: stats`); n = me;
+    }
+    assert(!n.parents, 'five generations are enough'); assert(treeFacts(treeOf(state, last.id)).known === 10 && treeFacts(treeOf(state, last.id)).deep === GENERATIONS, 'counted');
+  };
+  check(st, 'all alive');
+  assert(childrenOf(st, line[0].id)[0] === line[1], 'children');
+  for (const f of [...line.slice(0, 6), ...mates]) { syncFamily(st); st.fish.splice(st.fish.indexOf(f), 1); }
+  assert(st.fish.length === 1, 'alone'); check(st, 'sold');
+  assert(!relative(st, line[3].id).alive && relative(st, line[3].id).fish.name === 'Gen3', 'gone but known');
+  const back = parseImport(JSON.stringify(serialize(st))).state; check(back, 'saved'); assert(Object.keys(back.family).length === 10, `${Object.keys(back.family).length} records`);
+  back.fish = []; syncFamily(back); assert(!Object.keys(back.family).length, 'nobody left to remember');
+  assert(!Object.keys(normalizeFamily({ a: null, b: { s: 'nope' }, c: 3 })).length, 'junk');
+});
+
+test('family: ancestors that turn up twice are drawn, but only followed once', () => {
+  const st = newGameState(); st.fish = []; const { line } = breedLine(st, 2), kid = createFish('stripe_dart', { parents: [line[2].id, line[2].id], kin: ['Gen2', 'Gen2'] }); st.fish.push(kid);
+  const { nodes } = layoutTree(treeOf(st, kid.id), 5), twice = nodes.filter((p) => p.n.id === line[2].id);
+  assert(twice.length === 2 && twice.filter((p) => p.again).length === 1, 'marked once');
+  for (const p of nodes) for (const q of nodes) assert(p === q || p.d !== q.d || Math.abs(p.y - q.y) >= 48, 'no overlap');
+});
+
+test('family: a save with 300 fish of five generations stays a sensible size', () => {
+  const st = newGameState(); st.fish = []; let gen = Array.from({ length: 60 }, (_, i) => createFish('stripe_dart', { sex: i % 2 ? 'm' : 'f', growth: 1 }));
+  const all = [...gen];
+  for (let k = 1; k <= 6; k++) { gen = Array.from({ length: 300 }, (_, i) => { const p = gen[(i * 7) % gen.length], q = gen[(i * 13 + 1) % gen.length]; return createFish('stripe_dart', { sex: i % 2 ? 'm' : 'f', growth: 1, parents: [p.id, q.id], kin: [p.name, q.name], genes: inherit(p, q), gen: k }); }); all.push(...gen); }
+  st.family = Object.fromEntries(all.map((f) => [f.id, recordOf(f)])); st.fish = gen;
+  const t0 = performance.now(); syncFamily(st); const ms = performance.now() - t0, size = JSON.stringify(serialize(st)).length, n = Object.keys(st.family).length;
+  window.__note = `300 fish: ${n} ancestors, save ${(size / 1024).toFixed(0)} KB, sync ${ms.toFixed(1)} ms`;
+  assert(n <= 2500 && size < 1.6e6 && ms < 60, `${n} records, ${size} bytes, ${ms} ms`);
+});
+
+test('records: kept after the fish is gone, and only better fish replace them', () => {
+  const st = newGameState(); st.records = {}; const a = createFish('stripe_dart', { growth: 1 }), slow = createFish('paddle_turtle', { growth: 1 });
+  checkRecords(st, slow); assert(checkRecords(st, a).some((R) => R.id === 'speed') && st.records.speed.id === a.id, 'faster');
+  assert(!checkRecords(st, slow).some((R) => R.id === 'speed') && st.records.speed.id === a.id, 'stays');
+  st.fish = []; const back = parseImport(JSON.stringify(serialize(st))).state; assert(back.records.speed.v === st.records.speed.v && back.records.speed.f.n === a.name, 'saved');
+  const bella = createFish('bella', { growth: 1 }); st.records = {}; checkRecords(st, bella); assert(!Object.keys(st.records).length, 'Bella does not compete');
+});
+
+/** Real Game methods on a plain state. */
+function managerGame(tanks = 3) {
+  const st = newGameState(); st.fish = []; for (let i = 1; i < tanks; i++) addTank(st);
+  const g = Object.create(Game.prototype); Object.assign(g, { state: st, renderer: { worldW: 1600 }, particles: { spawnBubble() {} }, toasts: { show() {} }, events: { emit() {}, on() {} }, panel: { close() {} } });
+  return { g, st };
+}
+
+test('manager: fish move between any two tanks and lose nothing', () => {
+  const { g, st } = managerGame(3), f = createFish('moon_disc', { growth: 1, health: 88 }); f.friendship = 123; f.tricks = ['loop']; f.m = createMotion(1600, 1); st.fish.push(f);
+  const before = JSON.stringify({ ...f, m: 0, nextTreasureAt: 0 });
+  for (const to of [1, 2, 0, 2, 1, 0]) {
+    assert(g.moveFish(f, to), `to ${to}`); assert(tankOfFish(st, f) === to && allFish(st).filter((x) => x === f).length === 1, 'one place');
+    assert(to === 0 ? f.m : !f.m, 'only swims on screen');
+  }
+  assert(JSON.stringify({ ...f, m: 0, nextTreasureAt: 0 }) === before, 'unchanged');
+  // treasure dropped in a tank that wasn't on screen stays there
+  g.moveFish(f, 1); f.nextTreasureAt = Date.now() - 1000; g.moveFish(f, 0); assert(st.tanks[1].treasures.length > 0 && !st.treasures.length, 'treasure');
+  const rec = st.tanks[2]; while (rec.fish.length < tankFishCap(st, 2)) rec.fish.push(createFish('sunny_dotfish')); assert(!g.moveFish(f, 2) && tankOfFish(st, f) === 0, 'full');
+});
+
+test('manager: protected fish are never sold in bulk, in any tank', async () => {
+  const { g, st } = managerGame(2), mk = (id, i, o = {}) => { const f = createFish(id, { growth: 1 }); Object.assign(f, o); if (!i) f.m = createMotion(1600, 1); fishOfTank(st, i).push(f); return f; };
+  const star = mk('moon_disc', 1, { starred: true }), bella = mk('bella', 1), buddy = mk('stripe_dart', 0, { plays: 50 }), plain = [mk('stripe_dart', 0), mk('moon_disc', 1), mk('fanfin_betta', 1)];
+  Object.assign(g, { hud: { addNav() {} }, closePanels() {}, syncPanels() {} });
+  const m = new FishManager(g); m.open(); m.setMode('sell');
+  [...m.foot.querySelectorAll('button')].find((b) => b.textContent === 'All shown').click();
+  assert(m.ticked.size === 3 && plain.every((f) => m.ticked.has(f.id)), `ticked ${m.ticked.size}`);
+  m.el.querySelectorAll('.fm-card.locked').forEach((b) => b.click()); assert(m.ticked.size === 3, 'taps change nothing');
+  for (const f of [star, bella, buddy]) m.ticked.add(f.id);      // even when forced
+  const want = plain.reduce((s, f) => s + fishSaleValue(f).coins, 0), coins = st.player.coins; g.xp = () => {};
+  document.querySelectorAll('.overlay').forEach((o) => o.remove());
+  const p = m.sellMany(); document.querySelector('.overlay .btn-danger').click(); await p;
+  assert(st.player.coins === coins + want && allFish(st).length === 3 && [star, bella, buddy].every((f) => allFish(st).includes(f)), 'only the plain ones');
+  m.close(); m.el.remove(); document.querySelectorAll('.overlay').forEach((o) => o.remove());
+});
+
+test('manager: warnings before selling and moving, and every sort and filter works', () => {
+  const { st } = managerGame(2), mk = (id, sex, o = {}) => { const f = createFish(id, { growth: 1, sex }); Object.assign(f, o); st.fish.push(f); return f; };
+  const m1 = mk('moon_disc', 'm', { name: 'Max' }), f1 = mk('moon_disc', 'f'), shiny = mk('stripe_dart', 'f', { shiny: true, name: 'Glitz' });
+  const notes = saleNotes(st, [m1, shiny]).join(' ');
+  assert(/Glitz is shiny/.test(notes) && /no Stripe Dart left/.test(notes) && /no male Moon Disc left to breed/.test(notes) && /empty/.test(saleNotes(st, [m1, f1, shiny]).join()), notes);
+  mk('moon_disc', 'm'); assert(!saleNotes(st, [m1]).length, 'nothing to say');
+  const shark = createFish('reef_shark', { growth: 1, name: 'Bruce' }); st.tanks[1].fish.push(shark);
+  assert(/Bruce will eat/.test(groupRisks(st, [m1, f1], 1).join()) && !groupRisks(st, [m1, f1], 0).length, 'hunter');
+  const ice = createFish('frost_finner', { growth: 1, name: 'Ice' }); st.fish.push(ice); assert(/Ice would slowly die there\. Needs icy water/.test(groupRisks(st, [ice, m1], 1).join(' ')), groupRisks(st, [ice, m1], 1).join(' '));
+  assert(/Bruce will eat/.test(groupRisks(st, [shark, m1], 0).join()), 'moving together');
+  const rows = fishRows(st); assert(rows.length === allFish(st).length && rows.find((x) => x.f === ice).help, 'rows');
+  for (const s of Object.values(SORTS)) assert(rows.every((x) => ['number', 'string'].includes(typeof s.key(x)) && !Number.isNaN(s.key(x))), s.label);
+  for (const [, ok] of Object.values(SHOWS)) rows.filter(ok);
+});
+
+test('a version 33 save opens with everything unchanged', async () => {
+  const text = await (await fetch('fixtures/save-v33.json')).text(), raw = JSON.parse(text), st = parseImport(text).state;
+  const flat = [...raw.fish, ...raw.tanks.flatMap((t) => t.fish || [])], now = allFish(st);
+  assert(now.length === flat.length && now.every((f, i) => ['id', 'name', 'speciesId', 'health', 'grace', 'friendship'].every((k) => f[k] === flat[i][k]) && JSON.stringify(f.genes?.a) === JSON.stringify(flat[i].genes?.a ?? undefined)), 'fish');
+  assert(st.player.coins === raw.player.coins && st.player.pearls === raw.player.pearls && JSON.stringify(st.env) === JSON.stringify(raw.env), 'the rest');
+  const kid = now.find((f) => f.kin); assert(kid.gen === 1 && treeOf(st, kid.id).parents.every((p) => p.alive), 'living parents are known at once');
 });
 
 // ?part=1/3 runs every third test, so the suite can be split over several pages

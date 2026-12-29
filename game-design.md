@@ -490,3 +490,12 @@ The plan for v31 and v32 is in `docs/v31-v32-plan.md`.
 - **Below level 15** equipment can't be bought, so special water harms nobody until then: the two hours start at level 15.
 - **Gifts** (lost babies, mystery eggs, pond) never bring a fish with needs.
 - **The Tank tab** lists which fish each setting suits. Drawings are in `src/render/fishArt5.js`.
+
+## My fish and family trees (December 2026, v34)
+The plan for v34 to v41 is in `docs/v34-v41-plan.md`.
+- **My fish** (menu button): every fish in every tank, with sorting, filters and signs for whoever needs help. A tap goes to the fish in its tank.
+- **Move or sell several.** When selling, starred fish, the best buddy and Bella can't be ticked. The question shows pictures, the total, and warns about shiny, legendary and mythic fish and the last male or female of a species. Moving checks for room and warns once about hunters, stingers and wrong water.
+- **Family tree** (fish panel): up to five generations of ancestors and the living children. Tap a relative for its picture, stats, looks and what it passed on. Ancestors are kept as short records in `state.family` (at most 2,500), and dropped once no living fish or egg needs them. Fish that left before v34 are only known by name.
+- **Records:** fastest, nimblest, toughest, biggest, smallest, longest family line. They stay after the fish is gone.
+- Shop and wild fish are generation 0; a baby is one more than its older parent line.
+- Rules live in `src/sim/family.js`, screens in `src/ui/fishManager.js` and `src/ui/familyTree.js`.

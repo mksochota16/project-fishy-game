@@ -61,6 +61,7 @@ export function createFish(speciesId, opts = {}) {
     parents: opts.parents || null,
     genes: opts.genes || (hasGenes(speciesId) ? wildGenes() : null), // inherited looks and stats, see genes.js
     kin: opts.kin || null,                // the parents' names
+    gen: opts.gen || 0,                   // how many generations were bred before it
     personality: opts.personality || randomPersonality(speciesId),
     likes: opts.likes || randomLikes(),
     happiness: opts.happiness ?? 60,
