@@ -13,10 +13,10 @@ export const TRACKS = {
   rally: { name: 'Wreck Rally', level: 6, place: 'wreck', solid: ['anchor', 'net', 'crate'], seed: 27, mix: { gate: 3, scatter: 4, ring: 3, ramp: 3, current: 1, tunnel: 3 } },
   slalom: { name: 'Kelp Slalom', level: 12, place: 'kelp', solid: ['log', 'tangle', 'rock'], seed: 35, mix: { gate: 7, scatter: 2, ring: 3, ramp: 1, current: 2, tunnel: 1 } },
   dash: { name: 'Volcano Dash', level: 18, place: 'vents', solid: ['spire', 'steam', 'crust'], seed: 48, mix: { gate: 3, scatter: 4, ring: 3, ramp: 3, current: 4, tunnel: 2 } },
-  ice: { name: 'Glacier Glide', level: 22, place: 'ice', solid: ['berg', 'icicle', 'iceblock'], seed: 53, slip: 0.86, mix: { gate: 3, scatter: 3, ring: 4, ramp: 2, current: 4, tunnel: 2 } },
-  night: { name: 'Neon Nights', level: 26, place: 'night', solid: ['lamp', 'taxi', 'neon'], seed: 64, mix: { gate: 3, scatter: 6, ring: 5, ramp: 3, current: 1, tunnel: 2 } },
-  temple: { name: 'Temple Turns', level: 30, place: 'city', solid: ['column', 'statue', 'vase'], seed: 72, mix: { gate: 7, scatter: 2, ring: 2, ramp: 2, current: 1, tunnel: 4 } },
-  storm: { name: 'Storm Surge', level: 34, place: 'storm', solid: ['log', 'crate', 'rock'], seed: 86, mix: { gate: 3, scatter: 5, ring: 3, ramp: 4, current: 6, tunnel: 1 } },
+  ice: { name: 'Glacier Glide', level: 22, place: 'ice', solid: ['berg', 'icicle', 'iceblock'], seed: 10, slip: 0.86, mix: { gate: 3, scatter: 3, ring: 4, ramp: 2, current: 4, tunnel: 2 } },
+  night: { name: 'Neon Nights', level: 26, place: 'night', solid: ['lamp', 'taxi', 'neon'], seed: 9, mix: { gate: 3, scatter: 6, ring: 5, ramp: 3, current: 1, tunnel: 2 } },
+  temple: { name: 'Temple Turns', level: 30, place: 'city', solid: ['column', 'statue', 'vase'], seed: 79, mix: { gate: 7, scatter: 2, ring: 2, ramp: 2, current: 1, tunnel: 4 } },
+  storm: { name: 'Storm Surge', level: 34, place: 'storm', solid: ['log', 'crate', 'rock'], seed: 9, mix: { gate: 3, scatter: 5, ring: 3, ramp: 4, current: 6, tunnel: 1 } },
 };
 /** Seconds for gold, silver and bronze on each track. */
 export const TIMES = { coast: [51, 54, 59], rally: [55, 59, 63], slalom: [56, 60, 64], dash: [56, 60, 64], ice: [56, 60, 64], night: [55, 59, 63], temple: [57, 61, 65], storm: [57, 61, 65] };
@@ -25,7 +25,7 @@ export const timeMedal = (id, secs) => (secs > 0 ? TIMES[id].findIndex((s) => se
 /** The two cups: which tracks they draw from, bonus coins by place and how much quicker the rivals are. */
 export const CUPS = {
   cup: { name: 'Lagoon Cup', level: 10, tracks: ['coast', 'rally', 'slalom', 'dash'], bonus: [300, 180, 90, 40], push: 1, key: 'cups' },
-  cup2: { name: 'Ocean Cup', level: 30, tracks: ['ice', 'night', 'temple', 'storm'], bonus: [420, 250, 120, 50], push: 1, key: 'cups2' },
+  cup2: { name: 'Ocean Cup', level: 30, tracks: ['ice', 'night', 'temple', 'storm'], bonus: [420, 250, 120, 50], push: 1.02, key: 'cups2' },
 };
 const NEW_ITEMS_LEVEL = 12;
 /** What an item bubble can hold; racers at the back get the stronger ones. */

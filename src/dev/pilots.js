@@ -152,16 +152,19 @@ export const PILOTS = {
     g.pilotN = (g.pilotN || 0) + 1;
     if (g.pilotN % (g.pilotPace || 20)) return;
     const W = g.worldW, tapFood = (id) => g.down({ x: g.foodX(g.pantry.indexOf(id)), y: 800 }), tapGrill = (i) => g.down({ x: g.grillX(i), y: 790 });
+    const nap = g.seats.findIndex((s) => s?.kind === 'angler' && !s.awake && !s.leaving); if (nap >= 0 && !g.blocked(nap)) { g.down({ x: g.seatX(nap), y: 470 }); return; }
     const burnt = g.grill.findIndex((q) => q && q.t >= 10); if (burnt >= 0) { tapGrill(burnt); return; }
-    const guests = g.seats.map((s, i) => ({ s, i })).filter(({ s, i }) => s && !s.leaving && !g.blocked(i)).sort((a, b) => (a.s.wait - a.s.t) - (b.s.wait - b.s.t));
+    const guests = g.seats.map((s, i) => ({ s, i })).filter(({ s, i }) => s && !s.leaving && !g.blocked(i) && !g.shut(s)).sort((a, b) => (a.s.wait - a.s.t) - (b.s.wait - b.s.t));
     const made = dishOf(g.plate);
     if (made) { const to = guests.find(({ s }) => s.orders.includes(made)); if (to) { g.down({ x: g.seatX(to.i), y: 470 }); return; } }
     const orders = guests.flatMap(({ s }) => s.orders);
     // start grilling whatever will be needed soon
     for (const f of ['patty', 'shrimp']) if (g.grill.includes(null) && orders.filter((d) => DISHES[d].need.includes(`${f}+`)).length > g.grill.filter((q) => q?.food === f).length + g.plate.filter((q) => q === `${f}+`).length) { tapFood(f); return; }
+    const wants = (f) => orders.some((d) => DISHES[d].need.includes(f));
+    if (g.hasPot && (!g.pot || (g.pot.t >= 6 && !wants(`${g.pot.food}~`)))) for (const f of ['carrot', 'mush']) if (wants(`${f}~`) && g.pantry.includes(f)) { tapFood(f); return; }
     for (const d of orders) {
       const left = [...DISHES[d].need]; if (!g.plate.every((f) => { const k = left.indexOf(f); if (k < 0) return false; left.splice(k, 1); return true; })) continue;
-      for (const f of left) { if (!f.endsWith('+')) { tapFood(f); return; } const k = g.grill.findIndex((q) => q && `${q.food}+` === f && q.t >= 4); if (k >= 0) { tapGrill(k); return; } }
+      for (const f of left) { if (f.endsWith('~')) { if (g.pot && g.pot.t >= 6 && `${g.pot.food}~` === f) { g.down({ x: g.potX, y: 790 }); return; } continue; } if (!f.endsWith('+')) { tapFood(f); return; } const k = g.grill.findIndex((q) => q && `${q.food}+` === f && q.t >= 4); if (k >= 0) { tapGrill(k); return; } }
       if (g.plate.length) return;
     }
     if (g.plate.length) g.down({ x: W / 2, y: 655 });

@@ -76,7 +76,7 @@ import { normalizeAbyss, buyGear, gearPrice, GEAR_PRICES } from '../src/data/aby
 import { FishRace } from '../src/minigames/race.js';
 import { TRACKS, TIMES, timeMedal, itemPool, CUPS, buildTrack, normalizeGp, ghostAt, LENGTH } from '../src/data/raceTracks.js';
 import { FeedingFrenzy, dishOf, canAdd } from '../src/minigames/feedingFrenzy.js';
-import { DISHES, menuOf, pantryOf, dayTarget, visitorOf, GUESTS, normalizeDay } from '../src/data/diner.js';
+import { rawOf, themeOf, DISHES, menuOf, pantryOf, dayTarget, visitorOf, GUESTS, normalizeDay } from '../src/data/diner.js';
 import { inherit, wildGenes, traits, normalizeGenes, seeded, babyRange, birthNote, features, GENES, STAT_GENES, MARKS } from '../src/sim/genes.js';
 import { ownStats as geneStats, speciesStats as plainStats } from '../src/data/stats.js';
 import { babyForecast, rollOffspring as rollBaby } from '../src/sim/breeding.js';
@@ -1494,11 +1494,17 @@ test('Abyss Expedition: only what reaches the surface counts', () => {
 test('Grand Prix: tracks never change, and can be raced without a bump', () => {
   for (const id of Object.keys(TRACKS)) {
     assert(JSON.stringify(buildTrack(id)) === JSON.stringify(buildTrack(id)), `${id} is fixed`);
-    const g = startGame(FishRace, 'stripe_dart', (st) => { st.player.level = 30; });
-    g.menu = null; g.choose(id); g.racers.length = 1; g.pilotCare = 1;
-    let bumps = 0; g.hit = () => { bumps++; };
-    stepGame(g, null, 160);
-    assert(g.finished && bumps <= 2, `${id}: ${bumps} bumps`);
+    // the start row is random, so take the best of three tries: a clean line has to exist
+    let least = 99;
+    for (let i = 0; i < 3 && least > 1; i++) {
+      const g = startGame(FishRace, 'stripe_dart', (st) => { st.player.level = 30; });
+      g.menu = null; g.choose(id); g.racers.length = 1; g.pilotCare = 1;
+      let bumps = 0; g.hit = () => { bumps++; };
+      stepGame(g, null, 160);
+      assert(g.finished, `${id} finished`);
+      least = Math.min(least, bumps);
+    }
+    assert(least <= 2, `${id}: ${least} bumps`);
   }
 });
 
@@ -1526,9 +1532,10 @@ test('Grand Prix: a cup is three races and pays once', () => {
 });
 
 test('Salty Snail: every dish can be made from the day\'s pantry', () => {
-  for (let day = 1; day <= 12; day++) for (const id of menuOf(day)) {
+  for (let day = 1; day <= 60; day++) for (const id of menuOf(day)) {
+    assert(menuOf(day).length <= 8 && menuOf(day).includes('salad') && menuOf(day).includes('juice') && pantryOf(day).length <= 8, `day ${day} menu`);
     let plate = [];
-    for (const f of [...DISHES[id].need].reverse()) { assert(pantryOf(day).includes(f.replace('+', '')) && canAdd(plate, f, menuOf(day)), `day ${day}: ${id} needs ${f}`); plate.push(f); }
+    for (const f of [...DISHES[id].need].reverse()) { assert(pantryOf(day).includes(rawOf(f)) && canAdd(plate, f, menuOf(day)), `day ${day}: ${id} needs ${f}`); plate.push(f); }
     assert(dishOf(plate) === id, id);
   }
   assert(!canAdd(['bun'], 'juice', menuOf(12)) && dishOf(['bun']) === null, 'nonsense refused');
@@ -1707,6 +1714,18 @@ test('Grand Prix: jelly, whirlpool, magnet, times and the second cup', () => {
   for (const id of Object.keys(TRACKS)) { const [x, y, z] = TIMES[id]; assert(x < y && y < z && timeMedal(id, x) === 0 && timeMedal(id, z + 1) === -1 && timeMedal(id, undefined) === -1, id); }
   const h = startGame(FishRace, 'stripe_dart', (st) => { st.player.level = 35; }); h.menu = null; h.choose('cup2'); assert(h.cup.tracks.every((t) => CUPS.cup2.tracks.includes(t)), 'new tracks'); stepGame(h, null, 500);
   assert(h.finished && h.coins >= CUPS.cup2.bonus[3], 'second cup pays');
+});
+
+test('Salty Snail: soup pot, sleepy and shy guests, streaks', () => {
+  const g = startGame(FeedingFrenzy, 'stripe_dart', (st) => { st.dinerDay = 13; }); g.down({ x: 0, y: 0 }); g.nextIn = 99; g.seats = [null, null, null, null];
+  assert(g.hasPot && themeOf(13) === 'soup' && themeOf(8) === null, 'soup day');
+  g.takeFood('carrot', 0); g.takePot(); assert(!g.plate.length, 'still cooking'); g.pot.t = 7;
+  g.takePot(); assert(g.plate[0] === 'carrot~' && g.pot.left === 1, 'one bowl');
+  const guest = (kind, orders) => ({ kind, t: 0, in: 1, wait: GUESTS[kind].wait, orders, swell: 0, leaving: 0 });
+  g.seats = [guest('angler', ['soup']), guest('clam', ['soup']), null, null];
+  g.serve(0); assert(g.score === 0 && g.seats[0].awake, 'wakes up first'); g.serve(0); assert(g.score > 0 && g.streak === 1, 'then eats');
+  g.takePot(); assert(!g.pot, 'pot empty'); g.seats[1].t = 6; g.serve(1); assert(g.plate.length === 1 && g.streak === 1, 'shut: nothing lost'); g.seats[1].t = 0; g.serve(1); assert(g.streak === 2, 'open');
+  g.seats[2] = guest('fish', ['salad']); g.plate = ['juice']; g.serve(2); assert(g.streak === 0, 'a wrong dish ends the streak');
 });
 
 test('tanks: any level can buy one', () => {

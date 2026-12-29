@@ -171,10 +171,14 @@ export const SCENES = {
     const mk = (kind, t, orders, wait = 30) => ({ kind, t, in: 1, wait, orders, sp: 'moon_disc', sp3: ['cherry_guppy', 'sunny_dotfish', 'mint_molly'], swell: 1, leaving: 0 });
     all.seats = [mk('puffer', 12, ['burger']), mk('crab', 12, ['deluxe'], 17), mk('octopus', 20, ['salad', 'juice', 'juice', 'burger', 'salad', 'juice', 'roll'], 75), mk('turtle', 9, ['feast'], Infinity)]; all.pops = []; show('Regulars', all);
     all.seats = [mk('shark', 5, ['salad', 'salad']), mk('critic', 4, ['roll']), mk('party', 10, ['burger', 'juice', 'salad'], 45), mk('fish', 25, ['juice'])]; all.plate = ['kelp', 'apple']; show('Visitors', all);
-    for (const pace of [18, 28]) for (const day of [1, 2, 3, 5, 8, 14]) {
-      const st = [0, 0, 0, 0]; let sc = 0, lost = 0; const n = 12;
-      for (let i = 0; i < n; i++) { const g = at(day); g.pilotPace = pace; step(g); st[g.stars()]++; sc += g.score / n; lost += g.lost / n; }
-      log(`day ${day} (target ${dayTarget(day)}), a tap every ${(pace / 30).toFixed(1)} s: ${sc.toFixed(0)} tips, ${lost.toFixed(1)} left, stars 0-3 ${st.join('/')}`);
+    const late = at(15, (g) => g.time > 1); late.pantry = ['kelp', 'apple', 'juice', 'bun', 'patty', 'shrimp', 'carrot', 'mush']; late.pot = { food: 'carrot', t: 7, left: 2 }; late.grill = [{ food: 'patty', t: 5 }, null]; late.streak = 6; late.streakT = 7;
+    late.seats = [mk('pony', 6, ['stew', 'stew']), mk('angler', 5, ['soup']), { ...mk('clam', 1.5, ['chowder'], 40), swell: 0 }, mk('royal', 10, ['platter', 'sandwich', 'fizz'], 48)]; late.pops = []; show('Late guests', late);
+    late.seats[1].awake = true; late.seats[2].t = 5.5; late.pot.t = 2; late.plate = ['patty+', 'shrimp+', 'apple']; show('Awake, shut, cooking', late);
+    for (const d of [9, 11, 12]) show(`Day ${d} card`, at(d)); show('Day 13', at(13, (g) => g.time > 30));
+    for (const pace of [18, 28]) for (const day of [1, 3, 5, 8, 9, 10, 11, 12, 13, 15, 20, 24]) {
+      const st = [0, 0, 0, 0]; let sc = 0, lost = 0, bs = 0; const n = 12;
+      for (let i = 0; i < n; i++) { const g = at(day); g.pilotPace = pace; step(g); st[g.stars()]++; sc += g.score / n; lost += g.lost / n; bs += g.bestStreak / n; }
+      log(`day ${day} (target ${dayTarget(day)}), a tap every ${(pace / 30).toFixed(1)} s: ${sc.toFixed(0)} tips, ${lost.toFixed(1)} left, streak ${bs.toFixed(0)}, stars 0-3 ${st.join('/')}`);
     }
   },
 };

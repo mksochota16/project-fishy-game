@@ -90,7 +90,7 @@ Swipe feel, sound timing and fun still need the user's own playtest.
 - [x] Big Gulp
 - [x] Reef Grand Prix
 - [ ] Abyss Expedition
-- [ ] The Salty Snail
+- [x] The Salty Snail
 - [ ] Splash Show
 - [ ] Pirate market
 - [ ] Final checks and publishing
