@@ -142,15 +142,19 @@ export function updateMotion(m, species, dt, env) {
   // subtle personal wiggle so paths are never straight lines
   dvy += Math.sin(env.t * 0.9 + m.bobPhase) * 6 * energy;
 
+  // a strong current flows to the left: fish swim against most of it, and resting fish face it
+  const flow = env.flow && species.swim !== 'bottom' ? Math.sign(env.flow) * Math.min(Math.abs(env.flow), species.speed * 0.4) : 0;
+  dvx -= flow * 0.8;
+
   m.vx = damp(m.vx, dvx, m.agility, dt);
   m.vy = damp(m.vy, dvy, m.agility * 0.9, dt);
 
-  m.x += m.vx * dt;
+  m.x += (m.vx + flow) * dt;
   m.y += m.vy * dt;
 
   // soft bounds
   const margin = 40 + 30 * m.size;
-  if (m.x < margin) m.vx += (margin - m.x) * 3 * dt;
+  if (m.x < margin) m.vx += (margin - m.x + Math.abs(flow)) * 3 * dt;
   if (m.x > env.worldW - margin) m.vx -= (m.x - (env.worldW - margin)) * 3 * dt;
   // fish may dip right down to the sand when chasing food
   // (bigger fish keep their whole body in the water and out of the sand)
@@ -158,12 +162,13 @@ export function updateMotion(m, species, dt, env) {
   m.y = clamp(m.y, SWIM_TOP + 16 * m.size, env.override ? SAND_Y - 6 - 20 * m.size : floor);
 
   // facing with hysteresis, animated cartoon flip
-  if (m.vx > 6) m.facing = 1;
+  if (flow && Math.abs(m.vx) < 30) m.facing = -Math.sign(flow);
+  else if (m.vx > 6) m.facing = 1;
   else if (m.vx < -6) m.facing = -1;
   m.face = approach(m.face, m.facing, dt * 4.5);
 
   const sp = Math.hypot(m.vx, m.vy);
-  const speedRatio = clamp(sp / (species.speed || 50), 0, 2);
+  const speedRatio = clamp((sp + Math.abs(flow)) / (species.speed || 50), 0, 2);
   m.tilt = jelly ? 0 : damp(m.tilt, clamp(Math.atan2(m.vy, Math.abs(m.vx) + 20) * 0.6, -0.45, 0.45), 4, dt);
   if (m.puffT > 0) { m.puffT -= dt; m.puff = Math.min(1, (m.puff || 0) + dt * 5); } else if (m.puff) m.puff = Math.max(0, m.puff - dt * 1.2);
   m.tailPhase += dt * (2.2 + speedRatio * 9) * (0.6 + 0.4 * energy) * (1 + 0.6 * (env.youth || 0));

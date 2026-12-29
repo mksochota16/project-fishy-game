@@ -460,3 +460,14 @@ The plan for v31 and v32 is in `docs/v31-v32-plan.md`.
 - **Wishes** (happiness only, at most ±8) for ten older species: Fanfin Bettas, Moray, Angler, Abyss King, Leviathan, Moon Disc, Leafy Drifter, Curly Seahorse and Velvet Manta.
 - **Warnings** before buying or moving name the fish in danger and offer another tank, a new tank or cancel. The fish panel has a "Home" line; shop cards and the Fishdex say who eats whom and who gets along.
 - Rules live in `src/sim/company.js`.
+
+## Tanks with their own water (December 2026, v32)
+- **Settings per tank** (Shop → Tank, from level 16): temperature (icy, cool, normal, warm), light (dark, dim, normal, bright), current (still, gentle, strong) and depth (shallow, deep). Every tank starts normal, normal, gentle, shallow.
+- **Equipment** is bought once per tank: cooler 900, heater 900, light controls 500, current pump 700, pressure system 1,500 coins. After that, levels switch freely.
+- **What you see:** frost and ice floes, a golden shimmer, darkness where glowing fish light up, sunbeams, bending plants with fish facing the current, dark blue water with falling sea snow.
+- **Ordinary fish** are never harmed; icy, dark, strong and deep water each cost them 6 happiness.
+- **Seven new fish:** Sun Dancer (L18, warm and bright), Frost Finner (L20, icy), River Racer (L23, strong current), Glimmer Squid (L25, dark or dim), Lava Snapper (L28, warm), Snow Crab Hopper (L30, icy), Gulper Ghost (L36, dark and deep). The Fishdex now has 64 fish.
+- **Wrong water:** the fish gets sad, stops growing, breeding and giving treasure, and dies after 30 minutes of play, with a sign above it and messages at once, at 60% and at 30% health. It recovers when the water is right. Starring doesn't help. Tanks that aren't on screen are paused.
+- **Warnings** also offer to change the tank (when nobody there would be harmed) or to buy a tank with the right equipment. Changing a setting asks first when a fish living there needs it.
+- **Likes** (+6 happiness): Lantern Angler dim or dark, Velvet Manta deep, Snowdrift Angel cool or icy, Phoenix Wrasse warm.
+- Data in `src/data/environment.js`, looks in `src/render/envArt.js`.

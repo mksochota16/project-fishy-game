@@ -114,7 +114,7 @@ export class ShopPanel extends SidePanel {
         special = true;
         const h = document.createElement('div');
         h.className = 'tile-section';
-        h.innerHTML = '<h3>Fish with special homes</h3><p>Hunters, dangerous neighbours and loners. Think about their tank before you buy.</p>';
+        h.innerHTML = '<h3>Fish with special homes</h3><p>Hunters, dangerous neighbours, loners, and fish for icy, dark, warm, fast or deep water. Think about their tank before you buy.</p>';
         grid.appendChild(h);
       }
       const locked = st.player.level < sp.unlockLevel;

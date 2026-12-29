@@ -7,6 +7,7 @@
  * happiness. CompanySystem at the bottom does the hunting, shocking and
  * poisoning, only in the tank on screen.
  */
+import { ENV, ENV_KEYS, envWords, envMissing, envFor, levelOf } from '../data/environment.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { fishSize } from './fish.js';
 import { traits } from './genes.js';
@@ -43,12 +44,19 @@ export function canEat(h, prey, list, grown = false) {
 /** Does `f` shock or poison `other`? */
 export const canHurt = (f, other) => !!spOf(f).harms && f !== other && !spOf(other).secret && !getsAlong(f, other);
 
-/** Why this home slowly kills the fish, or null. `state` only needs `fish`. */
+/** Why this home slowly kills the fish, or null. `state` only needs `fish` and `env`. */
 export function wrongHome(f, state) {
   const needs = spOf(f).needs;
   if (!needs) return null;
   if (needs.maxFish && state.fish.length > needs.maxFish) return `Needs a quiet tank: at most ${needs.maxFish} fish, and there are ${state.fish.length}`;
-  return null;
+  const miss = envMissing(envNeeds(spOf(f)), state.env);
+  return miss ? `Needs ${envWords(miss)}` : null;
+}
+const envNeedsOf = new Map();
+/** The water settings a species can't live without: { temp: ['icy'] } … or {}. */
+export function envNeeds(sp) {
+  if (!envNeedsOf.has(sp.id)) envNeedsOf.set(sp.id, Object.fromEntries(Object.entries(sp.needs || {}).filter(([k]) => ENV[k])));
+  return envNeedsOf.get(sp.id);
 }
 
 /** A few words for shop cards and the Fishdex, or ''. */
@@ -56,6 +64,7 @@ export function homeLabel(sp) {
   if (sp.hunts) return sp.hunts.upTo < 1 ? 'Eats small fish' : sp.hunts.pack ? `Eats smaller fish, or any size in a group of ${sp.hunts.pack}` : 'Eats smaller fish';
   if (sp.harms) return sp.harms.kind === 'shock' ? 'Shocks its tankmates' : 'Poisons fish that come close';
   if (sp.needs?.maxFish) return `Needs a tank with at most ${sp.needs.maxFish} fish`;
+  if (sp.needs) return `Needs ${envWords(envNeeds(sp))}`;
   if (sp.wishes === 'alone') return 'Wants to live alone (then gives double treasure)';
   return { noRivals: 'Dislikes others of its kind', fewNeighbours: 'Prefers few neighbours', calm: 'Likes calm company, no very fast fish', partner: 'Wants at least one of its kind' }[sp.wishes] || '';
 }
@@ -72,6 +81,20 @@ export function companyFacts(fish) {
 export function wishParts(f, ctx) {
   const sp = spOf(f), n = ctx.company?.kinds[sp.art] || 1;
   if (sp.needs?.maxFish && ctx.fishCount > sp.needs.maxFish) return [{ label: 'Far too busy here', value: -25 }];
+  if (envMissing(envNeeds(sp), ctx.env)) return [{ label: 'Wrong water', value: -60 }];
+  return [...waterParts(sp, ctx.env), ...companyParts(sp, ctx, n)];
+}
+/** What a fish thinks of this tank's water. Settings it needs or likes are never rough for it. */
+function waterParts(sp, env) {
+  const out = [], needs = envNeeds(sp), likes = sp.likesEnv || {};
+  if (sp.likesEnv && !envMissing(likes, env)) out.push({ label: `Loves ${envWords(Object.fromEntries(Object.keys(likes).map((k) => [k, [levelOf(env, k)]])))}`, value: 6 });
+  for (const k of ENV_KEYS) {
+    const l = levelOf(env, k), label = ENV[k].rough[l];
+    if (label && !needs[k]?.includes(l) && !likes[k]?.includes(l) && !(l === 'dark' && sp.nocturnal)) out.push({ label, value: -6 });
+  }
+  return out;
+}
+function companyParts(sp, ctx, n) {
   switch (sp.wishes) {
     case 'alone': return [ctx.fishCount > 1 ? { label: 'Wants a tank to itself', value: -20 } : { label: 'Has the tank to itself', value: 8 }];
     case 'noRivals': return n > 1 ? [{ label: 'Dislikes others of its kind', value: -8 }] : [];
@@ -117,6 +140,7 @@ export function homeLines(f, state) {
 
 // ---------- warnings before a fish joins a tank ----------
 
+const envIn = (state, i) => (i === activeIndex(state) ? state.env : state.tanks?.[i]?.env);
 const fishIn = (state, i) => (i === activeIndex(state) ? state.fish : state.tanks?.[i]?.fish || []);
 
 /**
@@ -138,8 +162,10 @@ export function joinRisks(state, who, i) {
   if (hurt.length) out.push(`${name} will ${sp.harms.kind === 'shock' ? 'shock' : 'poison'} ${nameList(hurt)}. That hurts, but never kills.`);
   const harmers = list.filter((o) => canHurt(o, who));
   if (harmers.length) out.push(`${nameList(harmers)} will hurt ${who.name || 'it'}, but never kill.`);
-  if (wrongHome(who, { fish: all })) out.push(`${name} needs a quiet tank with at most ${sp.needs.maxFish} fish, and would slowly die here.`);
-  const upset = list.filter((o) => wrongHome(o, { fish: all }) && !wrongHome(o, { fish: list }));
+  const env = envIn(state, i), miss = envMissing(envNeeds(sp), env);
+  if (sp.needs?.maxFish && all.length > sp.needs.maxFish) out.push(`${name} needs a quiet tank with at most ${sp.needs.maxFish} fish, and would slowly die here.`);
+  if (miss) out.push(`${name} needs ${envWords(miss)}, and would slowly die here.`);
+  const upset = list.filter((o) => wrongHome(o, { fish: all, env }) && !wrongHome(o, { fish: list, env }));
   if (upset.length) out.push(`It would get too busy for ${nameList(upset)}, who would slowly die.`);
   if (sp.wishes === 'alone' && list.length) out.push(`${name} wants a tank to itself. It will be unhappy here, but in no danger.`);
   if (list.length === 1 && spOf(list[0]).wishes === 'alone') out.push(`${list[0].name} loves having this tank to itself, and would stop giving double treasure.`);
@@ -155,6 +181,22 @@ export function betterTank(state, who, not = activeIndex(state)) {
     if (score > bestScore) { best = i; bestScore = score; }
   }
   return best;
+}
+
+/** Fish in tank `i` that would start to die if its water became `env`. */
+export const harmedBy = (state, i, env) => fishIn(state, i).filter((f) => wrongHome(f, { fish: fishIn(state, i), env }) && !wrongHome(f, { fish: fishIn(state, i), env: envIn(state, i) }));
+
+/**
+ * What it takes to make tank `i` right for `who`: { env, buy, price }, or null
+ * when the water isn't the (only) problem or someone living there needs it as it is.
+ */
+export function refit(state, who, i) {
+  const want = envNeeds(spOf(who)), env = envIn(state, i);
+  if (!env || !envMissing(want, env)) return null;
+  const plan = envFor(want, env);
+  if (harmedBy(state, i, plan.env).length) return null;
+  const stub = { ...state, activeTank: 0, env: plan.env, fish: fishIn(state, i) };
+  return joinRisks(stub, who, 0).length ? null : plan;
 }
 
 /** Hunters in this tank that would eat babies of `f`. */

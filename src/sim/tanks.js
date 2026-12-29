@@ -10,10 +10,11 @@
  * state.tanks has one record per tank, in order. The active tank's record
  * only holds { id, name } because its contents are live on the state.
  */
+import { defaultEnv } from '../data/environment.js';
 import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from '../data/economy.js';
 
 /** Contents that belong to one tank. */
-export const TANK_KEYS = ['fish', 'decor', 'eggs', 'treasures', 'theme', 'cleanliness'];
+export const TANK_KEYS = ['fish', 'decor', 'eggs', 'treasures', 'theme', 'cleanliness', 'env'];
 
 /** Every extra tank costs the same. Any level can buy one, and there is no limit on how many you own. */
 export const TANK_PRICE = { coins: 1000 };
@@ -24,7 +25,7 @@ export function emptyTank(i, id = `t${i + 1}`) {
   return {
     id, name: defaultTankName(i),
     fish: [], decor: [], eggs: [], treasures: [],
-    theme: 'lagoon', cleanliness: 100,
+    theme: 'lagoon', cleanliness: 100, env: defaultEnv(),
     upgrades: { fishCap: 0, decorCap: 0 },
     leftAt: Date.now(),
   };
@@ -69,6 +70,7 @@ function stash(state, rec, now) {
 /** Put record `rec` on screen. */
 function unstash(state, rec) {
   for (const k of TANK_KEYS) state[k] = rec[k];
+  state.env ||= defaultEnv();
   state.upgrades.fishCap = rec.upgrades?.fishCap || 0;
   state.upgrades.decorCap = rec.upgrades?.decorCap || 0;
 }

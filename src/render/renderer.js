@@ -2,6 +2,7 @@
  * Canvas renderer. World space: fixed height WORLD_H (900), width follows the
  * screen aspect ratio. Static art is cached into sprites per resize.
  */
+import { tintBackdrop, tintKey } from './envArt.js';
 import { WORLD_H, SAND_Y, THEMES, renderBackdrop, drawLightBands } from './background.js';
 import { DECOR_ART } from './decorArt.js';
 import { FISH_ART, palePalette, youngPalette, FISH_BOUNDS } from './fishArt.js';
@@ -104,6 +105,7 @@ export class Renderer {
     if (item.flip) ctx.scale(-1, 1);
     if (art.sway) {
       ctx.scale(s, s);
+      if (this.flow && art.h > 100 && !art.bubbles) ctx.transform(1, 0, (item.flip ? -1 : 1) * (0.34 + 0.05 * Math.sin(t * 3 + item.seed)), 1, 0, 0);
       art.draw(ctx, t, item.seed);
     } else {
       const sp = this.decorSprite(item, s);
@@ -230,10 +232,23 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** The background picture in the colours of this tank's water, kept until something changes. */
+  tintedBackdrop(env) {
+    const key = tintKey(env);
+    if (key === 'normal|shallow') return this.backdrop;
+    if (this.tinted?.key !== key || this.tinted.from !== this.backdrop) {
+      const c = document.createElement('canvas'); c.width = this.backdrop.width; c.height = this.backdrop.height;
+      const g = c.getContext('2d'); g.drawImage(this.backdrop, 0, 0); tintBackdrop(g, env, c.width, c.height);
+      this.tinted = { key, from: this.backdrop, canvas: c };
+    }
+    return this.tinted.canvas;
+  }
+
   render(scene, t) {
     const ctx = this.ctx;
+    this.flow = scene.game?.state?.env?.current === 'strong';
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.backdrop, 0, 0);
+    ctx.drawImage(this.tintedBackdrop(scene.game?.state?.env), 0, 0);
     ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
 
     drawLightBands(ctx, t, this.worldW, this.theme);

@@ -1036,3 +1036,10 @@ body.camera canvas { cursor: crosshair; }
 .tile-section { grid-column: 1 / -1; margin-top: 6px; }
 .tile-section h3 { margin: 0; font-size: 16px; }
 .tile-section p { margin: 2px 0 0; font-size: 12.5px; font-weight: 700; color: #4b6f82; }
+.env-row { flex-wrap: wrap; }
+.env-row .item-info { flex: 0 0 92px; }
+.env-row .seg { margin-left: 0; }
+.env-row .seg button { padding: 5px 10px; font-size: 13px; }
+.env-row .env-off { opacity: .45; }
+.env-gear { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.env-gear > div { display: flex; flex-direction: column; align-items: center; }

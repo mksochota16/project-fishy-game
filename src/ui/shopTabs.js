@@ -2,6 +2,9 @@
  * Shop tabs other than fish: decorations (with storage), premium food packs,
  * the tank (capacity upgrades, themes) and helpers.
  */
+import { ENV, ENV_KEYS, GEAR, ENV_LEVEL } from '../data/environment.js';
+import { harmedBy, nameList } from '../sim/company.js';
+import { confirmDialog } from './dialogs.js';
 import { ICONS } from './icons.js';
 import { DECOR_ITEMS, DECOR_CATEGORIES, DECOR_BY_TYPE, decorRefund } from '../data/decor.js';
 import { CAP_UPGRADES, THEMES_INFO, PREMIUM_FOODS } from '../data/upgrades.js';
@@ -223,6 +226,51 @@ export function renderFoodTab(panel) {
 
 // ---------- tank ----------
 
+/** Temperature, light, current and depth of the tank on screen. */
+function envSection(panel, tanks) {
+  const g = panel.game, st = g.state, locked = st.player.level < ENV_LEVEL;
+  const sec = section(tanks > 1 ? `Water in ${activeName(st)}` : 'Water', locked ? `Unlocks at level ${ENV_LEVEL}: icy, dark, fast or deep tanks for very special fish.`
+    : 'Some fish can only live in special water. Buy equipment for this tank once, then switch as often as you like. Ordinary fish are never harmed, but like normal water best.');
+  if (locked) return sec;
+  const ul = document.createElement('ul');
+  ul.className = 'item-list';
+  for (const key of ENV_KEYS) {
+    const e = ENV[key], li = document.createElement('li');
+    li.className = 'item-row env-row';
+    li.innerHTML = `<div class="item-info"><b></b></div><div class="seg" role="radiogroup"></div><div class="env-gear"></div>`;
+    li.querySelector('b').textContent = e.name;
+    const seg = li.querySelector('.seg');
+    seg.setAttribute('aria-label', e.name);
+    for (const l of e.levels) {
+      const b = document.createElement('button');
+      b.textContent = l[0].toUpperCase() + l.slice(1);
+      b.setAttribute('role', 'radio');
+      b.addEventListener('click', async () => {
+        const need = e.gear[l];
+        if (need && !st.env.gear.includes(need)) { g.toasts.show(`Buy the ${GEAR[need].name.toLowerCase()} first.`, { icon: 'lock', ms: 2200 }); return; }
+        const hurt = harmedBy(st, activeIndex(st), { ...st.env, [key]: l });
+        if (hurt.length && !await confirmDialog({ title: `${e.words[l][0].toUpperCase()}${e.words[l].slice(1)}?`, body: `${nameList(hurt)} can't live in that and would slowly die.`, confirm: 'Change it anyway', tone: 'danger' })) return;
+        g.tank.setEnv(key, l);
+        panel.refresh();
+      });
+      seg.appendChild(b);
+      panel.refreshers.push(() => {
+        const on = st.env[key] === l;
+        b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on));
+        b.classList.toggle('env-off', !!e.gear[l] && !st.env.gear.includes(e.gear[l]));
+      });
+    }
+    for (const id of new Set(Object.values(e.gear))) {
+      const box = document.createElement('div');
+      liveButton(panel, box, () => (st.env.gear.includes(id) ? { done: `${GEAR[id].name}: installed` } : { price: { coins: GEAR[id].price }, label: GEAR[id].name, reason: g.tank.cannotAfford({ coins: GEAR[id].price }, ENV_LEVEL) }), () => g.tank.buyGear(id));
+      li.querySelector('.env-gear').appendChild(box);
+    }
+    ul.appendChild(li);
+  }
+  sec.appendChild(ul);
+  return sec;
+}
+
 export function renderTankTab(panel) {
   const g = panel.game, st = g.state, tank = g.tank;
 
@@ -292,6 +340,7 @@ export function renderTankTab(panel) {
   }
   up.appendChild(ul);
   panel.body.appendChild(up);
+  panel.body.appendChild(envSection(panel, n));
 
   // themes
   const th = section('Tank themes', 'Change the colour of the water and sand. Themes you own can be switched any time.');

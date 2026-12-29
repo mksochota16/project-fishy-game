@@ -9,6 +9,7 @@ import { clamp } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { HUNGRY_AT } from './fish.js';
+import { tankLight, drawBright, drawGlow } from '../render/envArt.js';
 
 const ramp = (h, a, b) => clamp((h - a) / (b - a), 0, 1);
 
@@ -26,10 +27,10 @@ export function lightAt(date) {
 }
 
 /** Fish that glow in the dark (night fish and naturally glowing ones). */
-export const GLOWS = new Set(['lanternTetra', 'crystalFinling', 'lanternAngler', 'jellyBell', 'voltEel', 'ghostGlassfish']);
+export const GLOWS = new Set(['lanternTetra', 'crystalFinling', 'lanternAngler', 'jellyBell', 'voltEel', 'ghostGlassfish', 'glimmerSquid', 'lavaSnapper', 'gulperGhost']);
 export const glowsAtNight = (sp) => sp.nocturnal || GLOWS.has(sp.art);
 
-const GLOW_COLOR = { lanternTetra: '220,255,140', crystalFinling: '190,245,255', lanternAngler: '255,245,150', jellyBell: '255,190,240', voltEel: '255,235,120', ghostGlassfish: '215,225,255' };
+const GLOW_COLOR = { lanternTetra: '220,255,140', crystalFinling: '190,245,255', lanternAngler: '255,245,150', jellyBell: '255,190,240', voltEel: '255,235,120', ghostGlassfish: '215,225,255', glimmerSquid: '150,255,230', lavaSnapper: '255,150,60', gulperGhost: '255,140,215' };
 
 export class DayNight {
   constructor(game) {
@@ -96,7 +97,8 @@ export class DayNight {
 
   /** Tint the whole scene for the time of day (drawn over fish and decorations). */
   drawLighting(ctx, worldW, scene, t) {
-    const { dark, warm } = this.light;
+    const { dark, warm, bright } = tankLight(this.game.state?.env, this.light);
+    if (bright) drawBright(ctx, worldW);
     if (!dark && !warm) return;
     if (warm > 0) { ctx.fillStyle = `rgba(255,140,90,${warm * 0.16})`; ctx.fillRect(0, 0, worldW, 900); }
     if (dark > 0) {
@@ -105,30 +107,28 @@ export class DayNight {
       g.addColorStop(1, `rgba(8,12,45,${dark})`);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, worldW, 900);
-      // soft moonlight from above
-      const mg = ctx.createRadialGradient(worldW * 0.7, -60, 20, worldW * 0.7, -60, 520);
-      mg.addColorStop(0, `rgba(200,220,255,${dark * 0.35})`);
-      mg.addColorStop(1, 'rgba(200,220,255,0)');
-      ctx.fillStyle = mg;
-      ctx.fillRect(0, 0, worldW, 600);
+      // soft moonlight from above (not into a dark or deep tank)
+      const moon = this.light.dark > 0 && this.game.state?.env?.light !== 'dark' && this.game.state?.env?.depth !== 'deep';
+      const mg = moon && ctx.createRadialGradient(worldW * 0.7, -60, 20, worldW * 0.7, -60, 520);
+      if (mg) {
+        mg.addColorStop(0, `rgba(200,220,255,${dark * 0.35})`);
+        mg.addColorStop(1, 'rgba(200,220,255,0)');
+        ctx.fillStyle = mg;
+        ctx.fillRect(0, 0, worldW, 600);
+      }
       this.drawGlows(ctx, scene, t, dark);
     }
   }
 
   drawGlows(ctx, scene, t, dark) {
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
     for (const f of scene.fish) {
       const sp = SPECIES_BY_ID[f.speciesId];
       if (!glowsAtNight(sp)) continue;
-      const m = f.m, r = 70 * m.size + 20;
+      const m = f.m, r = 58 * m.size + 16;
       const c = GLOW_COLOR[sp.art] || '170,230,255';
       const a = dark * (0.5 + 0.12 * Math.sin(t * 2 + m.bobPhase));
-      const g = ctx.createRadialGradient(m.x, m.y, 4, m.x, m.y, r);
-      g.addColorStop(0, `rgba(${c},${a})`);
-      g.addColorStop(1, `rgba(${c},0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(m.x, m.y, r, 0, Math.PI * 2); ctx.fill();
+      drawGlow(ctx, m.x, m.y, r, c, a);
     }
     const R = this.game.renderer;
     for (const d of scene.decorSorted) {
@@ -136,11 +136,7 @@ export class DayNight {
       if (!c) continue;
       const pl = R.decorPlacement(d);
       const x = pl.x, y = pl.y - c[1] * pl.s / 0.9;
-      const g = ctx.createRadialGradient(x, y, 4, x, y, c[2]);
-      g.addColorStop(0, `rgba(${c[0]},${dark * 0.6})`);
-      g.addColorStop(1, `rgba(${c[0]},0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(x, y, c[2], 0, Math.PI * 2); ctx.fill();
+      drawGlow(ctx, x, y, c[2], c[0], dark * 0.6);
     }
     ctx.restore();
   }

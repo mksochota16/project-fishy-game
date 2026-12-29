@@ -111,6 +111,9 @@ import { SAND_Y } from '../src/render/background.js';
 
 import { CompanySystem, canEat as canEats, wrongHome, wishParts, joinRisks, betterTank, babyEaters, homeLabel, homeLines } from '../src/sim/company.js';
 import { buyWithCare, moveWithCare } from '../src/ui/homeDialog.js';
+import { ENV, ENV_KEYS, GEAR, defaultEnv, normalizeEnv, envFor, envMissing } from '../src/data/environment.js';
+import { envNeeds, refit, harmedBy } from '../src/sim/company.js';
+import { tankLight } from '../src/render/envArt.js';
 import { createMotion, updateMotion } from '../src/sim/behaviour.js';
 import { fishSize, drawSize } from '../src/sim/fish.js';
 import { canProduce } from '../src/sim/treasures.js';
@@ -819,7 +822,7 @@ test('contests: scoring, rivals, entry rules', () => {
 
 test('economy: pricier shop fish earn more and pay back in 0.8-4 h', () => {
   const shop = SPECIES.filter((s) => !s.breedingOnly).sort((a, b) => a.price.coins - b.price.coins);
-  assert(shop.length === 37, `37 shop fish, got ${shop.length}`);
+  assert(shop.length === 44, `44 shop fish, got ${shop.length}`);
   for (const sp of shop) {
     const inc = incomePerHour(sp), pay = sp.price.coins / inc;
     assert(pay >= 0.8 && pay <= 4, `${sp.id} pays back in ${pay.toFixed(2)} h`);
@@ -2178,6 +2181,87 @@ test('company: new fish stay out of the pond, prices pay back, and the v30 save 
     assert(a.ok && now.length === all.length && all.every((f) => { const n = now.find((x) => x.id === f.id); return n && n.health === f.health && n.growth === f.growth && n.happiness === f.happiness && JSON.stringify(n.kin) === JSON.stringify(f.kin); }), `v${name}`);
     assert(a.state.player.coins === raw.player.coins && a.state.stats.eaten === 0, `v${name} wallet`);
   }
+});
+
+// ---------- version 32: tanks with their own water ----------
+
+const envWith = (o) => normalizeEnv({ ...o, gear: Object.keys(GEAR) });
+const WATER = SPECIES.filter((s) => Object.keys(envNeeds(s)).length);
+
+/** Every combination of settings. */
+const allEnvs = () => ENV_KEYS.reduce((list, k) => list.flatMap((e) => ENV[k].levels.map((l) => ({ ...e, [k]: l }))), [{}]).map(envWith);
+
+test('water: exactly the right fish suffer in all 96 kinds of tank', () => {
+  const want = { sun_dancer: (e) => e.temp === 'warm' && e.light === 'bright', frost_finner: (e) => e.temp === 'icy', river_racer: (e) => e.current === 'strong', glimmer_squid: (e) => e.light === 'dark' || e.light === 'dim', lava_snapper: (e) => e.temp === 'warm', snow_crab_hopper: (e) => e.temp === 'icy', gulper_ghost: (e) => e.light === 'dark' && e.depth === 'deep' };
+  const envs = allEnvs(); assert(envs.length === 96 && WATER.length === 7 && WATER.every((s) => want[s.id]), 'seven water fish');
+  for (const env of envs) for (const s of [...SPECIES, ...SECRET_SPECIES]) {
+    const f = { speciesId: s.id }, bad = wrongHome(f, { fish: [f], env });
+    assert(!bad === (want[s.id] ? want[s.id](env) : true), `${s.id} in ${JSON.stringify(env)}`);
+  }
+});
+
+test('water: the wrong tank kills in 25 to 35 minutes, the right one heals', () => {
+  for (const s of WATER) {
+    const f = grown(s.id), st = newGameState(); st.fish = [f]; f.health = 100; assert(/^Needs /.test(wrongHome(f, st)), s.id);
+    let died = null, t = 0; const ev = { emit(n, x, cause) { if (n === 'fish:died') died = cause; } };
+    f.starred = true;
+    for (; !died && t < 7200; t += 5) { f.hunger = 20; updateNeeds(f, 5, ev, !!wrongHome(f, st)); }
+    assert(died === 'home' && t / 60 > 25 && t / 60 < 35, `${s.id} ${t / 60} min`);
+    st.env = envFor(envNeeds(s)).env; f.health = 35; for (let k = 0; k < 400; k++) { f.hunger = 20; updateNeeds(f, 5, ev, !!wrongHome(f, st)); }
+    assert(f.health === 100 && canProduce(f, st), `${s.id} recovers`);
+    st.env = defaultEnv(); assert(!canProduce(f, st) && happinessTarget(f, tankContext(st)) < 35, `${s.id} no treasure, sad`);
+  }
+});
+
+test('water: ordinary fish lose at most 6 happiness per rough setting, and a few have likes', () => {
+  const part = (id, env) => { const st = newGameState(); st.fish = [grown(id)]; const plain = wishParts(st.fish[0], tankContext(st)).reduce((s, p) => s + p.value, 0); st.env = envWith(env); return wishParts(st.fish[0], tankContext(st)).reduce((s, p) => s + p.value, 0) - plain; };
+  assert(part('sunny_dotfish', { temp: 'icy', light: 'dark', current: 'strong', depth: 'deep' }) === -24 && part('sunny_dotfish', { temp: 'icy' }) === -6, 'rough');
+  for (const e of [{ temp: 'cool' }, { temp: 'warm' }, { light: 'dim' }, { light: 'bright' }, { current: 'still' }]) assert(part('sunny_dotfish', e) === 0, JSON.stringify(e));
+  assert(part('lantern_angler', { light: 'dim' }) === 6 && part('lantern_angler', { light: 'dark' }) === 6 && part('velvet_manta', { depth: 'deep' }) === 6 && part('snowdrift_angel', { temp: 'cool' }) === 6 && part('phoenix_wrasse', { temp: 'warm' }) === 6, 'likes');
+  for (const s of WATER) { const st = newGameState(); st.fish = [grown(s.id)]; st.env = envFor(envNeeds(s)).env; assert(happinessTarget(st.fish[0], tankContext(st)) >= 50, `${s.id} is content at home`); }
+});
+
+test('water: equipment is paid once per tank, needs level 16, and settings survive switching and saving', () => {
+  const st = newGameState(); st.player.level = 15; st.player.coins = 5000; const { tank } = fakeGame(st);
+  assert(!tank.buyGear('cooler') && st.player.coins === 5000, 'level 16');
+  st.player.level = 16; assert(!tank.setEnv('temp', 'icy') && st.env.temp === 'normal', 'needs the cooler');
+  assert(tank.buyGear('cooler') && !tank.buyGear('cooler') && st.player.coins === 4100, 'paid once');
+  assert(tank.setEnv('temp', 'icy') && tank.setEnv('temp', 'cool') && tank.setEnv('temp', 'icy') && !tank.setEnv('temp', 'warm') && st.player.coins === 4100, 'free switching');
+  const i = addTank(st); swapTank(st, i); assert(st.env.temp === 'normal' && !st.env.gear.length, 'a new tank is ordinary');
+  tank.buyGear('lamps'); tank.setEnv('light', 'dark'); swapTank(st, 0); assert(st.env.temp === 'icy' && st.env.light === 'normal' && st.env.gear.join() === 'cooler', 'back');
+  const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state;
+  assert(JSON.stringify(back.env) === JSON.stringify(st.env) && JSON.stringify(back.tanks[i].env) === JSON.stringify(st.tanks[i].env) && back.tanks[i].env.light === 'dark', 'saved');
+  assert(normalizeEnv({ temp: 'icy', light: 'purple', gear: ['x'] }).temp === 'normal' && JSON.stringify(normalizeEnv(null)) === JSON.stringify(defaultEnv()), 'repaired');
+});
+
+test('water: warnings offer to change the tank or buy an equipped one, and never harm who lives there', async () => {
+  const st = newGameState(); st.player.level = 40; st.player.coins = 20000; st.player.pearls = 99; st.fish = [grown('sunny_dotfish')];
+  const g = fakeGame(st), buy = (id) => ({ speciesId: id, growth: 0 });
+  g.fishById = (id) => st.fish.find((f) => f.id === id); g.cannotBuy = () => null; g.moveFish = (f, i) => !moveFishTo(st, f, i);
+  g.buyFish = (id) => { st.player.coins -= SPECIES_BY_ID[id].price.coins; const f = grown(id, { growth: 0 }); st.fish.push(f); return f; };
+  const btns = () => [...document.querySelectorAll('.overlay .dialog-actions button')], clear = () => document.querySelectorAll('.overlay').forEach((o) => o.remove());
+  const press = (re) => { const b = btns().find((x) => re.test(x.textContent)), all = btns().map((x) => x.textContent).join(' / '); if (!b) { clear(); throw new Error(`no ${re} in ${all}`); } b.click(); };
+  assert(/needs icy water/.test(joinRisks(st, buy('frost_finner'), 0).join()), 'named');
+  let p = buyWithCare(g, 'frost_finner', null); press(/Give this tank icy water \(900 coins\)/); await p; clear();
+  assert(st.env.temp === 'icy' && st.fish.length === 2 && st.player.coins === 20000 - 900 - 820, 'tank changed');
+  assert(!refit(st, buy('lava_snapper'), 0) && harmedBy(st, 0, defaultEnv())[0] === st.fish[1], 'the frost finner keeps its ice');
+  const c = st.player.coins; p = buyWithCare(g, 'gulper_ghost', null); press(/right equipment \(3,000 coins\)/); await p; clear();
+  assert(st.tanks[1].env.light === 'dark' && st.tanks[1].env.depth === 'deep' && st.tanks[1].fish.length === 1 && st.player.coins === c - 3000 - 1900, 'equipped tank');
+  assert(betterTank(st, buy('gulper_ghost')) === 1 && betterTank(st, buy('glimmer_squid')) === 1 && betterTank(st, buy('river_racer')) === -1, 'finds it again');
+  await buyWithCare(g, 'snow_crab_hopper', null); clear(); assert(st.fish.length === 3, 'no question when the tank is right');
+  p = moveWithCare(g, st.fish[1], 1); press(/anyway/); assert(await p === true && st.tanks[1].fish.length === 2, 'moved anyway'); clear();
+});
+
+test('water: fish keep their place in a strong current and face it; light follows the setting', () => {
+  let right = 0, n = 0;
+  for (const id of ['giant_sunfloat', 'sunny_dotfish', 'river_racer', 'curly_seahorse', 'jelly_bell'].filter((x) => SPECIES_BY_ID[x])) {
+    const sp = SPECIES_BY_ID[id]; let sum = 0;
+    for (let k = 0; k < 10; k++) for (let t = 0, m = createMotion(1600, 1.5); t < 240; t += 0.05) { updateMotion(m, sp, 0.05, { worldW: 1600, t, flow: -24 }); assert(m.x > 0 && m.x < 1600, `${id} at ${m.x}`); sum += m.x; if (Math.abs(m.vx) < 25) { n++; if (m.facing === 1) right++; } }
+    assert(sum / 48000 > 400, `${id} is not stuck at the glass: ${sum / 48000}`);
+  }
+  assert(right / n > 0.95, 'resting fish face the current');
+  const noon = { dark: 0, warm: 0 }, night = { dark: 0.6, warm: 0 };
+  assert(tankLight(envWith({ light: 'dark' }), noon).dark > 0.6 && tankLight(defaultEnv(), noon).dark === 0 && tankLight(envWith({ light: 'bright' }), night).dark < 0.2 && tankLight(defaultEnv(), night).dark === 0.6, 'light');
 });
 
 // ?part=1/3 runs every third test, so the suite can be split over several pages

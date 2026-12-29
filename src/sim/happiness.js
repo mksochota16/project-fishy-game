@@ -40,6 +40,7 @@ export function tankContext(state, now = Date.now()) {
     hiding: [...types].some((t) => HIDING_DECOR.has(t)),
     counts,
     company: companyFacts(state.fish),
+    env: state.env,
     cleanliness: state.cleanliness ?? 100,
     curious: (state.curiousUntil || 0) > now,
     comfortBonus: state.comfortBonus || 0,   // gadgets (mood lamp) add to this

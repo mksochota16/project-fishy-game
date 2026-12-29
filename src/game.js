@@ -2,6 +2,7 @@
  * Game orchestrator: owns state and systems, runs the simulation step,
  * routes input, and connects simulation events to UI feedback.
  */
+import { EnvArt } from './render/envArt.js';
 import { CompanySystem, wrongHome } from './sim/company.js';
 import { Events } from './core/events.js';
 import { rand } from './core/rng.js';
@@ -109,6 +110,7 @@ export class Game {
     new FeedTricks(this); // sets this.feedTricks
     new DayNight(this); // sets this.daynight
     new CompanySystem(this); // sets this.company
+    new EnvArt(this);
     this.play = this.registerPanel(new PlayPanel(this));
     this.fishdex = this.registerPanel(new FishdexPanel(this));
     new DailySystem(this); // sets this.daily
@@ -572,13 +574,14 @@ export class Game {
         }
       }
 
-      updateMotion(m, sp, dt, { worldW, t, energy, override, youth: youthOf(f), vigour: 1 + traits(f).speed / 100 });
+      updateMotion(m, sp, dt, { worldW, t, energy, override, youth: youthOf(f), flow: this.state.env?.current === 'strong' ? -24 : 0, vigour: 1 + traits(f).speed / 100 });
     }
     separate(this.state.fish, dt);
 
     this.food.update(dt, t);
     this.treasures.update(dt);
     for (const s of this.systems) s.update(dt, simDt, t);
+    this.particles.flow = this.state.env?.current === 'strong' ? -48 : 0;
     this.particles.update(dt, t);
 
     for (let i = this.dying.length - 1; i >= 0; i--) {

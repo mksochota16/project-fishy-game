@@ -2,6 +2,7 @@
  * Tank actions: decorations (buy, place, store, flip, sell), capacity upgrades,
  * themes, the auto-feeder and premium food packs. Also runs the auto-feeder.
  */
+import { ENV, GEAR, ENV_LEVEL } from '../data/environment.js';
 import { rand } from '../core/rng.js';
 import { DECOR_BY_TYPE, decorRefund, XP_DECOR } from '../data/decor.js';
 import { decorCapacity } from '../data/economy.js';
@@ -142,6 +143,46 @@ export class Tank {
     if (step >= u.prices.length) return null;
     const price = tankUpgradePrice(u.prices[step], activeIndex(this.state));
     return { ...price, from: u.steps[step], to: u.steps[step + 1] };
+  }
+
+  // ---------- environment (per tank) ----------
+
+  buyGear(id) {
+    const st = this.state, g = GEAR[id];
+    if (!g || st.env.gear.includes(id)) return false;
+    const why = this.cannotAfford({ coins: g.price }, ENV_LEVEL);
+    if (why) return this.fail(why);
+    this.pay({ coins: g.price });
+    st.env.gear.push(id);
+    this.game.xp(XP_UPGRADE);
+    this.game.toasts.show(`${g.name} installed in this tank!`, { icon: 'star', tone: 'good' });
+    this.game.events.emit('gear:bought', id);
+    this.game.events.emit('save:request');
+    return true;
+  }
+
+  /** Switch one water setting of the tank on screen. */
+  setEnv(key, level) {
+    const env = this.state.env, need = ENV[key]?.gear[level];
+    if (!ENV[key]?.levels.includes(level) || env[key] === level) return false;
+    if (need && !env.gear.includes(need)) return this.fail(`Needs the ${GEAR[need].name.toLowerCase()}`);
+    env[key] = level;
+    this.game.events.emit('env:changed', key, level);
+    this.game.events.emit('save:request');
+    return true;
+  }
+
+  /** Pay for a plan from envFor() and put it into tank `i`. */
+  applyEnv(plan, i) {
+    if (plan.price) {
+      const why = this.cannotAfford({ coins: plan.price }, ENV_LEVEL);
+      if (why) return this.fail(why);
+      this.pay({ coins: plan.price });
+    }
+    if (i === activeIndex(this.state)) this.state.env = plan.env; else this.state.tanks[i].env = plan.env;
+    this.game.events.emit('env:changed');
+    this.game.events.emit('save:request');
+    return true;
   }
 
   // ---------- extra tanks ----------

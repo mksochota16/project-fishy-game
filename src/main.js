@@ -3,6 +3,7 @@
  * Boot order: claim the tab → open storage → load (or start a new game)
  * → apply time away → start autosave → run the loop.
  */
+import { GEAR, normalizeEnv } from './data/environment.js';
 import { inherit } from './sim/genes.js';
 import { Clock } from './core/clock.js';
 import { rand } from './core/rng.js';
@@ -247,6 +248,7 @@ function devHooks() {
       st.fish.forEach((f, i) => { f.happiness = vals[Math.min(i, vals.length - 1)]; f.fun = f.happiness; });
     }
     if (params.has('friend')) st.fish.forEach((f) => { f.friendship = Number(params.get('friend')); });
+    if (params.has('env')) { st.env = normalizeEnv({ ...Object.fromEntries(params.get('env').split(',').map((p) => p.split(':'))), gear: Object.keys(GEAR) }); }
     if (params.has('theme')) { st.themesOwned.push(params.get('theme')); game.tank.useTheme(params.get('theme')); }
     if (params.has('court')) {
       const n = st.fish.length;

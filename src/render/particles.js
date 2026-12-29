@@ -55,11 +55,12 @@ export class Particles {
       const b = bs[i];
       if (b.delay > 0) { b.delay -= dt; continue; }
       b.y += b.vy * dt;
+      if (this.flow) b.x0 += this.flow * dt;
       b.x = b.x0 + Math.sin(t * 2.2 + b.ph) * b.wob * (1 - b.y / SAND_Y * 0.3);
       if (b.y < -20) bs.splice(i, 1);
     }
     for (const m of this.motes) {
-      m.x += Math.sin(t * 0.3 + m.ph) * m.sp * dt;
+      m.x += (Math.sin(t * 0.3 + m.ph) * m.sp + (this.flow || 0) * 1.6) * dt;
       m.y += Math.cos(t * 0.23 + m.ph) * m.sp * 0.6 * dt - 1.5 * dt;
       if (m.y < 10) m.y = SAND_Y - 10;
       if (m.x < 0) m.x += this.worldW; else if (m.x > this.worldW) m.x -= this.worldW;

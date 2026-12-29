@@ -55,6 +55,8 @@ export const BODY = {
   paintboxDragonet: [-34, -18, 38, 17, 13], hammerPup: [-44, -14, 34, 13, 26], giantSunfloat: [-36, -38, 42, 38, 17], velvetManta: [-34, -13, 38, 11, 19],
   razorPiranha: [-38, -31, 40, 31, 10], voltEel: [-104, -17, 67, 17, 38], ghostGlassfish: [-34, -21, 38, 20, 11], silverBarracuda: [-58, -13, 64, 12, 26],
   stoneStinger: [-38, -27, 41, 21, 12], reefShark: [-54, -18, 57, 16, 8], emperorArowana: [-52, -15, 56, 18, 28],
+  sunDancer: [-33, -28, 37, 28, 10], frostFinner: [-36, -22, 41, 20, 13], riverRacer: [-51, -18, 55, 16, 26], glimmerSquid: [-18, -19, 58, 19, 58],
+  lavaSnapper: [-38, -28, 42, 25, 14], snowCrab: [-31, -18, 31, 18, 31], gulperGhost: [-24, -24, 54, 10, 26],
 };
 const rgbOf = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 /** How different two colours look, 0 to about 1. */

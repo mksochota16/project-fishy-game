@@ -4,6 +4,7 @@
  *
  * Bump SAVE_VERSION when the shape changes and add a step in migrate.js.
  */
+import { defaultEnv, normalizeEnv } from '../data/environment.js';
 import { normalizeGenes } from '../sim/genes.js';
 import { normalizeMedals } from '../data/medals.js';
 import { normalizeDay } from '../data/diner.js';
@@ -50,6 +51,7 @@ export function newGameState(now = Date.now()) {
     eggs: [],
     treasures: [],
     theme: 'lagoon',
+    env: defaultEnv(),
     inventory: {},
     discovered: ['sunny_dotfish'],
     cleanliness: 100,
@@ -272,6 +274,7 @@ function normalizeTank(data, warnings) {
     fish: alive, decor, eggs, treasures,
     theme: THEME_BY_ID[data.theme] ? data.theme : 'lagoon',
     cleanliness: num(data.cleanliness, 100, 0, 100),
+    env: normalizeEnv(data.env),
     upgrades: {
       fishCap: Math.floor(num(data.upgrades?.fishCap, 0, 0, 20)),
       decorCap: Math.floor(num(data.upgrades?.decorCap, 0, 0, 20)),
@@ -352,6 +355,7 @@ export function normalize(data) {
     treasures: live.treasures,
     theme: live.theme,
     cleanliness: live.cleanliness,
+    env: live.env,
     activeTank: 0,
     tanks: [],
     games: Object.fromEntries(Object.entries(data.games && typeof data.games === 'object' ? data.games : {})

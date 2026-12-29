@@ -210,7 +210,7 @@ export const SPECIES = [
     treasure: { kind: 'gem', everyMin: 7, count: 2 }, sellBase: 1150,
   },
   {
-    id: 'lantern_angler', name: 'Lantern Angler', art: 'lanternAngler', rarity: 'rare', nocturnal: true, wishes: 'fewNeighbours',
+    id: 'lantern_angler', name: 'Lantern Angler', art: 'lanternAngler', rarity: 'rare', nocturnal: true, wishes: 'fewNeighbours', likesEnv: { light: ['dim', 'dark'] },
     desc: "A grinning deep-sea angler with its own glowing lantern. Brightest at night.",
     price: { coins: 1100, pearls: 8 }, unlockLevel: 26,
     speed: 30, growthMin: 16, adultSize: 1.05,
@@ -250,7 +250,7 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 15 }, sellBase: 2600,
   },
   {
-    id: 'velvet_manta', name: 'Velvet Manta', art: 'velvetManta', rarity: 'rare', swim: 'glide', wishes: 'partner',
+    id: 'velvet_manta', name: 'Velvet Manta', art: 'velvetManta', rarity: 'rare', swim: 'glide', wishes: 'partner', likesEnv: { depth: ['deep'] },
     desc: "Glides through the tank on wide velvet wings. The grandest fish in the shop.",
     price: { coins: 2800, pearls: 25 }, unlockLevel: 46,
     speed: 48, growthMin: 18, adultSize: 1.6,
@@ -263,7 +263,7 @@ export const SPECIES = [
   //   hunts    { upTo: eats fish smaller than this part of its own size, pack: this many together eat any size }
   //   harms    { kind, reach, damage (health points), every (seconds) }, never kills
   //   friends  species it never eats, shocks or poisons (its own kind is always safe)
-  //   needs    { maxFish } slowly dies when this isn't met
+  //   needs    { maxFish, temp, light, current, depth } slowly dies when this isn't met
   //   wishes   changes happiness only (see wishParts in sim/company.js)
   {
     id: 'razor_piranha', name: 'Razor Piranha', art: 'razorPiranha', rarity: 'rare', picky: true,
@@ -329,6 +329,71 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 16 }, sellBase: 2330,
   },
 
+  // Fish for tanks with their own environment (v32). `needs` may also name water settings (see data/environment.js).
+  {
+    id: 'sun_dancer', name: 'Sun Dancer', art: 'sunDancer', rarity: 'rare', picky: true,
+    needs: { temp: ['warm'], light: ['bright'] },
+    desc: "Spins in the sunshine all day long. Needs a warm, bright tank, or it wilts like a flower.",
+    price: { coins: 700 }, unlockLevel: 18,
+    speed: 66, growthMin: 12, adultSize: 1.05,
+    eggs: [1, 2], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 13, count: 3 }, sellBase: 820,
+  },
+  {
+    id: 'frost_finner', name: 'Frost Finner', art: 'frostFinner', rarity: 'rare', picky: true,
+    needs: { temp: ['icy'] },
+    desc: "Its crystal fins would melt in ordinary water. Loves a tank with ice on the glass.",
+    price: { coins: 820 }, unlockLevel: 20,
+    speed: 58, growthMin: 13, adultSize: 1.0,
+    eggs: [1, 2], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 8, count: 2 }, sellBase: 960,
+  },
+  {
+    id: 'river_racer', name: 'River Racer', art: 'riverRacer', rarity: 'rare', picky: true,
+    needs: { current: ['strong'] },
+    desc: "A silver salmon that only feels alive when it swims against a strong current.",
+    price: { coins: 950, pearls: 5 }, unlockLevel: 23,
+    speed: 90, growthMin: 13, adultSize: 1.25,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 7, count: 2 }, sellBase: 1110,
+  },
+  {
+    id: 'glimmer_squid', name: 'Glimmer Squid', art: 'glimmerSquid', rarity: 'rare', picky: true,
+    needs: { light: ['dark', 'dim'] },
+    desc: "Talks by flashing its colours, which nobody can see when the light is on.",
+    price: { coins: 1050, pearls: 7 }, unlockLevel: 25,
+    speed: 54, growthMin: 14, adultSize: 1.1,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 9, count: 3 }, sellBase: 1230,
+  },
+  {
+    id: 'lava_snapper', name: 'Lava Snapper', art: 'lavaSnapper', rarity: 'rare', picky: true,
+    needs: { temp: ['warm'] },
+    desc: "Black as cooled lava, with a warm glow in every crack. Shivers at once in cool water.",
+    price: { coins: 1250, pearls: 10 }, unlockLevel: 28,
+    speed: 52, growthMin: 15, adultSize: 1.15,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 8, count: 3 }, sellBase: 1460,
+  },
+  {
+    id: 'snow_crab_hopper', name: 'Snow Crab Hopper', art: 'snowCrab', rarity: 'rare', picky: true, swim: 'bottom',
+    needs: { temp: ['icy'] },
+    desc: "A fluffy white crab in a winter coat. Hops along the sand of icy tanks.",
+    price: { coins: 1400, pearls: 11 }, unlockLevel: 30,
+    speed: 30, growthMin: 16, adultSize: 0.95,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'gem', everyMin: 5, count: 2 }, sellBase: 1640,
+  },
+  {
+    id: 'gulper_ghost', name: 'Gulper Ghost', art: 'gulperGhost', rarity: 'rare', picky: true,
+    needs: { light: ['dark'], depth: ['deep'] },
+    desc: "Mostly mouth, and very polite about it. Comes from the deepest, darkest part of the sea.",
+    price: { coins: 1900, pearls: 15 }, unlockLevel: 36,
+    speed: 34, growthMin: 18, adultSize: 1.45,
+    eggs: [1, 1], hatchMin: 6, cooldownH: 1.5,
+    treasure: { kind: 'pearl', everyMin: 17 }, sellBase: 2220,
+  },
+
   // Breeding-only rare fish. `breed` holds the recipe (see sim/rareRules.js).
   {
     id: 'golden_dotfish', name: 'Golden Dotfish', art: 'sunnyDotfish', palette: 'golden', rarity: 'legendary', breedingOnly: true,
@@ -363,7 +428,7 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 22, count: 2 }, sellBase: 2600,
   },
   {
-    id: 'phoenix_wrasse', name: 'Phoenix Wrasse', art: 'emberWrasse', palette: 'phoenix', rarity: 'legendary', breedingOnly: true,
+    id: 'phoenix_wrasse', name: 'Phoenix Wrasse', art: 'emberWrasse', palette: 'phoenix', rarity: 'legendary', breedingOnly: true, likesEnv: { temp: ['warm'] },
     breed: { parents: ['ember_wrasse'], when: { theme: 'volcanic', decor: ['volcano'] } },
     desc: 'Born in the heat of the vents, with fins like flickering flames.',
     speed: 82, growthMin: 17, adultSize: 1.1,
@@ -379,7 +444,7 @@ export const SPECIES = [
     treasure: { kind: 'pearl', everyMin: 22, count: 2 }, sellBase: 1800,
   },
   {
-    id: 'snowdrift_angel', name: 'Snowdrift Angel', art: 'glassAngel', palette: 'snow', rarity: 'legendary', breedingOnly: true,
+    id: 'snowdrift_angel', name: 'Snowdrift Angel', art: 'glassAngel', palette: 'snow', rarity: 'legendary', breedingOnly: true, likesEnv: { temp: ['cool', 'icy'] },
     breed: { parents: ['glass_angel'], when: { theme: 'arctic', months: [12, 1, 2] } },
     desc: 'White as fresh snow, with frosty blue edges. Only hatches in winter.',
     speed: 44, growthMin: 18, adultSize: 1.15,
