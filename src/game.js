@@ -17,6 +17,7 @@ import { ROT_DIRT } from './sim/food.js';
 import { FoodSystem } from './sim/food.js';
 import { TreasureSystem, catchUpTreasures, resetTreasureTimers } from './sim/treasures.js';
 import { addXp } from './sim/progression.js';
+import { traits } from './sim/genes.js';
 import { BreedingSystem } from './sim/breeding.js';
 import { Tank } from './sim/tank.js';
 import { WellbeingSystem } from './sim/wellbeing.js';
@@ -549,7 +550,7 @@ export class Game {
         }
       }
 
-      updateMotion(m, sp, dt, { worldW, t, energy, override, youth: youthOf(f) });
+      updateMotion(m, sp, dt, { worldW, t, energy, override, youth: youthOf(f), vigour: 1 + traits(f).speed / 100 });
     }
     separate(this.state.fish, dt);
 

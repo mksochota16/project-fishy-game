@@ -12,6 +12,7 @@ export function start(Cls, species = 'stripe_dart', setup = null) {
   const st = newGameState();
   st.player.level = 30;
   st.fish = [createFish(species, { growth: 1 })];
+  st.fish[0].genes = null; // a plain member of its species, so runs can be compared
   setup?.(st);
   const log = {};
   const game = {

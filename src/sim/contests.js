@@ -4,7 +4,7 @@
  * against three rivals and first place wins a prize, a trophy decoration
  * and the next tier. One entry per contest every 30 minutes of real time.
  */
-import { speciesStats } from '../data/stats.js';
+import { ownStats } from '../data/stats.js';
 import { rand, pick, randInt } from '../core/rng.js';
 import { clamp } from '../core/util.js';
 import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
@@ -41,7 +41,7 @@ export const CONTESTS = [
     id: 'speed', name: 'Speed race', level: 10,
     blurb: 'A dash across the reef. Fast, nimble fish, close friends and trained fish win.',
     score: (f) => {
-      const st = speciesStats(SPECIES_BY_ID[f.speciesId]);
+      const st = ownStats(f);
       return st.speed * 0.4 + st.agility * 0.1 + st.stamina * 0.05 + friendshipLevel(f) * 5 + (f.tricks?.length || 0) * 3 + (f.happiness ?? 60) * 0.15 + f.growth * 10;
     },
   },
@@ -119,7 +119,7 @@ export function makeRivals(st, tierIdx) {
 export function runContest(st, c, f, tierIdx, rivals = makeRivals(st, tierIdx)) {
   const base = c.score(f);
   const perf = base * rand(0.92, 1.08);
-  const all = [{ you: true, name: f.name, speciesId: f.speciesId, morph: f.morph || 0, shiny: !!f.shiny, score: perf }, ...rivals]
+  const all = [{ you: true, name: f.name, speciesId: f.speciesId, morph: f.morph || 0, shiny: !!f.shiny, genes: f.genes, score: perf }, ...rivals]
     .sort((a, b) => b.score - a.score);
   const place = all.findIndex((x) => x.you) + 1;
   return { base, perf, place, all };

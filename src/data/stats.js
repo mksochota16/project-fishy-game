@@ -4,11 +4,13 @@
  * - agility: how sharply it turns; small, nimble fish are best
  * - stamina: how many knocks it can take and how long its air lasts;
  *            big and rare fish are best
+ * Each fish also has its own inherited plus or minus (sim/genes.js).
  * Derived from species data, with optional per-species `agility` /
  * `stamina` overrides. On game day a happy, friendly fish gets up to +10%.
  */
 import { friendLevel } from './traits.js';
 import { SPECIES_BY_ID } from './species.js';
+import { traits } from '../sim/genes.js';
 
 const SWIM_AGILITY = { upright: -18, jelly: -22, eel: 6, glide: 4, bottom: -2, cave: -6 };
 const RARITY_STAMINA = { common: 0, uncommon: 5, rare: 10, legendary: 18, mythic: 25 };
@@ -31,9 +33,15 @@ export function formBonus(f) {
   return 1 + 0.05 * happy + 0.01 * friendLevel(f.friendship || 0);
 }
 
+/** Species stats plus what this fish inherited. */
+export function ownStats(f) {
+  const base = speciesStats(SPECIES_BY_ID[f.speciesId]), T = traits(f);
+  return { speed: clamp100(base.speed + T.speed), agility: clamp100(base.agility + T.agility), stamina: clamp100(base.stamina + T.stamina) };
+}
+
 /** Stats a fish plays with right now: babies are a bit weaker, happy friends a bit stronger. */
 export function fishStats(f) {
-  const base = speciesStats(SPECIES_BY_ID[f.speciesId]);
+  const base = ownStats(f);
   const k = formBonus(f) * (0.7 + 0.3 * Math.min(1, f.growth ?? 1));
   return { speed: clamp100(base.speed * k), agility: clamp100(base.agility * k), stamina: clamp100(base.stamina * k) };
 }
@@ -42,7 +50,7 @@ export function fishStats(f) {
 export const statLerp = (v, lo, hi) => lo + (hi - lo) * (v / 100);
 
 /** Small HTML bars for the stats (fish picker, Fishdex, fish panel). */
-export function statBarsHtml(stats, { compact = false } = {}) {
+export function statBarsHtml(stats, { compact = false, diff = null } = {}) {
   return `<div class="stat-bars${compact ? ' compact' : ''}">${Object.keys(STAT_NAMES).map((k) =>
-    `<div class="stat-bar stat-${k}"><span>${STAT_NAMES[k]}</span><i><b style="width:${stats[k]}%"></b></i>${compact ? '' : `<em>${stats[k]}</em>`}</div>`).join('')}</div>`;
+    `<div class="stat-bar stat-${k}"><span>${STAT_NAMES[k]}${diff && diff[k] ? ` <small class="${diff[k] > 0 ? 'up' : 'down'}">${diff[k] > 0 ? '+' : '−'}${Math.abs(diff[k])}</small>` : ''}</span><i><b style="width:${stats[k]}%"></b></i>${compact ? '' : `<em>${stats[k]}</em>`}</div>`).join('')}</div>`;
 }

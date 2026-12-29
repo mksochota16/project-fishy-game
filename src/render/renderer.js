@@ -4,9 +4,10 @@
  */
 import { WORLD_H, SAND_Y, THEMES, renderBackdrop, drawLightBands } from './background.js';
 import { DECOR_ART } from './decorArt.js';
-import { FISH_ART, paletteFor, palePalette, youngPalette, FISH_BOUNDS } from './fishArt.js';
+import { FISH_ART, palePalette, youngPalette, FISH_BOUNDS } from './fishArt.js';
 import { distress, HUNGRY_AT, youthOf } from '../sim/fish.js';
 import { setEyeScale } from './fishKit.js';
+import { fishPalette, paintFish } from './geneArt.js';
 import { TAU } from '../core/util.js';
 import { drawSymptoms } from '../sim/illness.js';
 
@@ -117,9 +118,9 @@ export class Renderer {
     const art = FISH_ART[sp.art];
     if (!art) return;
     const dis = distress(fish);
-    const key = `${sp.art}|${sp.palette || ''}|${fish.morph || 0}|${fish.shiny ? 1 : 0}`;
     const youth = youthOf(fish);
-    let pal = paletteFor(sp, fish.morph || 0, fish.shiny);
+    const look = fishPalette(sp, fish), key = look.key;
+    let pal = look.pal;
     // young fish: pastel colours that deepen as they grow; full colour only as adults
     if (youth > 0) pal = youngPalette(pal, key, 0.15 + 0.3 * youth);
     pal = palePalette(pal, key + '|y' + Math.round(youth * 10), opts.dead ? 1 : dis);
@@ -141,7 +142,8 @@ export class Renderer {
     const fy = 1 - 0.06 * (1 - turn);
     ctx.scale(fx * s * (m.trickSX || 1), fy * s * (opts.flipY || 1));
     setEyeScale(1 + 0.45 * youth);
-    art(ctx, pal, {
+    ctx.save();
+    paintFish(ctx, sp, pal, {
       tail: Math.sin(m.tailPhase) * 0.32 * (1 - dis * 0.5) * (opts.dead ? 0 : 1),
       fin: m.finPhase,
       phase: m.tailPhase,
@@ -150,7 +152,8 @@ export class Renderer {
       sad: opts.dead ? 0 : dis,
       puff: m.puff || 0,
       happy: (fish.happiness ?? 60) >= 70,
-    });
+    }, fish, (1 - 0.5 * youth) * (1 - 0.5 * (opts.dead ? 1 : dis)));
+    ctx.restore();
     setEyeScale(1);
     if (fish.illness) drawSymptoms(ctx, fish, FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 }, t);
     if (sp.crown) drawCrown(ctx, FISH_BOUNDS[sp.art] || { rx: 50, ry: 35 }, t);

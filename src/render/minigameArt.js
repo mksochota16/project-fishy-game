@@ -6,7 +6,8 @@
  */
 import { TAU } from '../core/util.js';
 import { fillEll, circle, eye, setEyeScale } from './fishKit.js';
-import { FISH_ART, paletteFor, youngPalette } from './fishArt.js';
+import { FISH_ART, youngPalette } from './fishArt.js';
+import { fishPalette, paintFish } from './geneArt.js';
 import { youthOf } from '../sim/fish.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 
@@ -17,8 +18,9 @@ export function drawFishAt(ctx, fishOrId, x, y, scale, face, t, opts = {}) {
   const art = sp && FISH_ART[sp.art];
   if (!art) return;
   const youth = youthOf(f);
-  let pal = paletteFor(sp, f?.morph || opts.morph || 0, f?.shiny || false);
-  if (youth > 0) pal = youngPalette(pal, `${sp.art}|${sp.palette || ''}|${f.morph || 0}|${f.shiny ? 1 : 0}`, 0.15 + 0.3 * youth);
+  const look = fishPalette(sp, f, opts.morph);
+  let pal = look.pal;
+  if (youth > 0) pal = youngPalette(pal, look.key, 0.15 + 0.3 * youth);
   ctx.save();
   if (opts.alpha !== undefined) ctx.globalAlpha *= opts.alpha;
   ctx.translate(x, y);
@@ -26,7 +28,7 @@ export function drawFishAt(ctx, fishOrId, x, y, scale, face, t, opts = {}) {
   const turn = Math.min(1, Math.abs(face || 1));
   ctx.scale(Math.sign(face || 1) * (0.55 + 0.45 * turn) * scale, (1 - 0.06 * (1 - turn)) * scale);
   setEyeScale(1 + 0.45 * youth);
-  art(ctx, pal, { tail: Math.sin(t * (opts.tailSpeed || 9)) * 0.32, fin: t * 5, phase: t * 9, blink: (t % 3.7) > 3.6 ? 1 : 0, t, sad: 0, puff: opts.puff || 0, happy: opts.happy ?? true });
+  paintFish(ctx, sp, pal, { tail: Math.sin(t * (opts.tailSpeed || 9)) * 0.32, fin: t * 5, phase: t * 9, blink: (t % 3.7) > 3.6 ? 1 : 0, t, sad: 0, puff: opts.puff || 0, happy: opts.happy ?? true }, f, 1 - 0.5 * youth);
   setEyeScale(1);
   ctx.restore();
 }

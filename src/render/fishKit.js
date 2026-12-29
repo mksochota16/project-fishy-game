@@ -28,9 +28,13 @@ let eyeScale = 1;
 /** Young fish get bigger eyes: set before drawing a fish, reset to 1 after. */
 export function setEyeScale(k) { eyeScale = k; }
 export const eyeScaleNow = () => eyeScale;
+let eyeLog = null;
+/** Report every eye drawn (used once per species to keep markings off the eyes). */
+export function setEyeLog(fn) { eyeLog = fn; }
 
 export function eye(ctx, x, y, r, blink = 0, sad = 0, lid = '#888') {
   r *= eyeScale;
+  eyeLog?.(ctx, x, y, r);
   const open = 1 - blink * 0.92;
   fillEll(ctx, '#ffffff', x, y, r, r * open);
   if (open > 0.35) {

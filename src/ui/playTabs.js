@@ -91,7 +91,7 @@ export function renderContests(el, game) {
         b.innerHTML = `<canvas width="90" height="58"></canvas><b></b><small></small>`;
         b.querySelector('b').textContent = f.name;
         b.querySelector('small').textContent = why || (afford ? `Score about ${Math.round(c.score(f))}` : 'Not enough coins');
-        drawPortrait(b.querySelector('canvas'), SPECIES_BY_ID[f.speciesId], { morph: f.morph || 0, shiny: !!f.shiny });
+        drawPortrait(b.querySelector('canvas'), SPECIES_BY_ID[f.speciesId], { morph: f.morph || 0, shiny: !!f.shiny, fish: f });
         b.addEventListener('click', () => {
           const res = game.contests.enter(c.id, f);
           if (res) { game.play.close(); showContest(game, res); }
@@ -128,7 +128,7 @@ export function showContest(game, res) {
   const pics = lineup.map((x) => {
     const c = document.createElement('canvas');
     c.width = 150; c.height = 96;
-    drawPortrait(c, SPECIES_BY_ID[x.speciesId], { morph: x.morph, shiny: x.shiny });
+    drawPortrait(c, SPECIES_BY_ID[x.speciesId], { morph: x.morph, shiny: x.shiny, fish: x.you ? x : null });
     return c;
   });
   const maxScore = Math.max(...res.all.map((x) => x.score));

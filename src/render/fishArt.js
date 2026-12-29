@@ -378,6 +378,13 @@ function hslToHex(h, s, l) {
   return '#' + ((1 << 24) | (to(r) << 16) | (to(g) << 8) | to(b)).toString(16).slice(1);
 }
 
+/** One colour turned round the colour wheel by `hue` degrees and made lighter or darker. Near-white and near-black stay. */
+export function shiftHex(hex, hue, light = 0) {
+  const [h, s, l] = hexToHsl(hex);
+  if (l > 0.93 || l < 0.12) return hex;
+  return hslToHex(h + hue, s, Math.min(0.92, Math.max(0.1, l + light)));
+}
+
 const morphCache = new Map();
 export function morphPalette(pal, art, morph) {
   const key = art + '|' + morph;

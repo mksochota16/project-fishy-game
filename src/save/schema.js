@@ -4,6 +4,7 @@
  *
  * Bump SAVE_VERSION when the shape changes and add a step in migrate.js.
  */
+import { normalizeGenes } from '../sim/genes.js';
 import { normalizeDay } from '../data/diner.js';
 import { normalizeGp } from '../data/raceTracks.js';
 import { normalizeAbyss } from '../data/abyss.js';
@@ -29,7 +30,7 @@ export const SAVE_VERSION = 3;
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'morph', 'shiny', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
   'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil',
-  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats', 'bests', 'plays', 'origin'];
+  'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats', 'bests', 'plays', 'origin', 'genes', 'kin'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
 export function newGameState(now = Date.now()) {
@@ -130,6 +131,9 @@ const num = (v, def, lo = -Infinity, hi = Infinity) => (typeof v === 'number' &&
  * Throws on anything that isn't recognisably a Fishy Lagoon save.
  * Returns { state, warnings }.
  */
+/** The parents' names, kept even after a parent has left the lagoon. */
+const normalizeKin = (v) => (Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'string') ? v.map((n) => n.slice(0, 16)) : null);
+
 function normalizeDex(src) {
   const out = {};
   if (!src || typeof src !== 'object') return out;
@@ -193,6 +197,8 @@ function normalizeTank(data, warnings) {
       nextTreasureAt: num(f.nextTreasureAt, 0, 0),
       breedReadyAt: num(f.breedReadyAt, 0, 0),
       parents: Array.isArray(f.parents) ? f.parents.slice(0, 2) : null,
+      genes: normalizeGenes(f.genes, f.speciesId, typeof f.id === 'string' ? f.id : d.id),
+      kin: normalizeKin(f.kin),
       boostUntil: num(f.boostUntil, 0, 0),
       loveUntil: num(f.loveUntil, 0, 0),
       growUntil: num(f.growUntil, 0, 0),
@@ -237,6 +243,8 @@ function normalizeTank(data, warnings) {
         special: !!e.special,
         parentSpecies: e.parentSpecies,
         parents: Array.isArray(e.parents) ? e.parents.slice(0, 2) : [],
+        genes: normalizeGenes(e.genes, e.speciesId, typeof e.id === 'string' ? e.id : 'egg'),
+        kin: normalizeKin(e.kin),
         xf: num(e.xf, 0.5, 0, 1),
         y: num(e.y, SAND_Y + 20, SAND_Y, 900),
         progress: num(e.progress, 0, 0, 1),

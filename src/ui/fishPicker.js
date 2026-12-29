@@ -43,7 +43,7 @@ export function pickFish(game, Cls, { tiredNote = false } = {}) {
       if (best) sub.push(`Best ${Cls.formatScore ? Cls.formatScore(best) : best}`);
       card.querySelector('.pc-sub').textContent = sub.join(' · ');
       if (f.id === buddy) card.classList.add('buddy');
-      drawPortrait(card.querySelector('canvas'), sp, { morph: f.morph || 0, shiny: f.shiny });
+      drawPortrait(card.querySelector('canvas'), sp, { morph: f.morph || 0, shiny: f.shiny, fish: f });
       card.addEventListener('click', () => done(f));
       grid.appendChild(card);
     }

@@ -103,11 +103,11 @@ export function pickTarget(m, worldW, style = null) {
  * @param m        motion state
  * @param species  species definition (speed)
  * @param dt       seconds
- * @param env      { worldW, t, energy (0..1, lower when sick), override: {x,y,speed}|null }
+ * @param env      { worldW, t, energy (0..1, lower when sick), override: {x,y,speed}|null, vigour: the fish's own speed against its species }
  */
 export function updateMotion(m, species, dt, env) {
   const energy = env.energy ?? 1;
-  const base = species.speed * m.personal * (0.55 + 0.45 * energy);
+  const base = species.speed * (env.vigour ?? 1) * m.personal * (0.55 + 0.45 * energy);
 
   let tx = m.tx, ty = m.ty, speed = base * m.cruise;
   if (m.pause > 0) {

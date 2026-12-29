@@ -3,7 +3,9 @@
  */
 import { LESSON, TREAT, lessonPrice, treatPrice, lessonBlocked, treatBlocked, giveLesson, giveTreat } from '../data/care.js';
 import { priceHtml } from './shopTabs.js';
-import { fishStats, statBarsHtml } from '../data/stats.js';
+import { fishStats, statBarsHtml, STAT_NAMES } from '../data/stats.js';
+import { traits, features, STAT_GENES } from '../sim/genes.js';
+import { fishPalette, paintFish } from '../render/geneArt.js';
 import { ICONS, moodFace } from './icons.js';
 import { DECOR_BY_TYPE } from '../data/decor.js';
 import { FOODS } from '../sim/food.js';
@@ -17,7 +19,7 @@ import { fishSaleValue, TREASURES } from '../data/economy.js';
 import { canProduce } from '../sim/treasures.js';
 import { confirmDialog, detailsList, choiceDialog } from './dialogs.js';
 import { tankCount, activeIndex, tankUsed, tankFishCap } from '../sim/tanks.js';
-import { FISH_ART, paletteFor, morphName } from '../render/fishArt.js';
+import { FISH_ART, morphName } from '../render/fishArt.js';
 import {
   speciesOf, stageOf, STAGE_LABEL, secondsToNextStage, formatDuration, sizeCm,
   hungerLabel, BABY_END,
@@ -47,6 +49,7 @@ export class FishPanel {
         <div class="fp-row"><span>Age</span><b class="fp-age"></b></div>
         <div class="fp-row"><span>Stage</span><b class="fp-stage"></b></div>
         <div class="fp-row"><span>Size</span><b class="fp-size"></b></div>
+        <div class="fp-genes"></div>
         <div class="fp-bar-row">
           <div class="fp-bar-label"><span>${ICONS.sprout} Growth</span><em class="fp-growth-note"></em></div>
           <div class="bar"><i class="fp-growth bar-fill growth"></i></div>
@@ -237,7 +240,27 @@ export class FishPanel {
     // portrait shows the fish at a readable size, scaled a little by its stage
     const k = 1.25 * (0.75 + 0.25 * Math.min(1, f.growth / BABY_END));
     g.setTransform(k, 0, 0, k, c.width / 2 + 4, c.height / 2);
-    art(g, paletteFor(sp, f.morph || 0, f.shiny), { tail: 0.15, fin: 0.5, blink: 0, t: 0, sad: 0 });
+    paintFish(g, sp, fishPalette(sp, f).pal, { tail: 0.15, fin: 0.5, blink: 0, t: 0, sad: 0 }, f);
+  }
+
+  /** What this fish inherited, from whom, and what mutated. */
+  renderGenes(f) {
+    const el = this.$('.fp-genes'), kin = f.kin, G = f.genes;
+    el.innerHTML = '';
+    if (!G) return;
+    const who = (from) => (!kin || from === undefined ? '' : from === 0 ? 'both parents' : `from ${kin[from - 1]}`);
+    const line = (text, from, mut) => {
+      const row = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small');
+      b.textContent = text; s.textContent = mut ? 'new: a mutation!' : who(from);
+      row.className = `gene${mut ? ' gene-mut' : ''}`; row.append(b, s); el.append(row);
+    };
+    const title = document.createElement('span');
+    title.className = 'gene-title';
+    title.textContent = kin ? `Child of ${kin[0]} and ${kin[1]}` : 'One of a kind';
+    el.append(title);
+    for (const x of features(f)) line(x.text[0].toUpperCase() + x.text.slice(1), x.from, x.mut);
+    const T = traits(f);
+    if (kin) for (const id of STAT_GENES) if (Math.abs(T[id]) >= 3 || G.mut.includes(id)) line(`${STAT_NAMES[id]} ${T[id] >= 0 ? '+' : '−'}${Math.abs(T[id])}`, G.from[id], G.mut.includes(id));
   }
 
   refreshMood(f) {
@@ -266,7 +289,7 @@ export class FishPanel {
     if (this.game.buddy?.id() === f.id) this.$('.fp-friend').insertAdjacentHTML('beforeend', '<span class="chip fp-buddy">Best buddy</span>');
     const stats = fishStats(f);
     const sk = JSON.stringify(stats);
-    if (this.statKey !== sk) { this.statKey = sk; this.$('.fp-stats').innerHTML = statBarsHtml(stats, { compact: true }); }
+    if (this.statKey !== sk) { this.statKey = sk; this.$('.fp-stats').innerHTML = statBarsHtml(stats, { compact: true, diff: traits(f) }); this.renderGenes(f); }
     const ill = f.illness ? ILLNESSES[f.illness.id] : null;
     const illEl = this.$('.fp-ill');
     illEl.hidden = !ill;

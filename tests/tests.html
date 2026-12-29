@@ -77,6 +77,12 @@ import { FishRace } from '../src/minigames/race.js';
 import { TRACKS, buildTrack, normalizeGp, ghostAt, LENGTH } from '../src/data/raceTracks.js';
 import { FeedingFrenzy, dishOf, canAdd } from '../src/minigames/feedingFrenzy.js';
 import { DISHES, menuOf, pantryOf, dayTarget, visitorOf, GUESTS, normalizeDay } from '../src/data/diner.js';
+import { inherit, wildGenes, traits, normalizeGenes, seeded, babyRange, birthNote, features, GENES, STAT_GENES, MARKS } from '../src/sim/genes.js';
+import { ownStats as geneStats, speciesStats as plainStats } from '../src/data/stats.js';
+import { babyForecast, rollOffspring as rollBaby } from '../src/sim/breeding.js';
+import { createFish as makeFish } from '../src/sim/fish.js';
+import { SPECIES as ALL_SPECIES } from '../src/data/species.js';
+import { bodyMap } from '../src/render/geneArt.js';
 import { start as startGame, step as stepGame } from './sim/gameHarness.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae } from '../src/render/algae.js';
@@ -883,6 +889,7 @@ test('fish stats: in range for every species and make sense', () => {
   const happy = createFish('stripe_dart', { growth: 1, happiness: 100 }); happy.friendship = 5000;
   const glum = createFish('stripe_dart', { growth: 1, happiness: 20 });
   const baby = createFish('stripe_dart', { growth: 0.1, happiness: 20 });
+  happy.genes = glum.genes = baby.genes = null; // the same fish apart from mood and age
   assert(fishStats(happy).speed > fishStats(glum).speed && fishStats(glum).speed > fishStats(baby).speed, 'mood and age shift stats');
   assert(fishStats(happy).speed <= Math.round(S('stripe_dart').speed * 1.1) + 1, 'form bonus is at most +10%');
 });
@@ -1553,6 +1560,64 @@ test('Sea to Stars: nobody gets trapped without a way up', () => {
     stepGame(g, () => { if (g.best > top) { top = g.best; at = g.time; } return g.time - at > 60; }, 400);
     assert(g.time - at <= 60, `${sp} stuck at ${g.best} m`);
   }
+});
+
+const geneAt = (id) => GENES.findIndex((g) => g.id === id);
+const parentWith = (vals) => { const f = makeFish('stripe_dart', { growth: 1 }); for (const c of [f.genes.a, f.genes.b]) for (const [k, v] of Object.entries(vals)) c[geneAt(k)] = v; return f; };
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+test('heredity: fast parents have fast babies, and mutations go both ways', () => {
+  const r = seeded('births'), fast = [parentWith({ speed: 12 }), parentWith({ speed: 12 })], slow = [parentWith({ speed: -12 }), parentWith({ speed: -12 })];
+  const kids = (p) => Array.from({ length: 2000 }, () => traits({ genes: inherit(...p, r) }).speed);
+  const F = kids(fast), S = kids(slow), M = kids([fast[0], slow[0]]);
+  assert(Math.abs(mean(F) - 12) < 1 && Math.abs(mean(S) + 12) < 1 && Math.abs(mean(M)) < 1, `averages ${mean(F).toFixed(1)}, ${mean(M).toFixed(1)}, ${mean(S).toFixed(1)}`);
+  const up = F.filter((v) => v >= 15).length / 2000, down = F.filter((v) => v <= 9).length / 2000;
+  assert(up > 0.04 && up < 0.15 && down > 0.04 && down < 0.15, `faster ${up}, slower ${down}`);
+});
+
+test('heredity: careful breeding helps, but only up to the limit', () => {
+  const r = seeded('lines');
+  let pair = [makeFish('stripe_dart', { growth: 1 }), makeFish('stripe_dart', { growth: 1 })], first = 0;
+  for (let n = 1; n <= 60; n++) {
+    const kids = Array.from({ length: 8 }, () => makeFish('stripe_dart', { genes: inherit(...pair, r) })).sort((a, b) => traits(b).speed - traits(a).speed);
+    pair = kids.slice(0, 2);
+    if (n === 5) first = traits(pair[0]).speed;
+    for (const k of kids) for (const id of STAT_GENES) assert(Math.abs(traits(k)[id]) <= 30, 'limit');
+  }
+  assert(first < 30 && traits(pair[0]).speed >= 22, `after 5: ${first}, after 60: ${traits(pair[0]).speed}`);
+});
+
+test('heredity: hidden stripes come back in a later generation', () => {
+  const r = seeded('stripes'), hid = parentWith({ mark: MARKS.indexOf('stripes') }), plain = parentWith({ mark: 0 });
+  hid.genes.a[geneAt('mark')] = 0;
+  assert(traits(hid).mark === 'stripes' && traits(plain).mark === 'none', 'parents');
+  // spots over hidden freckles: some babies of a plain partner show the hidden freckles
+  const p = parentWith({ mark: MARKS.indexOf('spots') }); p.genes.b[geneAt('mark')] = MARKS.indexOf('freckles');
+  const seen = Array.from({ length: 400 }, () => traits({ genes: inherit(p, plain, r) }).mark);
+  assert(seen.filter((m) => m === 'freckles').length > 120 && seen.filter((m) => m === 'spots').length > 120, 'both copies are passed on');
+});
+
+test('heredity: the forecast, notes and saves', () => {
+  const r = seeded('cast'), a = parentWith({ speed: 10 }), b = parentWith({ speed: 4 });
+  const [lo, hi] = babyRange(a, b, 'speed'), inside = Array.from({ length: 1000 }, () => traits({ genes: inherit(a, b, r) }).speed).filter((v) => v >= lo && v <= hi).length;
+  assert(inside > 750, `${inside} of 1000 inside ${lo}..${hi}`);
+  assert(babyForecast(a, b).speed[0] === plainStats(ALL_SPECIES.find((s) => s.id === 'stripe_dart')).speed + lo, 'forecast in real stats');
+  const kid = makeFish('stripe_dart', { name: 'Kid', genes: inherit(a, b, r), kin: ['Ann', '<b>Bo</b>'] });
+  assert(typeof birthNote(kid, a, b) === 'string' && birthNote(kid, null, b) === '' && Array.isArray(features(kid)), 'notes');
+  const st = newGameState(); st.fish.push(kid);
+  const back = normalize(migrate(JSON.parse(JSON.stringify(serialize(st))))).state.fish.find((f) => f.id === kid.id);
+  assert(JSON.stringify(back.genes) === JSON.stringify(kid.genes) && back.kin[0] === 'Ann', 'survives saving');
+  const old1 = normalizeGenes(undefined, 'stripe_dart', 'abc'), old2 = normalizeGenes({ a: [1], b: 'x' }, 'stripe_dart', 'abc');
+  assert(JSON.stringify(old1) === JSON.stringify(old2), 'old fish always get the same genes');
+  assert(STAT_GENES.every((id) => Math.abs(traits({ genes: old1 })[id]) <= 8), 'and stay close to what they were');
+  assert(normalizeGenes(null, 'bella', 'x') === null && makeFish('bella').genes === null, 'Bella has no genes');
+  assert(geneStats(parentWith({ speed: 5 })).speed === geneStats(parentWith({ speed: 0 })).speed + 5, 'stats use the genes');
+});
+
+test('heredity: every species has room for markings, and hybrids inherit too', () => {
+  for (const sp of ALL_SPECIES) { const m = bodyMap(sp); assert(m.dots.length >= 2 && m.bars.length >= 1, `${sp.id}: ${m.dots.length} dots, ${m.bars.length} stripes`); }
+  const st = newGameState(), baby = rollBaby(st, makeFish('puffer_pom', { growth: 1, sex: 'm' }), makeFish('spotted_boxfish', { growth: 1, sex: 'f' }));
+  assert(baby.genes.a.length === GENES.length, 'hybrid baby');
 });
 
 test('tanks: any level can buy one', () => {

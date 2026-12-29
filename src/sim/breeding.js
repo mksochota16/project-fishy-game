@@ -8,7 +8,7 @@
  * Cooldowns use REAL time, so pairs are rested again after a break.
  *
  * Offspring: usually the parents' species; small chance of a rare shiny
- * colour variant; certain pairs can hatch a breeding-only legendary.
+ * colour variant; looks and stats are inherited from both (genes.js); certain pairs can hatch a breeding-only legendary.
  */
 import { UNHAPPY, VERY_HAPPY } from './happiness.js';
 import { rand, randInt, chance } from '../core/rng.js';
@@ -17,7 +17,9 @@ import { SAND_Y } from '../render/background.js';
 import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
 import { fishCapacity } from '../data/economy.js';
 import { paletteFor } from '../render/fishArt.js';
+import { speciesStats, STAT_NAMES } from '../data/stats.js';
 import { newId, formatDuration } from './fish.js';
+import { inherit, hasGenes, babyRange, birthNote, STAT_GENES } from './genes.js';
 import { matchingRecipes, isHybridPair, RARE_CHANCE } from './rareRules.js';
 import { activeIndex, defaultTankName } from './tanks.js';
 import { choiceDialog } from '../ui/dialogs.js';
@@ -117,7 +119,7 @@ export function rollOffspring(state, a, b, now = Date.now(), boost = 0) {
   }
   const shinyParent = a.shiny || b.shiny;
   const pShiny = (shinyParent ? SHINY_CHANCE_SHINY_PARENT : SHINY_CHANCE) * happyBoost + boost * 0.5;
-  return { speciesId, morph: inheritMorph(a, b, speciesId), shiny: chance(pShiny), special };
+  return { speciesId, morph: inheritMorph(a, b, speciesId), shiny: chance(pShiny), special, genes: hasGenes(speciesId) ? inherit(a, b) : null };
 }
 
 export const MORPH_MUTATION = 0.1;
@@ -137,6 +139,15 @@ export function fixCooldowns(state, now = Date.now()) {
     const cd = SPECIES_BY_ID[f.speciesId].cooldownH * 3600e3;
     if ((f.breedReadyAt || 0) - now > cd * 1.5) f.breedReadyAt = now + cd;
   }
+}
+
+/** A fish by id in any tank. */
+const anyFish = (st, id) => st.fish.find((f) => f.id === id) || (st.tanks || []).flatMap((t) => t.fish || []).find((f) => f.id === id);
+
+/** Likely stats of the babies of two fish: { speed: [low, high], … }. Mixed pairs use the average of both species. */
+export function babyForecast(a, b) {
+  const A = speciesStats(SPECIES_BY_ID[a.speciesId]), B = speciesStats(SPECIES_BY_ID[b.speciesId]);
+  return Object.fromEntries(STAT_GENES.map((id) => { const mid = (A[id] + B[id]) / 2; return [id, babyRange(a, b, id).map((d) => Math.max(10, Math.min(100, Math.round(mid + d))))]; }));
 }
 
 export class BreedingSystem {
@@ -183,7 +194,7 @@ export class BreedingSystem {
     this.pairing = { fishId: f.id };
     this.game.closePanels();
     this.game.setTool(null);
-    this.banner.querySelector('.pb-text').textContent = `Choose a partner for ${f.name}: tap a glowing fish (${partners.length} ready)`;
+    this.banner.querySelector('.pb-text').textContent = `Choose a partner for ${f.name}: tap a glowing fish (${partners.length} ready). The numbers show what their babies may be like.`;
     this.banner.classList.add('show');
     this.game.events.emit('breed:choosing', f);
   }
@@ -282,6 +293,7 @@ export class BreedingSystem {
         special: !!child.special,
         parentSpecies: a.speciesId,
         parents: [a.id, b.id],
+        genes: child.genes, kin: [a.name, b.name],
         xf: (baseX + (i - (n - 1) / 2) * 26 + rand(-6, 6)) / worldW,
         y: SAND_Y + rand(10, 34),
         progress: rand(0, 0.05),
@@ -292,7 +304,7 @@ export class BreedingSystem {
       // the secret: one glimmering egg that always hatches into Bella
       st.eggs.push({
         id: newId(), speciesId: 'bella', morph: 0, shiny: false, special: true,
-        parentSpecies: a.speciesId, parents: [a.id, b.id],
+        parentSpecies: a.speciesId, parents: [a.id, b.id], kin: [a.name, b.name],
         xf: Math.min(0.97, (baseX + ((n + 1) / 2) * 26) / worldW), y: SAND_Y + rand(10, 34),
         progress: 0, hatchMin: SPECIES_BY_ID.bella.hatchMin,
       });
@@ -355,7 +367,7 @@ export class BreedingSystem {
     const game = this.game, st = game.state;
     st.eggs.splice(st.eggs.indexOf(e), 1);
     const x = e.xf * game.renderer.worldW;
-    const f = game.spawn(e.speciesId, { growth: 0, hunger: 25, morph: e.morph || 0, shiny: !!e.shiny, parents: e.parents });
+    const f = game.spawn(e.speciesId, { growth: 0, hunger: 25, morph: e.morph || 0, shiny: !!e.shiny, parents: e.parents, genes: e.genes, kin: e.kin });
     f.m.x = x;
     f.m.y = e.y - 30;
     f.m.ty = e.y - 200;
@@ -370,6 +382,8 @@ export class BreedingSystem {
     } else {
       game.toasts.show(`A baby ${sp.name} hatched! Meet ${f.name}.`, { icon: 'sprout', tone: 'good' });
     }
+    const [p, q] = (e.parents || []).map((id) => anyFish(st, id)), note = birthNote(f, p, q);
+    if (note) setTimeout(() => game.toasts.show(note, { icon: 'sparkle', tone: 'good', ms: 6000 }), 900);
     st.stats.hatched++;
     if (e.shiny) {
       st.stats.shiny++;
@@ -563,6 +577,9 @@ export class BreedingSystem {
         ctx.beginPath(); ctx.arc(m.x, top, 16 * s, 0, TAU); ctx.fill();
         this.drawHeart(ctx, m.x, top + 1, s, '#ff5d8f');
         tag(ctx, m.x, top - 40, 'Tap me!', '#ff5d8f', '#fff');
+        // what their babies would probably be like
+        const B = babyForecast(a, f);
+        STAT_GENES.forEach((id, i) => tag(ctx, m.x, Math.min(640, m.y + 50 * m.size + 16) + i * 30, `${STAT_NAMES[id]} ${B[id][0]}–${B[id][1]}`, 'rgba(40,70,95,0.82)', '#fff'));
       } else {
         tag(ctx, m.x, top, shortReason(breedStatus(f, now).reason), 'rgba(60,80,95,0.78)', '#fff');
       }

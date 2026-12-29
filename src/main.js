@@ -3,6 +3,7 @@
  * Boot order: claim the tab → open storage → load (or start a new game)
  * → apply time away → start autosave → run the loop.
  */
+import { inherit } from './sim/genes.js';
 import { Clock } from './core/clock.js';
 import { rand } from './core/rng.js';
 import { Renderer } from './render/renderer.js';
@@ -369,6 +370,13 @@ function devHooks() {
       const b = a && st.fish.find((o) => o !== a && o.speciesId === a.speciesId && o.sex !== a.sex);
       for (const f of [a, b]) { f.hunger = 5; f.happiness = 80; f.breedReadyAt = 0; }
       if (a && b) game.breeding.beginCourtship(a, b);
+    }
+    if (params.has('family')) { // ?family=species  two parents and three grown-up babies
+      const mk = (o) => game.spawn(params.get('family') || 'moon_disc', { growth: 1, hunger: 5, ...o });
+      const a = mk({ sex: 'm', name: 'Coral' }), b = mk({ sex: 'f', name: 'Finn' });
+      a.genes.a[8] = 4; a.genes.a[9] = 3; a.genes.b[0] = a.genes.a[0] = 14;
+      for (let i = 0; i < 3; i++) mk({ genes: inherit(a, b), kin: [a.name, b.name], sex: i ? 'f' : 'm' });
+      if (params.has('choose')) game.breeding.startPairing(a);
     }
     if (params.has('selectLast')) game.select(st.fish[st.fish.length - 1]);
   }

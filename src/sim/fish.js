@@ -6,6 +6,7 @@
 import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
 import { rand, pick } from '../core/rng.js';
 import { clamp, approach } from '../core/util.js';
+import { wildGenes, hasGenes, traits } from './genes.js';
 import { randomPersonality, randomLikes } from '../data/traits.js';
 
 export const HUNGRY_AT = 65;        // shows as hungry (~10 min after a full meal)
@@ -57,6 +58,8 @@ export function createFish(speciesId, opts = {}) {
     nextTreasureAt: 0,
     breedReadyAt: 0,
     parents: opts.parents || null,
+    genes: opts.genes || (hasGenes(speciesId) ? wildGenes() : null), // inherited looks and stats, see genes.js
+    kin: opts.kin || null,                // the parents' names
     personality: opts.personality || randomPersonality(speciesId),
     likes: opts.likes || randomLikes(),
     happiness: opts.happiness ?? 60,
@@ -74,7 +77,7 @@ export const speciesOf = (f) => SPECIES_BY_ID[f.speciesId];
 
 /** Current body size multiplier (1 ≈ 100-unit long fish). */
 export function fishSize(f) {
-  return speciesOf(f).adultSize * (0.35 + 0.65 * f.growth);
+  return speciesOf(f).adultSize * (0.35 + 0.65 * f.growth) * (1 + traits(f).size / 100);
 }
 
 /** Fish are drawn (and swim, and are tapped) at twice their art size, so they read well on a phone. */
