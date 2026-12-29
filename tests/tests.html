@@ -1754,7 +1754,7 @@ test('Pirate market: duels fill the shelf, hops and slides stay fair', () => {
       assert(g.shells.filter((s) => s.pearl).length === g.plan.pearls && g.shells.every((s) => s.lift === 0 && s.arc === 0), `round ${r}: pearls`);
       const xs = g.shells.map((s) => s.x).sort((a, b) => a - b); assert(xs.every((x, i) => Math.abs(x - g.slotX(i, xs.length)) < 1), `round ${r}: shells in place`);
       for (const s of g.shells.filter((q) => q.pearl)) g.down({ x: s.x + g.shift, y: 590 });
-      while (g.phase === 'reveal') g.update(1 / 30);
+      while (g.phase === 'reveal' && !g.finished) g.update(1 / 30);
       if (g.phase === 'choose') g.keep();
       if (g.finished) break;
     }
@@ -1773,6 +1773,22 @@ test('Splash Show: wishes, trampoline, target and encore', () => {
   g.cheer = 100; g.update(0.02, 0); const m = g.mult; assert(g.encore > 0 && g.hadEncore && m === 5, `encore ×${m}`);
   for (let i = 0; i < 520; i++) g.update(0.02, i * 0.02); assert(g.encore === 0, 'encore ends');
   g.time = 20; g.programme = [{ id: 'fire', done: false }]; g.hoops = []; g.addHoop(); assert(g.hoops[0].kind === 'fire', 'a wanted hoop always comes');
+});
+
+test('a save from version 24 opens: fish get lasting genes, new fields start empty', async () => {
+  const text = await (await fetch('fixtures/save-v24.json')).text(), a = parseImport(text), b = parseImport(text);
+  assert(a.ok && a.state.fish.length === 5 && a.state.player.coins === 5000 && a.state.player.level === 24, 'opened');
+  assert(a.state.fish.every((f) => f.genes?.a?.length && f.genes.b.length), 'every fish has genes');
+  assert(JSON.stringify(a.state.fish.map((f) => f.genes)) === JSON.stringify(b.state.fish.map((f) => f.genes)), 'the same ones on every load');
+  assert(a.state.abyss.relics.join() === 'conch,key' && a.state.abyss.gear.fins === 3 && !a.state.abyss.gear.decoy, 'dive gear kept');
+  assert(a.state.loot.length === 0 && a.state.medals.length === 0 && a.state.dinerDay === 9, 'new fields');
+});
+
+test('Abyss Expedition: the kraken does not wake through its floor', () => {
+  const g = startGame(TreasureDive, 'stripe_dart', (st) => { st.abyss = { gear: {}, relics: ['key'] }; }); g.startDive();
+  g.x = g.kraken.x; g.vx = g.vmax; g.bag = ['gem', 'gem'];
+  g.y = DEPTH + 150; for (let i = 0; i < 100; i++) g.updateKraken(0.05); assert(g.kraken.wake === 0 && g.bag.length === 2, 'below');
+  g.y = DEPTH - 300; for (let i = 0; i < 100 && !g.kraken.awake; i++) g.updateKraken(0.05); assert(g.kraken.awake > 0 && g.bag.length === 1, 'above');
 });
 
 test('tanks: any level can buy one', () => {

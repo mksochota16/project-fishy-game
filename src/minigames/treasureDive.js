@@ -287,7 +287,7 @@ export class TreasureDive extends Adventure {
   }
 
   updateKraken(dt) {
-    const k = this.kraken, near = Math.hypot(this.x - k.x, this.y - (DEPTH - 150)) < 720;
+    const k = this.kraken, near = this.y < DEPTH && Math.hypot(this.x - k.x, this.y - (DEPTH - 150)) < 720;   // it can't hear through its floor
     if (k.awake > 0) { k.awake -= dt; if (k.awake <= 0) k.wake = 0; return; }
     const v = Math.hypot(this.vx, this.vy) / this.vmax;
     k.wake = clamp(k.wake + (near && !this.rescue && v > 0.45 ? (v - 0.3) * (this.lure ? 0.3 : 0.85) : -0.3) * dt, 0, 1);

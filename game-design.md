@@ -389,3 +389,31 @@ Eight new activities, all available from level 1 (existing unlock levels are unc
 
 ### Saves
 - New optional fields: `missions`, `reefStars`, `abyss`, `gp`, `dinerDay`. Missing or damaged ones are repaired on load. The save version stays 3.
+
+## Heredity, medals and bigger games (December 2026, v25)
+**This section overrides the v24 notes above where they differ.** The plan and progress are in `docs/v25-plan.md`.
+
+### Heredity
+- Every fish is an individual: body, fin and brightness colours, size, shape, markings (freckles, patch, spots, stripes) and its own speed, agility and stamina around the normal value of its species. Shop fish differ by about 10 points at most, well-bred fish by up to 30.
+- A fish carries two copies of every gene, one from each parent, and passes one of the two on at random. Stats, size and colours show the average of both copies. For markings the stronger copy shows and the other stays hidden, so a grandparent's stripes can come back.
+- Copies vary a little each time. About 1 in 12 mutates clearly, for better or worse.
+- The fish panel shows the differences, both parents and where each feature came from. Choosing a partner shows the likely stats of the babies.
+- Existing fish get genes worked out from their id. Bella has none. Prices, variants, shiny odds and breeding speed are unchanged.
+
+### Medals
+- Three one-time goals for each of the ten big games (`src/data/medals.js`): 100 coins each, and 2 pearls for all three of one game.
+
+### Games
+- **Reef Rescue:** 40 levels in eight places. Chests, spreading ink, and combined blasts from two special pieces.
+- **Swim tower:** the Moon (200 m) and the Galaxy (300 m), with UFOs, asteroids, black holes and a glider.
+- **Shark escape:** a deep route to a cave at 1,000 m with two sharks, opened by reaching the first cave. Icy sea, night city, a decoy, and more missions.
+- **Current rush:** a boss every 750 m, whirlpools, jellyfish swarms, dolphin and armoured turtle.
+- **Big Gulp:** four perks per run, two more seas, and events (school, whale, current).
+- **Reef Grand Prix:** eight tracks, a second cup, eight rivals, three more items, and medal times.
+- **Abyss Expedition:** the drowned moon under the kraken, opened by the relic "Key to nowhere". 24 relics in four sets with lasting bonuses, one task per dive (40 coins), and a toy fish that lures foes away.
+- **The Salty Snail:** a soup pot from day 9, 12 dishes, four more guests, a streak bonus (3% each, up to 24%), and theme days from day 9.
+- **Splash Show:** three crowd wishes per show, a beach ball, a trampoline, a target, and a 10-second encore with double points when the cheer meter is full. Three stars now need 1,200 points.
+- **Pirate market:** 15 rounds. Lights out, three pearls and a sliding table. Rounds 5, 10 and 15 are duels that fill a six-piece trophy shelf. Star pay is three times instead of two, because a game is longer.
+
+### Saves
+- New optional fields: `genes` on fish and eggs, `medals`, `loot`, `gp.cups2`, and `decoy` in the abyss gear. The save version stays 3.

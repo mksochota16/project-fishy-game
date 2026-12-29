@@ -93,4 +93,4 @@ Swipe feel, sound timing and fun still need the user's own playtest.
 - [x] The Salty Snail
 - [x] Splash Show
 - [x] Pirate market (15 rounds, pay 3 instead of 2 because a game is longer)
-- [ ] Final checks and publishing
+- [x] Final checks and publishing (134 tests, level 50 at 26.5–27.5 h, a v24 save opens)
