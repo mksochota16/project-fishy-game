@@ -10,7 +10,7 @@ The user asked what else to add or improve. Many tanks and fast breeding give lo
 | 36 (done) | Life in special tanks |
 | 37 (done) | Fishing pond: deep-line fishing |
 | 38 (done) | Shipwreck: explore the ship |
-| 39 | Coral garden: grow your own reef |
+| 39 (done) | Coral garden: grow your own reef |
 | 40 | Kelp forest: maze |
 | 41 | Moon grotto: crystal light puzzles |
 

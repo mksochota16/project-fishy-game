@@ -17,9 +17,6 @@ import { ICONS } from '../ui/icons.js';
 export const VISIT_COOLDOWN = 20 * 60e3;
 
 export const SPOTS = [
-  { id: 'coral', title: 'Coral garden', level: 6, prize: 'seaFan', water: ['#6fe0f0', '#1d8fb8'],
-    blurb: 'A bright garden of corals full of hiding spots.',
-    props: [['brainCoral', 0.12, 1.3], ['seaFan', 0.3, 1.2], ['branchCoral', 0.46, 1.3], ['anemone', 0.62, 1.3], ['tubeCoral', 0.78, 1.3], ['lettuceCoral', 0.92, 1.2]] },
   { id: 'kelp', title: 'Kelp forest', level: 14, prize: 'mossBall', water: ['#5fc7a8', '#0f5a52'],
     blurb: 'Tall swaying kelp hides all sorts of treasures.',
     props: [['kelpTall', 0.1, 1.2], ['kelpTall', 0.32, 1.3], ['leafyStalk', 0.48, 1.3], ['mossBall', 0.6, 1.3], ['kelpTall', 0.76, 1.2], ['seaweedOlive', 0.92, 1.3]] },

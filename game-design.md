@@ -534,3 +534,12 @@ Replaces the "find five things" picture. The id `wreck`, records and the anchor 
 - **Three minutes** until the tide turns. Opening every chest early gives extra points.
 - **The captain's diary:** ten pages, two per visit, kept in `state.wreck.pages`. The whole diary gives 5 pearls.
 - Rules in `src/data/wreck.js`, drawings in `src/render/wreckArt.js`. `src/minigames/trip.js` holds what all trips share (prize, count, event).
+
+## Coral garden: grow your own reef (December 2026, v39)
+Replaces the "find five things" picture. The id `coral`, unlock level 6 and the sea fan prize stay. No timer; "Go home" ends a visit.
+- **The reef is kept** in `state.coral` and grows in real time, also while the game is closed. Nothing ever dies. It starts with three grown corals and 6 spots; every second new kind opens another, up to 14.
+- **Brushing** a green coral keeps it clean for 3 hours: it grows and pays 1.5 times as fast.
+- **20 kinds in four tiers** (30 minutes, 3, 9 and 20 hours to grow). Two grown corals combine into a seed; each new kind needs its own pair. Known kinds can be planted again for 15 to 180 coins. The book shows half of a recipe once you know one parent.
+- **12 wild animals** move in when their wish comes true, for example two fan corals or ten different kinds. They stay for good; each adds 5% to the reef's coins.
+- **Coins:** 2 to 6 an hour per coral, at most 6 hours' worth. New kinds, new animals and the whole collection give a bonus.
+- Stars count what you did during a visit. Rules in `src/data/coral.js`, drawings in `src/render/coralArt.js`.

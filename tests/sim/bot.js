@@ -56,6 +56,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   const afford = (p) => st.player.coins >= (p.coins || 0) && st.player.pearls >= (p.pearls || 0);
   let dayN = 0;
 
+  let reefDays = 0;
   function careTick() {
     for (const f of st.fish) {
       if (f.hunger > 40) {
@@ -214,6 +215,8 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   }
 
   for (dayN = 0; dayN < days; dayN++) {
+    // coral garden: two visits a day; a full reef takes about a week (measured with the reef's own autopilot)
+    if (st.player.level >= 6) { reefDays++; const n = Math.round(100 + 1000 * Math.min(1, reefDays / 7)); st.player.coins += n; st.stats.earned += n; }
     const dayStart = start + dayN * 86400e3;
     if (dayN > 0) { SIM.now = dayStart; game.applyTimeAway(86400e3 - min * 60e3); }
     let s = 0, careT = 0, shopT = 0, tankT = 0;

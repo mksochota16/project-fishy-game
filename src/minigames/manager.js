@@ -110,6 +110,7 @@ export class MinigameManager {
     this.active = new Cls(this);
     document.body.classList.add('minigame');
     this.hud.querySelector('.mg-title').textContent = Cls.title;
+    this.hud.querySelector('.mg-stop').textContent = Cls.stopLabel || 'Stop';
     this.syncHud();
     this.hud.classList.add('show');
     game.inputCapture = this;

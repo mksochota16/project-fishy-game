@@ -92,6 +92,8 @@ import { start as startGame, step as stepGame } from './sim/gameHarness.js';
 import { ALL_GAMES } from '../src/minigames/index.js';
 import { visibleAlgae, AlgaeLayer } from '../src/render/algae.js';
 import { GAME_COUNT, TRIP_IDS } from '../src/data/achievements.js';
+import { CoralGarden } from '../src/minigames/coral.js';
+import { KINDS, ANIMALS, newReef, growReef, coinCap, plant, combine, spotsFor, arrivals, normalizeCoral } from '../src/data/coral.js';
 import { Wreck } from '../src/minigames/wreck.js';
 import { buildWreck, normalizeWreck } from '../src/data/wreck.js';
 import { Fishing, stockPond } from '../src/minigames/fishing.js';
@@ -1167,6 +1169,38 @@ test('shipwreck: whole visits end, never leave the ship, and doors need keys', (
   }
   const g = startGame(Wreck), e = Object.values(g.plan.edges).find((x) => x.kind === 'lock'); g.phase = 'swim';
   g.knock(e, 0.1); assert(e.kind === 'lock', 'locked'); g.keys.push(e.lock); g.knock(e, 0.1); assert(e.kind === 'open', 'opened');
+});
+
+test('coral garden: recipes, growth, care and coins', () => {
+  assert(KINDS.length === 20 && ANIMALS.length === 12, 'numbers');
+  const can = new Set(KINDS.filter((k) => !k.recipe).map((k) => k.id)); for (let n = 0; n < 5; n++) for (const k of KINDS) if (k.recipe?.every((r) => can.has(r))) can.add(k.id);
+  assert(can.size === 20, 'every kind can be made');
+  const pairs = KINDS.filter((k) => k.recipe).map((k) => [...k.recipe].sort().join()); assert(new Set(pairs).size === pairs.length, 'each pair gives one kind');
+  const T = 1e12, r = newReef(T), s = r.spots[0], H = 3600e3; s.coins = 0; growReef(r, T + H); near(s.coins, 2, 1e-6, 'coins per hour'); s.care = T + 2 * H; growReef(r, T + 2 * H); near(s.coins, 5, 1e-6, 'brushed pays more');
+  growReef(r, T + 900 * H); near(s.coins, coinCap(r, s), 1e-6, 'full after a long time'); assert(r.spots.filter(Boolean).length === 3, 'nothing dies');
+  const c = s.coins; growReef(r, T - 5000 * H); assert(s.coins === c, 'clock moved back'); growReef(r, T - 4999 * H); assert(r.at === T - 4999 * H, 'goes on');
+  // the same growth in one jump or many small steps
+  const a = newReef(T), b = newReef(T); for (const q of [a, b]) { plant(q, 1, 'mango'); q.spots[1].care = T + 0.4 * H; } growReef(a, T + 6 * H); for (let k = 1; k <= 600; k++) growReef(b, T + k * H / 100); near(a.spots[1].coins, b.spots[1].coins, 1e-3, 'steps');
+});
+
+test('coral garden: combining, spots, animals and saving', () => {
+  const r = newReef(1e12), m = combine(r, 0, 2); assert(m.isNew && m.kind.id === 'mango' && r.spots[m.at].kind === 'mango' && r.known.length === 6, 'mix');
+  assert(combine(r, 0, 0).error && combine(r, 0, m.at).error, 'not alone, not small ones'); assert(!plant(r, 0, 'sun'), 'spot is taken');
+  while (r.spots.includes(null)) plant(r, r.spots.indexOf(null), 'snow'); assert(combine(r, 0, 2).error, 'no room for a known kind');
+  assert(combine(r, 0, 4).at === 6 && r.spots.length === 7, 'the seventh kind opens a spot');
+  assert(spotsFor(5) === 6 && spotsFor(20) === 14, 'spots'); assert(arrivals(r).map((x) => x.id).includes('shrimp') && !arrivals(r).length, 'animals come once');
+  const st = newGameState(); st.coral = r; const back = parseImport(JSON.stringify(serialize(st))).state.coral; assert(back.spots.length === 7 && back.spots[6].kind === r.spots[6].kind && back.known.length === 7 && back.animals.length === r.animals.length, 'saved');
+  assert(normalizeCoral(null) === null && normalizeCoral({ spots: [{ kind: 'x' }, 5] }).spots.every((x) => x === null), 'junk');
+});
+
+test('coral garden: three weeks of visits find everything', () => {
+  let clock = Date.now(), st = null, seen = 0;
+  for (let v = 0; v < 84; v++) {
+    clock += 6 * 3600e3; class Later extends CoralGarden { now() { return clock + this.time * 1000; } }
+    const g = stepGame(startGame(Later, 'stripe_dart', (s) => { s.coral = st; s.player.coins = 3000; }), (x) => x.idle, 200); assert(g.idle, `visit ${v} gets everything done`);
+    assert(g.state.player.coins >= 0 && g.reef.spots.every((s) => !s || (s.g >= 0 && s.g <= 1 && s.coins >= 0)), 'sane'); st = g.reef; assert(st.known.length >= seen, 'kept'); seen = st.known.length;
+  }
+  assert(seen === 20 && st.animals.length >= 9, `${seen} kinds, ${st.animals.length} animals`);
 });
 
 test('reef match: finds runs, collapses, and new boards are fair', () => {

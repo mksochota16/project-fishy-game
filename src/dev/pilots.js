@@ -4,6 +4,7 @@
  * `?minigame=id:seconds&mgDemo=1` and by tests/games-gallery.html; never
  * loaded in normal play.
  */
+import { KINDS as CORALS } from '../data/coral.js';
 import { neighbours as wreckNeighbours, doorPoint as wreckDoor } from '../data/wreck.js';
 import { BANDS } from '../minigames/currentRush.js';
 import { DISHES } from '../data/diner.js';
@@ -18,6 +19,30 @@ function wreckStep(g, a, b) {
   return { room: j, far: n };
 }
 export const PILOTS = {
+  /** One tap per call: brush, collect, combine something new, then plant what is missing for it. */
+  coral(g) {
+    const tap = (p) => { g.down({ x: p.x, y: p.y }); g.up(); }, R = g.reef, at = (i) => { const p = g.spot(i); return { x: p.x, y: p.y - 55 }; }, mid = (q) => ({ x: q.x + q.w / 2, y: q.y + q.h / 2 }), now = g.now();
+    if (g.panel === 'book') {
+      const fresh = CORALS.filter((K) => K.recipe && !R.known.includes(K.id) && K.recipe.every((k) => R.known.includes(k)))[0], here = new Set(R.spots.filter(Boolean).map((s) => s.kind));
+      const want = fresh?.recipe.find((k) => !here.has(k)) || [...R.known].reverse().find((k) => !here.has(k)) || R.known[0], i = CORALS.findIndex((K) => K.id === want);
+      const coins = g.state.player.coins; tap(mid(g.cell(i, CORALS.length, 7))); if (g.panel && g.state.player.coins === coins) { tap({ x: 5, y: 5 }); g.pilotWait = g.time + 5; } return;
+    }
+    if (g.panel) { tap({ x: 5, y: 5 }); return; }
+    const todo = R.spots.findIndex((s) => s && (s.care <= now || s.coins >= 1)); if (todo >= 0) { tap(at(todo)); return; }
+    const grown = (k) => R.spots.findIndex((s) => s && s.kind === k && s.g >= 1), pair = CORALS.find((K) => K.recipe && !R.known.includes(K.id) && K.recipe.every((k) => grown(k) >= 0));
+    if (pair) {
+      const [a, b] = pair.recipe.map(grown);
+      if (!R.spots.includes(null) && g.sel < 0 && !g.pilotFull) { g.pilotFull = R.spots.findIndex((s, i) => i !== a && i !== b); }
+      if (g.pilotFull !== undefined && g.pilotFull !== null) { if (g.sel !== g.pilotFull) { tap(at(g.pilotFull)); return; } tap(mid(g.actions[1])); if (!R.spots[g.pilotFull]) g.pilotFull = null; return; }
+      if (g.pair) { tap(at(b)); return; } if (g.sel !== a) { tap(at(a)); return; } tap(mid(g.actions[0])); return;
+    }
+    if (!(g.pilotWait > g.time)) {
+      const free = R.spots.indexOf(null); if (free >= 0) { tap(at(free)); return; }
+      const next = CORALS.find((K) => K.recipe && !R.known.includes(K.id) && K.recipe.every((k) => R.known.includes(k))), here = R.spots.map((s) => s.kind), miss = next?.recipe.find((k) => !here.includes(k));
+      if (miss) { const i = R.spots.findIndex((s) => !next.recipe.includes(s.kind)); if (g.sel !== i) { tap(at(i)); return; } tap(mid(g.actions[1])); return; }
+    }
+    g.idle = true;
+  },
   wreck(g) {
     if (g.phase === 'menu') { const r = g.goButton; g.down({ x: r.x + 20, y: r.y + 20 }); g.up(); return; }
     if (g.phase !== 'swim') return;

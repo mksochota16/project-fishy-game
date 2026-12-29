@@ -15,6 +15,8 @@ import { TRACKS } from '../../src/data/raceTracks.js';
 import { dayTarget } from '../../src/data/diner.js';
 import { Wreck } from '../../src/minigames/wreck.js';
 import { ROOM_KINDS } from '../../src/data/wreck.js';
+import { CoralGarden } from '../../src/minigames/coral.js';
+import { KINDS, ANIMALS } from '../../src/data/coral.js';
 import { Fishing } from '../../src/minigames/fishing.js';
 import { FeedingFrenzy } from '../../src/minigames/feedingFrenzy.js';
 
@@ -22,6 +24,21 @@ const TEAM = ['pearlback_grouper', 'sunny_dotfish', 'stripe_dart', 'lantern_tetr
 
 const pond = (rod, level = 30) => (st) => { st.pond = { rod, book: { stripe_dart: { n: 3, best: 21.4 }, moon_disc: { n: 1, best: 30 } } }; st.player.level = level; st.player.coins = 5000; };
 export const SCENES = {
+  coral(show, log) {
+    show('First visit', start(CoralGarden)); const T = Date.now();
+    const full = (from) => (st) => { st.coral = { at: T, known: KINDS.map((k) => k.id), animals: ANIMALS.map((a) => a.id), spots: Array.from({ length: 14 }, (_, i) => ({ kind: KINDS[(i + from) % 20].id, g: i % 5 === 4 ? 0.5 : 1, coins: i % 3 ? 0 : 12, care: i % 4 ? T + 9e6 : 0 })) }; };
+    show('Full reef', start(CoralGarden, 'stripe_dart', full(0))); show('Rare reef', start(CoralGarden, 'stripe_dart', full(6)));
+    { const g = start(CoralGarden, 'stripe_dart', full(6)); g.sel = 5; show('Selected', g); } { const g = start(CoralGarden, 'stripe_dart', full(0)); g.panel = 'book'; show('Book', g); } { const g = start(CoralGarden); g.panel = 'book'; g.plantAt = 1; show('Planting', g); }
+    { const g = start(CoralGarden, 'stripe_dart', full(0)); g.panel = 'animals'; show('Animals', g); } { const g = start(CoralGarden); g.panel = 'animals'; show('Shy animals', g); }
+    // four visits a day for four weeks
+    let clock = Date.now(), st = null, line = '', coins = 0;
+    for (let day = 1; day <= 28; day++) for (let v = 0; v < 4; v++) {
+      clock += (v ? 4 : 12) * 3600e3; class Later extends CoralGarden { now() { return clock + this.time * 1000; } }
+      const g = start(Later, 'stripe_dart', (s) => { s.coral = st; s.player.coins = 3000; if (st) st.at = Math.min(st.at, clock); }); step(g, (x) => x.idle, 240); st = g.reef; coins += g.collected;
+      if ([1, 2, 3, 5, 7, 14, 28].includes(day) && v === 3) line += `day ${day}: ${st.known.length} kinds, ${st.animals.length} animals, ${coins} coins | `;
+    }
+    log(line);
+  },
   wreck(show, log) {
     const pages = (st) => { st.wreck = { pages: 4 }; };
     show('Start', start(Wreck, 'stripe_dart', pages)); { const b = start(Wreck, 'stripe_dart', pages); b.page = 2; show('Diary', b); }
