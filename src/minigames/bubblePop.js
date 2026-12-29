@@ -7,14 +7,18 @@ import { Minigame } from './base.js';
 import { rand, pick, chance } from '../core/rng.js';
 import { TAU } from '../core/util.js';
 
-const PERFECT = 0.2; // seconds either side of a beat
+const PERFECT = 0.12; // share of a beat, either side of it
+
+/** Is a tap `beatT` seconds into a beat of `beatLen` seconds right on the beat? */
+export const isPerfect = (beatT, beatLen) => Math.min(beatT, beatLen - beatT) <= PERFECT * beatLen;
 
 export class BubblePop extends Minigame {
   static id = 'bubbles';
   static title = 'Bubble pop';
   static blurb = 'Your fish blow bubbles to a beat. Pop them in time!';
-  static howTo = 'On every beat a fish blows a bubble. Tap bubbles to pop them. Pop on the beat for a Perfect, and golden bubbles are worth extra. Don\'t let them reach the surface!';
+  static howTo = 'On every drum beat a fish blows a bubble. Tap bubbles to pop them. Pop right on the beat for a Perfect, and golden bubbles are worth extra. Don\'t let them reach the surface!';
   static duration = 35;
+  static ownBeat = true;
 
   begin() {
     this.bubbles = [];
@@ -22,12 +26,11 @@ export class BubblePop extends Minigame {
     this.beatT = 0;
     this.beatLen = 0.8;
     this.beats = 0;
-    this.lastBeatAt = -9;
     this.combo = 0;
     this.flash = null;
   }
 
-  starThresholds() { return [20, 45, 75]; }
+  starThresholds() { return [18, 38, 65]; }
 
   update(dt, t) {
     if (dt <= 0) return;
@@ -37,7 +40,7 @@ export class BubblePop extends Minigame {
     if (this.beatT >= this.beatLen) {
       this.beatT -= this.beatLen;
       this.beats++;
-      this.lastBeatAt = this.time;
+      this.game.events.emit('minigame:beat', this.beats);
       this.blow();
     }
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
@@ -81,10 +84,7 @@ export class BubblePop extends Minigame {
     }
     if (!best) return;
     this.bubbles.splice(this.bubbles.indexOf(best), 1);
-    // distance to the nearest beat (the last one or the next one)
-    const sinceBeat = this.time - this.lastBeatAt;
-    const toNext = this.beatLen - this.beatT;
-    const perfect = Math.min(sinceBeat, toNext) <= PERFECT;
+    const perfect = isPerfect(this.beatT, this.beatLen);
     this.combo++;
     const pts = (best.golden ? 3 : 1) + (perfect ? 1 : 0) + Math.min(2, Math.floor(this.combo / 8));
     this.score += pts;

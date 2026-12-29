@@ -8,7 +8,7 @@ import { decorCapacity } from '../data/economy.js';
 import { CAP_UPGRADES, THEME_BY_ID, PREMIUM_BY_ID, tankUpgradePrice } from '../data/upgrades.js';
 import { HUNGRY_AT } from './fish.js';
 import { newId } from './fish.js';
-import { nextTankOffer, addTank, activeIndex, TANK_PRICES } from './tanks.js';
+import { nextTankOffer, addTank, activeIndex } from './tanks.js';
 
 export const XP_TANK = 60;
 
@@ -140,10 +140,8 @@ export class Tank {
     const u = CAP_UPGRADES[key];
     const step = this.capStep(key);
     if (step >= u.prices.length) return null;
-    // extra tanks: upgrades unlock no earlier than the tank itself
-    const tankLevel = TANK_PRICES[activeIndex(this.state)]?.level || 1;
     const price = tankUpgradePrice(u.prices[step], activeIndex(this.state));
-    return { ...price, level: Math.max(price.level, tankLevel), from: u.steps[step], to: u.steps[step + 1] };
+    return { ...price, from: u.steps[step], to: u.steps[step + 1] };
   }
 
   // ---------- extra tanks ----------
@@ -152,8 +150,7 @@ export class Tank {
 
   buyTank() {
     const offer = this.nextTank();
-    if (!offer) return false;
-    const why = this.cannotAfford(offer, offer.level);
+    const why = this.cannotAfford(offer);
     if (why) return this.fail(why);
     this.pay(offer);
     const i = addTank(this.state);

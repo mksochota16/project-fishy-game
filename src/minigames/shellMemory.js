@@ -1,142 +1,216 @@
 /**
- * Shell memory: a fish hides a pearl under one of the shells, the shells
- * shuffle, and you tap the one with the pearl. Every round adds speed and,
- * from round 3, more shells. Two wrong guesses end the game.
+ * Shell memory at the pirate market: Captain Inkbeard hides a pearl under a
+ * shell, shuffles, and you tap the right one. He learns new tricks as the
+ * rounds go on (ink puffs, two pearls, swapped hats, fake shuffles). After a
+ * right guess you keep the points or play double: win the next round and
+ * they double, miss and they are gone. Points only, never coins. Two wrong
+ * guesses end the game.
  */
-import { Minigame } from './base.js';
-import { rand, randInt, pick } from '../core/rng.js';
+import { Adventure, FONT } from './adventure.js';
+import { rand, randInt, chance, pick } from '../core/rng.js';
 import { TAU, clamp } from '../core/util.js';
-import { SAND_Y } from '../render/background.js';
+import { drawFishAt } from '../render/minigameArt.js';
+import { drawMarket, drawCounter, drawInkbeard, drawShellCup, drawShellHat, drawPearlBall, drawBubbleText } from '../render/marketArt.js';
 
-const MAX_ROUNDS = 8;
+export const MAX_ROUNDS = 10;
+const MAX_DOUBLES = 3;
+const BASE_Y = 640;
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 
-export class ShellMemory extends Minigame {
+/** What each round looks like. New tricks arrive one at a time. */
+export function roundPlan(round) {
+  return {
+    shells: round < 3 ? 3 : round < 7 ? 4 : 5,
+    pearls: round >= 4 && (round === 4 || round % 3 === 1) ? 2 : 1,
+    ink: round >= 3,
+    hats: round >= 5,
+    fake: round >= 6,
+    swaps: 3 + Math.round(round * 1.5),
+    dur: clamp(0.62 - round * 0.036, 0.27, 0.62),
+    news: { 3: 'Ink puffs hide my hands!', 4: 'Two pearls. Find both!', 5: 'Now the hats swap too…', 6: 'Beware of my fake moves!' }[round] || null,
+  };
+}
+export const roundPoints = (round) => 10 + 2 * (round - 1);
+
+export class ShellMemory extends Adventure {
   static id = 'memory';
-  static title = 'Shell memory';
-  static blurb = 'Watch where a fish hides the pearl, then find it.';
-  static howTo = 'A fish hides a pearl under a shell. Keep your eye on it while the shells shuffle, then tap the right one. Two wrong guesses and the game is over.';
-  static duration = 0;
+  static title = 'Pirate market';
+  static blurb = 'Outsmart Captain Inkbeard: follow the pearl under the shells.';
+  static howTo = 'Captain Inkbeard hides a pearl under a shell. Keep your eye on the shell while he shuffles, then tap it. His hats and ink are only there to trick you! After a right guess, keep your points or play double. Two wrong guesses and the game is over.';
   static unlockLevel = 3;
+  static pay = 2;
 
   begin() {
-    this.round = 0;
-    this.misses = 0;
+    this.setup();
+    this.round = 0; this.misses = 0;
+    this.pot = 0; this.doubles = 0;
+    this.mood = 'sly'; this.say = null;
+    this.puff = null;
     this.newRound();
   }
 
-  starThresholds() { return [2, 4, 7]; }
-  scoreText() { return `${this.score}`; }
+  starThresholds() { return [40, 90, 160]; }
 
   slotX(i, n) {
-    const W = this.worldW, span = Math.min(W * 0.7, 160 * (n - 1));
+    const W = this.worldW, span = Math.min(W * 0.72, 230 * (n - 1));
     return W / 2 - span / 2 + (n > 1 ? (span * i) / (n - 1) : 0);
   }
 
   newRound() {
     this.round++;
-    const n = this.round < 3 ? 3 : this.round < 6 ? 4 : 5;
-    this.shells = Array.from({ length: n }, (_, i) => ({ slot: i, x: this.slotX(i, n), lift: 0, from: i, to: i }));
-    this.pearl = randInt(0, n - 1);
-    this.phase = 'show';    // show -> hide -> shuffle -> pick -> reveal
+    const p = this.plan = roundPlan(this.round), n = p.shells;
+    this.shells = Array.from({ length: n }, (_, i) => ({ x: this.slotX(i, n), lift: 0, arc: 0, pearl: false, hat: i, hx: 0, hy: 0 }));
+    while (this.shells.filter((s) => s.pearl).length < p.pearls) pick(this.shells).pearl = true;
+    this.phase = 'show';            // show → hide → shuffle → pick → reveal → choose
     this.pt = 0;
-    this.swaps = 2 + this.round * 2;
-    this.swapDur = clamp(0.62 - this.round * 0.05, 0.24, 0.62);
-    this.swap = null;
-    this.picked = null;
-    this.hider = pick(this.state.fish);
-    this.hint = `Round ${this.round}: watch the pearl!`;
+    this.left = p.swaps;
+    this.act = null;
+    this.found = 0;
+    this.puff = null;
+    this.mood = 'sly';
+    this.say = p.news || (this.round === 1 ? 'Ahoy! Watch the pearl!' : pick(['Watch closely!', 'You will never get this one.', 'My arms are faster!', 'Ready, little fish?']));
+    this.hint = `Round ${this.round} of ${MAX_ROUNDS}: watch the pearl${p.pearls > 1 ? 's' : ''}!`;
   }
 
-  y() { return SAND_Y - 40; }
+  /** The next thing the captain does: a swap, a fake swap, a hat swap or an ink puff. */
+  nextAct() {
+    const p = this.plan, [a, b] = [...this.shells].sort(() => Math.random() - 0.5);
+    const r = Math.random();
+    let kind = 'swap';
+    if (p.fake && r < 0.2) kind = 'fake'; else if (p.hats && r < 0.38) kind = 'hats'; else this.left--;
+    this.act = { kind, a, b, ax: a.x, bx: b.x, t: 0, dur: p.dur * (kind === 'hats' ? 0.9 : 1) * (0.75 + 0.25 * Math.min(2.4, Math.abs(a.x - b.x) / 230)) };
+    // ink hides the middle of a swap for a moment, never the whole of it
+    if (p.ink && kind === 'swap' && !this.puff && chance(0.22)) { this.puff = { x: (a.x + b.x) / 2, t: 0 }; this.emit('minigame:splash'); }
+    else this.emit('minigame:tick');
+  }
 
   update(dt) {
-    if (dt <= 0) return;
+    if (this.gone() || dt <= 0) return;
+    this.fade(dt);
     this.pt += dt;
-    const hider = this.hider && this.game.fishById(this.hider.id) ? this.hider : null;
-    const pearlShell = this.shells.find((s) => s.slot === this.pearl) || this.shells[0];
+    if (this.puff) { this.puff.t += dt; if (this.puff.t > 0.75) this.puff = null; }
     if (this.phase === 'show') {
-      // shells lift, the hider swims over to the pearl's shell
       for (const s of this.shells) s.lift = Math.min(1, s.lift + dt * 3);
-      if (hider) this.steer(hider, { x: pearlShell.x, y: this.y() - 90, speed: 1.8 });
-      if (this.pt > 1.6) { this.phase = 'hide'; this.pt = 0; }
+      if (this.pt > (this.plan.news ? 2.4 : 1.7)) { this.phase = 'hide'; this.pt = 0; }
     } else if (this.phase === 'hide') {
-      for (const s of this.shells) s.lift = Math.max(0, s.lift - dt * 3);
-      if (this.pt > 0.5) { this.phase = 'shuffle'; this.pt = 0; this.release(); this.hint = 'Shuffling…'; }
-    } else if (this.phase === 'shuffle') {
-      if (!this.swap) {
-        if (this.swaps <= 0) { this.phase = 'pick'; this.hint = 'Where is the pearl? Tap a shell.'; return; }
-        const a = randInt(0, this.shells.length - 1);
-        let b = randInt(0, this.shells.length - 2);
-        if (b >= a) b++;
-        this.swap = { a: this.shells[a], b: this.shells[b], t: 0, ax: this.shells[a].x, bx: this.shells[b].x };
-        this.swaps--;
-      }
-      const sw = this.swap;
-      sw.t += dt / this.swapDur;
-      const k = ease(Math.min(1, sw.t));
-      sw.a.x = sw.ax + (sw.bx - sw.ax) * k;
-      sw.b.x = sw.bx + (sw.ax - sw.bx) * k;
-      sw.a.arc = Math.sin(k * Math.PI) * 30;
-      sw.b.arc = -Math.sin(k * Math.PI) * 30;
-      if (sw.t >= 1) { sw.a.arc = 0; sw.b.arc = 0; this.swap = null; }
-    } else if (this.phase === 'reveal') {
-      for (const s of this.shells) if (s === this.picked || s.slot === this.pearl) s.lift = Math.min(1, s.lift + dt * 3);
-      if (this.pt > 1.4) {
-        if (this.misses >= 2 || this.round >= MAX_ROUNDS) { this.finished = true; return; }
-        this.newRound();
-      }
+      for (const s of this.shells) s.lift = Math.max(0, s.lift - dt * 3.5);
+      if (this.pt > 0.5) { this.phase = 'shuffle'; this.say = null; this.hint = 'Shuffling…'; }
+    } else if (this.phase === 'shuffle') this.shuffle(dt);
+    else if (this.phase === 'reveal') {
+      for (const s of this.shells) if (s.picked || (this.pt > 0.5 && s.pearl)) s.lift = Math.min(1, s.lift + dt * 4);
+      if (this.pt > 1.7) this.afterReveal();
+    } else if (this.phase === 'pick') for (const s of this.shells) if (s.picked) s.lift = Math.min(1, s.lift + dt * 4);
+  }
+
+  shuffle(dt) {
+    if (!this.act) {
+      if (this.left <= 0) { this.phase = 'pick'; this.say = pick(['Well? Where is it?', 'Choose wisely!', 'Tap a shell, if you dare!']); this.hint = this.plan.pearls > 1 ? 'Find both pearls' : 'Tap the shell with the pearl'; return; }
+      this.nextAct();
     }
+    const c = this.act;
+    c.t += dt / c.dur;
+    const k = ease(Math.min(1, c.t)), up = Math.sin(k * Math.PI);
+    if (c.kind === 'hats') {
+      for (const [s, to] of [[c.a, c.b], [c.b, c.a]]) { s.hx = (to.x - s.x) * k; s.hy = -up * (s === c.a ? 90 : 45); }
+    } else {
+      // a fake goes a third of the way and comes back
+      const q = c.kind === 'fake' ? up * 0.36 : k, h = c.kind === 'fake' ? up * 0.6 : up;
+      c.a.x = c.ax + (c.bx - c.ax) * q; c.b.x = c.bx + (c.ax - c.bx) * q;
+      c.a.arc = h * 44; c.b.arc = -h * 44;
+    }
+    if (c.t < 1) return;
+    c.a.arc = c.b.arc = 0;
+    if (c.kind === 'hats') { [c.a.hat, c.b.hat] = [c.b.hat, c.a.hat]; for (const s of [c.a, c.b]) s.hx = s.hy = 0; }
+    this.act = null;
   }
 
   down(w) {
+    if (this.phase === 'choose') {
+      if (Math.abs(w.y - 790) > 80) return;
+      const W = this.worldW;
+      if (Math.abs(w.x - (W / 2 - 260)) < 235) this.keep(); else if (Math.abs(w.x - (W / 2 + 260)) < 235) this.double();
+      return;
+    }
     if (this.phase !== 'pick') return;
-    const s = this.shells.find((sh) => Math.abs(sh.x - w.x) < 60 && Math.abs(this.y() - 20 - w.y) < 70);
+    const s = this.shells.find((h) => !h.picked && Math.abs(h.x - w.x) < 100 && Math.abs(BASE_Y - 50 - w.y) < 130);
     if (!s) return;
-    this.picked = s;
-    this.phase = 'reveal';
-    this.pt = 0;
-    if (s.slot === this.pearl) {
-      this.score++;
-      this.hint = this.round >= MAX_ROUNDS ? 'You found them all!' : 'Found it!';
-      this.game.events.emit('minigame:point');
+    s.picked = true;
+    if (s.pearl) {
+      this.found++;
+      this.emit('minigame:point');
+      this.popAt(s.x, BASE_Y - 160, 'Found it!', '#d6ffbf');
+      if (this.found < this.plan.pearls) { this.hint = 'One more pearl to find'; return; }
+      this.pot = this.pot * 2 + roundPoints(this.round);
+      this.mood = 'angry';
+      this.say = pick(['Barnacles!', 'Impossible!', 'Beginner\'s luck!', 'Arrr! Again!']);
     } else {
       this.misses++;
-      this.hint = this.misses >= 2 ? 'Oh no, not there! Game over.' : 'Not there! One more miss ends the game.';
+      this.emit('minigame:bonk');
+      this.lost = this.pot;
+      this.pot = 0;
+      this.mood = 'happy';
+      this.say = this.misses >= 2 ? 'Har har! Come back soon!' : 'Har har! Not there!';
+      if (this.lost) this.popAt(s.x, BASE_Y - 160, `${this.lost} points gone`, '#ffb3b3');
+      this.hint = this.misses >= 2 ? 'Game over' : 'One more miss ends the game';
     }
+    this.phase = 'reveal';
+    this.pt = 0;
   }
 
-  draw(ctx) {
+  afterReveal() {
+    if (this.misses >= 2) { this.finished = true; return; }
+    if (this.pot > 0) {
+      if (this.round >= MAX_ROUNDS || this.doubles >= MAX_DOUBLES) { this.keep(); return; }
+      this.phase = 'choose'; this.mood = 'sly'; this.say = 'Keep it… or play double?'; this.hint = 'Your choice!';
+      return;
+    }
+    this.doubles = 0;
+    this.advance();
+  }
+  keep() {
+    this.score += this.pot;
+    this.popAt(this.worldW / 2, 300, `+${this.pot} points!`, '#ffe680');
+    this.emit('minigame:pop');
+    this.pot = 0; this.doubles = 0;
+    this.advance();
+  }
+  double() { this.doubles++; this.emit('minigame:splash'); this.advance(); }
+  advance() { if (this.round >= MAX_ROUNDS) this.finished = true; else this.newRound(); }
+
+  draw(ctx, t) {
     if (!this.shells) return;
-    const y0 = this.y();
-    for (const s of this.shells) {
-      const y = y0 - (s.arc || 0);
-      // pearl underneath (visible while the shell is lifted)
-      if (s.slot === this.pearl && s.lift > 0.05) {
-        const g = ctx.createRadialGradient(s.x - 4, y - 6, 2, s.x, y - 2, 14);
-        g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#e6dcff');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(s.x, y - 2, 12, 0, TAU); ctx.fill();
-      }
-      ctx.save();
-      ctx.translate(s.x, y - s.lift * 60);
-      ctx.rotate(-s.lift * 0.25);
-      const picked = this.phase === 'reveal' && s === this.picked;
-      ctx.fillStyle = picked && s.slot !== this.pearl ? '#ff9fae' : '#ffb3c7';
-      ctx.beginPath();
-      ctx.moveTo(-48, 6);
-      ctx.quadraticCurveTo(-46, -46, 0, -52);
-      ctx.quadraticCurveTo(46, -46, 48, 6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#e07a98';
-      ctx.lineWidth = 3;
-      for (let i = -2; i <= 2; i++) {
-        ctx.beginPath(); ctx.moveTo(i * 4, 4); ctx.quadraticCurveTo(i * 12, -20, i * 9, -48); ctx.stroke();
-      }
-      ctx.fillStyle = '#f59ab3';
-      ctx.fillRect(-48, 2, 96, 8);
-      ctx.restore();
+    const W = this.worldW;
+    drawMarket(ctx, W, t);
+    const arms = this.act ? [this.act.a, this.act.b].sort((a, b) => a.x - b.x).map((s) => ({ x: s.x, y: BASE_Y - 96 - s.arc })) : [];
+    drawInkbeard(ctx, W / 2, 400, this.mood, t, arms);
+    drawCounter(ctx, W);
+    // the player's fish watches from the side, happy or dazed
+    const won = this.mood === 'angry', lost = this.mood === 'happy';
+    drawFishAt(ctx, this.hero, 210, 500 - (won ? Math.abs(Math.sin(t * 8)) * 40 : Math.sin(t * 2) * 8), 1.5, 1, t, { roll: lost ? Math.sin(t * 6) * 0.25 : 0, happy: !lost });
+    for (const s of [...this.shells].sort((a, b) => b.arc - a.arc)) {
+      const y = BASE_Y - s.arc, up = s.lift * 105, tilt = -s.lift * 0.25;
+      if (s.pearl && s.lift > 0.05) drawPearlBall(ctx, s.x, y - 8);
+      drawShellCup(ctx, s.x, y - up, tilt, s.picked && !s.pearl);
+      drawShellHat(ctx, s.hat, s.x + s.hx, y - up + s.hy, tilt);
+    }
+    if (this.puff) {
+      const k = this.puff.t / 0.75;
+      ctx.fillStyle = `rgba(24,20,50,${0.92 * (1 - k * k)})`;
+      for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(this.puff.x + Math.cos(i * 2.4) * (20 + 90 * k), BASE_Y - 50 + Math.sin(i * 2.4) * (20 + 55 * k), 50 + 24 * k, 0, TAU); ctx.fill(); }
+    }
+    if (this.say) drawBubbleText(ctx, W / 2 + 190, 300, this.say, W);
+    for (const p of this.pops) this.drawPop(ctx, p, 1.8);
+    // two hearts: how many wrong guesses are left
+    ctx.textAlign = 'left'; ctx.font = `900 30px ${FONT}`; ctx.fillStyle = '#ffffff';
+    ctx.fillText(`Tries left: ${2 - this.misses}`, 60, 230);
+    if (this.pot > 0) { ctx.fillStyle = '#ffe680'; ctx.fillText(`At stake: ${this.pot}`, 60, 272); }
+    if (this.phase === 'choose') {
+      const btn = (x, c, a, b) => {
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x - 230, 728, 460, 136); ctx.fillStyle = c; ctx.fillRect(x - 230, 718, 460, 136);
+        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = `900 46px ${FONT}`; ctx.fillText(a, x, 778); ctx.font = `800 29px ${FONT}`; ctx.fillText(b, x, 826);
+      };
+      btn(W / 2 - 260, '#3a9d5d', `Keep ${this.pot}`, 'Safe in your pocket');
+      btn(W / 2 + 260, '#d8593f', 'Play double', `Win: ${this.pot * 2 + roundPoints(this.round + 1)}, miss: 0`);
     }
   }
 }

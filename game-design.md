@@ -362,3 +362,30 @@ Eight new activities, all available from level 1 (existing unlock levels are unc
   - She is always female, can't breed and can't be sold.
   - She has no Fishdex number ("???"), appears only once discovered, and doesn't count toward completion.
   - Petting her makes her woof and pays exactly 100 coins (with the usual pet cooldown).
+
+## Bigger minigames (December 2026, v24)
+**This section overrides the older minigame, tank and pace notes above.** Most games now take the fish out of the tank. The full decisions, numbers and what was left out are in `docs/minigames-plan.md`. Game ids are unchanged, so saves, achievements and daily tasks keep working.
+
+### Games
+- **Shark escape** (L8): a three-lane chase through three of five places to a safe cave at 600 m. Swipe to change lane, dash or brake. Magnet, shield, turtle ride, leaps over boats, and run missions.
+- **Current rush** (L18): an endless jet ride with one finger. Eel gates, mines, swordfish, and rides that soak up a bump.
+- **Swim tower: Sea to Stars** (L12): the climb goes through deep sea, harbour (40 m), sky (80 m) and space (130 m), with rockets, spring shells, whale spouts, crabs, wind and storms.
+- **Splash Show** (L2, was Hoop training): dive, leap, do tricks and thread hoops for a crowd that loves variety. Two stars teach the next trick.
+- **Big Gulp** (L4, was Catch the food): eat smaller, avoid bigger, grow. One bite ends the run. Three seas and a giant treat at the end.
+- **Pirate market** (L3, was Shell memory): follow the pearl while Captain Inkbeard cheats. Double or stop with points, never coins.
+- **Reef Rescue** (L1, was Reef match): 20 match-3 levels on a map, with special pieces, seaweed, ice, turtles and fish powers.
+- **Abyss Expedition** (L22, was Treasure dive): one long dive through five zones with a fading lantern, keys, chests, 12 relics, permanent gear and a sleeping kraken.
+- **Reef Grand Prix** (L1, was Fish race): four tracks, five named rivals, items, best-time ghosts and a three-race cup.
+- **The Salty Snail** (L9, was Feeding frenzy): a diner run day by day, with a grill, fussy guests and special visitors.
+- **Bubble pop:** the beat can be heard, and Perfect means within 12% of it. **Fish says:** each spot has its own note and move. **Light chase** and **Glass cleaning** are unchanged.
+
+### Pay
+- The big games pay three times the normal star coins (pirate market two, The Salty Snail four), plus the coins picked up on the way. Short games pay as before.
+
+### Tanks and pace
+- Every size step of a tank holds twice as many fish: 10, 14, 18, 24, 30.
+- A new tank costs 1,000 coins. There is no limit on how many, and no level is needed.
+- XP needed per level is about 2.6 times higher, because twice the fish bring twice the XP. The whole game stays about 30 h (checked with `tests/economy-sim.html`).
+
+### Saves
+- New optional fields: `missions`, `reefStars`, `abyss`, `gp`, `dinerDay`. Missing or damaged ones are repaired on load. The save version stays 3.

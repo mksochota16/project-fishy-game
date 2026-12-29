@@ -262,7 +262,7 @@ export function renderTankTab(panel) {
     liveButton(panel, li.querySelector('.item-actions'), () => {
       const o = tank.nextTank();
       if (!o) return { done: 'Bought' };
-      return { price: o, label: 'Buy', reason: tank.cannotAfford(o, o.level) };
+      return { price: o, label: 'Buy', reason: tank.cannotAfford(o) };
     }, () => { if (tank.buyTank()) panel.render(); });
     tl.appendChild(li);
   }

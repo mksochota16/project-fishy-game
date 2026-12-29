@@ -109,7 +109,7 @@ export class FishPanel {
     this.$('.fp-hoops').addEventListener('click', () => {
       const f = this.fish;
       if (!f) return;
-      if (this.game.state.player.level < 2) { this.game.toasts.show('Hoop training unlocks at level 2.', { icon: 'play' }); return; }
+      if (this.game.state.player.level < 2) { this.game.toasts.show('Splash Show unlocks at level 2.', { icon: 'play' }); return; }
       this.game.minigames.trainee = f;
       this.game.minigames.start('hoops');
     });

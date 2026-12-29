@@ -4,6 +4,10 @@
  *
  * Bump SAVE_VERSION when the shape changes and add a step in migrate.js.
  */
+import { normalizeDay } from '../data/diner.js';
+import { normalizeGp } from '../data/raceTracks.js';
+import { normalizeAbyss } from '../data/abyss.js';
+import { normalizeReef } from '../data/reefLevels.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { DECOR_ART } from '../render/decorArt.js';
 import { createFish, newId } from '../sim/fish.js';
@@ -13,10 +17,11 @@ import { HELPER_BY_ID } from '../data/helpers.js';
 import { rebuildDex } from '../sim/dex.js';
 import { normalizeDaily } from '../sim/daily.js';
 import { normalizeContests } from '../sim/contests.js';
+import { normalizeMissions } from '../minigames/runner.js';
 import { THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
 import { SAND_Y } from '../render/background.js';
 import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
-import { MAX_TANKS, defaultTankName } from '../sim/tanks.js';
+import { defaultTankName } from '../sim/tanks.js';
 
 export const SAVE_FORMAT = 'fishy-lagoon-save';
 export const SAVE_VERSION = 3;
@@ -63,6 +68,11 @@ export function newGameState(now = Date.now()) {
     daily: null,
     album: {},
     quests: { done: [], claimed: [], have: {}, sheet: false },
+    missions: null,
+    reefStars: null,
+    abyss: null,
+    gp: null,
+    dinerDay: 1,
     contests: {},
     colorPotion: 0,
     spaAt: 0,
@@ -264,8 +274,8 @@ const allFishOf = (state) => [...state.fish, ...state.tanks.flatMap((t) => t.fis
  * others are full tanks. A broken list falls back to a single tank.
  */
 function normalizeTanks(data, state, warnings) {
-  const list = Array.isArray(data.tanks) ? data.tanks.filter((t) => t && typeof t === 'object').slice(0, MAX_TANKS) : [];
-  let active = Math.floor(num(data.activeTank, 0, 0, MAX_TANKS - 1));
+  const list = Array.isArray(data.tanks) ? data.tanks.filter((t) => t && typeof t === 'object') : [];
+  let active = Math.floor(num(data.activeTank, 0, 0));
   if (!list.length) { state.tanks = [{ id: 't1', name: defaultTankName(0) }]; state.activeTank = 0; return; }
   if (active >= list.length) { active = 0; warnings.push('The tank on screen was reset to tank 1.'); }
   const ids = new Set();
@@ -351,6 +361,11 @@ export function normalize(data) {
     daily: normalizeDaily(data.daily),
     album: normalizeAlbum(data.album),
     quests: normalizeQuests(data.quests),
+    missions: normalizeMissions(data.missions),
+    reefStars: normalizeReef(data.reefStars),
+    abyss: normalizeAbyss(data.abyss),
+    gp: normalizeGp(data.gp),
+    dinerDay: normalizeDay(data.dinerDay),
     contests: normalizeContests(data.contests),
     colorPotion: Math.floor(num(data.colorPotion, 0, 0, 99)),
     spaAt: num(data.spaAt, 0, 0),

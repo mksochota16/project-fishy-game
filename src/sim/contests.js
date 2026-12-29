@@ -47,7 +47,7 @@ export const CONTESTS = [
   },
   {
     id: 'tricks', name: 'Trick show', level: 14,
-    blurb: 'Show off learned tricks. Teach more in Hoop training.',
+    blurb: 'Show off learned tricks. Teach more in Splash Show.',
     needsTricks: true,
     score: (f) => (f.tricks?.length || 0) * 12 + friendshipLevel(f) * 5 + (f.happiness ?? 60) * 0.2,
   },

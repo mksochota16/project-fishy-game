@@ -5,7 +5,6 @@ import { MAX_LEVEL, xpToNext, levelPearls } from '../data/economy.js';
 import { SPECIES } from '../data/species.js';
 import { DECOR_ITEMS } from '../data/decor.js';
 import { PREMIUM_FOODS, THEMES_INFO, CAP_UPGRADES } from '../data/upgrades.js';
-import { TANK_PRICES } from './tanks.js';
 import { HELPERS } from '../data/helpers.js';
 
 /** Content unlocked exactly at `level` (filled out further as features land). */
@@ -18,7 +17,6 @@ export function unlocksAt(level) {
   for (const h of HELPERS) {
     h.tiers.forEach((t, i) => { if (t.level === level) other.push({ kind: 'helper', name: i ? `${h.name} upgrade` : h.name }); });
   }
-  TANK_PRICES.forEach((t, i) => { if (t && t.level === level) other.push({ kind: 'upgrade', name: `Tank ${i + 1}` }); });
   for (const u of Object.values(CAP_UPGRADES)) {
     const i = u.prices.findIndex((p) => p.level === level);
     if (i >= 0) other.push({ kind: 'upgrade', name: `${u.name} (${u.steps[i + 1]} ${u.unit})` });

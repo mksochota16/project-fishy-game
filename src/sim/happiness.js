@@ -119,7 +119,7 @@ export function addFriendship(f, points, events) {
 
 /** Tank cleanliness drops with play time, faster with more fish. `filter` 1, 0.5, 0.25. */
 export function updateCleanliness(state, dt, filter = 1) {
-  const k = 0.6 + state.fish.length * 0.07;
+  const k = 0.6 + Math.min(state.fish.length, 15) * 0.07;
   state.cleanliness = Math.max(0, (state.cleanliness ?? 100) - DIRT_PER_SEC * k * filter * dt);
 }
 

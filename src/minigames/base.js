@@ -15,6 +15,8 @@ export class Minigame {
   static solo = false;        // played with one fish, chosen in the fish picker
   static scene = false;       // draws its own full-screen scene over the tank
   static statHint = '';       // which stats matter, shown in the picker
+  static pay = 1;             // star coins multiplier: the long adventures pay about 3×
+  static ownBeat = false;     // plays its own beat, so the background melody pauses
   static tab = 'games';       // Play panel tab: 'games' or 'trips'
   static cooldownMs = 0;      // trips: wait this long between visits
   /** Format a score for display (override for metres etc.). */
@@ -67,6 +69,9 @@ export class Minigame {
 
   /** Called once when the game ends (before rewards). */
   finish() {}
+
+  /** Real coins picked up on the way, paid on top of the star coins. */
+  coinBonus() { return 0; }
 
   /** Extra reward lines (HTML) for the results card, e.g. what was caught. */
   extraRewards() { return []; }

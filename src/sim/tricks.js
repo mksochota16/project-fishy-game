@@ -1,5 +1,5 @@
 /**
- * Tricks: learned in Hoop training by fish with friendship level 3+.
+ * Tricks: learned in Splash Show by fish with friendship level 3+.
  * Happy fish with tricks perform them on their own now and then, and the
  * info panel has a "Show off" button. Tricks also count in contests.
  */
@@ -112,6 +112,9 @@ export class TrickSystem {
         m.roll = -0.8 * m.facing * Math.cos(k * Math.PI);
         break;
       }
+      // quick moves in Fish says
+      case 'hop': m.trickY = -Math.sin(k * Math.PI) * 60; break;
+      case 'puff': m.puff = Math.sin(k * Math.PI); m.trickSX = 1 + Math.sin(k * Math.PI) * 0.35; m.trickY = -Math.sin(k * Math.PI) * 14; break;
       case 'dance': m.trickY = Math.sin(k * TAU * 4) * 14; m.trickSX = 1 + Math.sin(k * TAU * 8) * 0.12; m.roll = Math.sin(k * TAU * 4) * 0.25; break;
       default: break;
     }

@@ -21,6 +21,9 @@ export function recordPearl(rec, isRecord, stars, today) {
 const COINS = [5, 16, 31, 52]; // ×1.3 since v22
 const XP = [3, 8, 14, 20];
 
+/** Coins for a finished game: star coins × the game's pay, plus coins picked up; `k` is 0.5 for a quick replay. */
+export const payout = (Cls, stars, bonus = 0, k = 1) => Math.round((COINS[stars] * (Cls.pay || 1) + bonus) * k);
+
 export class MinigameManager {
   constructor(game) {
     this.game = game;
@@ -126,6 +129,7 @@ export class MinigameManager {
   }
 
   cleanup() {
+    if (this.active) this.game.events.emit('minigame:ended', this.active.constructor.id);
     this.active = null;
     this.phase = 'idle';
     this.game.inputCapture = null;
@@ -201,7 +205,7 @@ export class MinigameManager {
     const pearl = recordPearl(rec, best, stars, dayKey());
     st.player.pearls += pearl;
     if (best || fishBest) game.events.emit('minigame:record', id, { score: g.score, fish: solo });
-    const coins = Math.round(COINS[stars] * k);
+    const coins = payout(Cls0, stars, g.coinBonus(), k);
     st.player.coins += coins;
     st.stats.earned += coins;
     game.xp(Math.round(XP[stars] * k));

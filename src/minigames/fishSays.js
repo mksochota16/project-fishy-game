@@ -9,13 +9,15 @@ import { TAU } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
 import { drawPopText } from '../render/minigameArt.js';
 
+/** Each spot has its own little move (see TrickSystem.animate). */
+export const MOVES = ['hop', 'spin', 'puff', 'wave'];
 const COLORS = ['#ff5d8f', '#ffc83d', '#5fd36a', '#4fb3e8'];
 
 export class FishSays extends Minigame {
   static id = 'says';
   static title = 'Fish says';
   static blurb = 'Watch your fish light up in order, then repeat it.';
-  static howTo = 'Four fish take their places on coloured spots. Watch which ones light up, then tap them in the same order. Every round adds one more. One wrong tap and the game is over.';
+  static howTo = 'Four fish take their places on coloured spots. Each one has its own note and move. Watch and listen to which ones light up, then tap them in the same order. Every round adds one more. One wrong tap and the game is over.';
   static duration = 0;
   static unlockLevel = 5;
 
@@ -41,8 +43,12 @@ export class FishSays extends Minigame {
   flash(i) {
     const p = this.pads[i];
     p.lit = 1;
-    if (p.fish) p.fish.m.pulse = 1;
-    this.game.events.emit('minigame:tick');
+    if (p.fish) {
+      const m = p.fish.m;
+      Object.assign(m, { pulse: 1, roll: 0, trickY: 0, trickSX: 1 });
+      m.trick = { id: MOVES[i], t: 0, dur: 0.5, y0: m.y };
+    }
+    this.game.events.emit('minigame:note', i);
   }
 
   down(w) {
@@ -101,7 +107,7 @@ export class FishSays extends Minigame {
       if (!p.fish) {
         // a scallop shell stands in for a missing fish
         ctx.save();
-        ctx.translate(p.x, p.y);
+        ctx.translate(p.x, p.y - Math.sin(p.lit * Math.PI) * 22);
         ctx.fillStyle = p.color;
         ctx.beginPath(); ctx.moveTo(-34, 0); ctx.quadraticCurveTo(-34, -46, 0, -48); ctx.quadraticCurveTo(34, -46, 34, 0); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2;

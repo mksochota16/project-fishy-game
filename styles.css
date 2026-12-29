@@ -307,7 +307,7 @@ body.panel-wide-open .toasts { left: calc((100% - min(600px, 66vw)) / 2); max-wi
 .overlay.in .dialog, #tab-guard .dialog { transform: none; }
 .dialog h2 { margin: 0 0 8px; font-size: 19px; font-weight: 900; }
 .dialog p, .dialog-body { font-size: 14px; line-height: 1.45; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .details { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; }
 .details dt { color: #4b6f82; font-weight: 700; }
 .details dd { margin: 0; font-weight: 900; text-align: right; }

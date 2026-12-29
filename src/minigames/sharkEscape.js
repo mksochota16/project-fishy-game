@@ -1,224 +1,495 @@
 /**
- * Shark escape: drag to steer one fish around the tank while a goofy shark
- * hunts it. The shark flashes a "!" before each dash. Bubbles give a speed
- * burst, coins add points, pufferfish get in the way, and from 25 s a
- * second shark joins. Speed and agility set how the fish moves; stamina
- * sets how many bumps it can take.
+ * Shark escape: a side-view chase through the open sea. The fish swims in
+ * three lanes with the shark snapping behind it: swipe up or down to change
+ * lane, right to dash through anything with a golden ring, left to brake.
+ * A run crosses three random places, with a leap over the waves between
+ * them, and ends at a safe cave after 600 m. Bumps cost a heart and let the
+ * shark catch up; clean swimming pulls ahead again.
+ * Speed pulls away faster, agility changes lanes faster, stamina gives hearts.
  */
-import { Minigame } from './base.js';
-import { rand, chance } from '../core/rng.js';
-import { clamp, damp, TAU } from '../core/util.js';
-import { SAND_Y } from '../render/background.js';
-import { SWIM_TOP } from '../sim/behaviour.js';
-import { fishStats, statLerp } from '../data/stats.js';
-import { drawShark, drawWarn, drawFishAt, drawPopText, drawHearts } from '../render/minigameArt.js';
+import { Adventure } from './adventure.js';
+import { rand, pick, chance } from '../core/rng.js';
+import { clamp, damp, lerp, TAU } from '../core/util.js';
+import { WORLD_H } from '../render/background.js';
+import { statLerp } from '../data/stats.js';
+import { drawShark, drawWarn, drawFishAt, drawHearts } from '../render/minigameArt.js';
+import { drawPlace, drawObstacle, drawPower, drawTurtle, drawSky, drawSurface, drawBoat, drawCave } from '../render/runnerArt.js';
 import { drawTreasure } from '../sim/treasures.js';
-import { SPECIES_BY_ID } from '../data/species.js';
-
-const SHARK_SCALE = 1.7;  // tank fish are drawn at 2×, the shark must still look scary
+import { ICONS } from '../ui/icons.js';
+import { SwipeReader, makeRow, ensureMissions, missionHave, missionText, bookRun, newRunCounters, MISSION_REWARD } from './runner.js';
 
 export function heartsFor(stamina) { return stamina >= 70 ? 3 : stamina >= 35 ? 2 : 1; }
 
-export class SharkEscape extends Minigame {
+export const PLACES = {
+  reef:  { name: 'Coral reef',     solid: ['coral', 'rock'],     breakable: 'clam',   mover: 'jelly' },
+  wreck: { name: 'Shipwreck',      solid: ['anchor', 'net'],     breakable: 'crate' },
+  kelp:  { name: 'Kelp forest',    solid: ['log', 'rock'],       breakable: 'tangle', mover: 'jelly' },
+  vents: { name: 'Volcano vents',  solid: ['spire', 'steam'],    breakable: 'crust' },
+  city:  { name: 'Sunken city',    solid: ['column', 'statue'],  breakable: 'vase',   mover: 'jelly' },
+};
+
+export const PX_PER_M = 90;
+export const PLACE_M = 200;               // metres per place
+export const CAVE_M = PLACE_M * 3;
+const LANE_Y = [330, 500, 670];
+const LEAP_PX = 1900;                     // length of the jump over the waves
+const LUNGE_PX = 2300;                    // clear water for a shark lunge
+const LEAP_CAM = 620;                     // how far the camera rises
+const POWER_TIME = { magnet: 8, turtle: 5 };
+const DASH_TIME = 0.45, DASH_WAIT = 1;
+const FLIP_COINS = 3;
+
+export class SharkEscape extends Adventure {
   static id = 'shark';
   static title = 'Shark escape';
-  static blurb = 'A hungry shark is on the prowl. Dodge it as long as you can!';
-  static howTo = 'Drag your finger and your fish follows. When the shark shows a red "!", it is about to dash: get out of the way! Grab bubbles for a speed burst and coins for points. Survive 60 seconds.';
-  static statHint = 'Speed and agility help you dodge; stamina gives extra hearts.';
-  static duration = 60;
+  static blurb = 'Race through the open sea with a shark on your tail. Can you reach the safe cave?';
+  static howTo = 'Swipe up or down to change lanes. Swipe right to dash through things with a golden ring, and left to brake. When a red "!" shows, the shark is about to lunge along that lane: get out! Reach the cave at 600 m. You keep the coins you pick up.';
+  static statHint = 'Speed pulls away from the shark, agility changes lanes faster, stamina gives extra hearts.';
   static unlockLevel = 8;
-  static solo = true;
 
   begin() {
-    this.fish = this.takeFish();
-    const s = this.fish ? fishStats(this.fish) : { speed: 50, agility: 50, stamina: 50 };
-    this.stats = s;
-    this.hearts = this.maxHearts = heartsFor(s.stamina);
-    this.inv = 0;
-    this.boost = 0;
-    this.coins = 0;
-    this.target = null;
-    this.aim = this.fish ? { x: this.fish.m.x, y: this.fish.m.y } : { x: 300, y: 400 };
-    const W = this.worldW;
-    const fx = this.aim.x;
-    this.sharks = [this.makeShark(fx < W / 2 ? W + 160 : -160)];
-    this.puffers = [];
-    this.pickups = [];
-    this.pops = [];
-    this.spawnPick = 1.5;
-    this.spawnPuff = 15;
-    this.secondShark = false;
-    this.survived = 0;
-    this.hint = this.fish ? `${this.fish.name} · ${this.maxHearts} heart${this.maxHearts > 1 ? 's' : ''}` : '';
+    this.setup();
+    // a long run: one heart more than the short games give
+    this.hearts = this.maxHearts = heartsFor(this.stats.stamina) + 1;
+    this.swipe = new SwipeReader();
+    this.pos = 0;                 // px travelled
+    this.lane = 1;
+    this.y = LANE_Y[1];
+    this.gap = 0.7;               // 0 = the shark has you, 1 = far behind
+    this.sharkY = this.y;
+    this.inv = 0; this.dash = 0; this.dashWait = 0; this.brake = 0;
+    this.shield = false;
+    this.power = { magnet: 0, turtle: 0 };
+    this.run = newRunCounters();
+    this.cleanFrom = 0;
+    this.lunge = null;
+    this.leap = null;
+    this.home = 0;                // seconds since reaching the cave
+    this.caught = 0;
+    this.rows = []; this.items = [];
+    this.missions = ensureMissions(this.state).list.map((m) => ({ ...m, told: false }));
+    this.done = [];
+    this.places = Object.keys(PLACES).sort(() => Math.random() - 0.5).slice(0, 3);
+    const P = PLACE_M * PX_PER_M;
+    // stretches without obstacles, where something special happens
+    this.zones = [
+      { kind: 'lunge', at: P * 0.55, len: LUNGE_PX },
+      { kind: 'leap', at: P, len: LEAP_PX },
+      { kind: 'lunge', at: P * rand(1.35, 1.45), len: LUNGE_PX },
+      { kind: 'lunge', at: P * rand(1.7, 1.75), len: LUNGE_PX },
+      { kind: 'leap', at: P * 2, len: LEAP_PX },
+      { kind: 'lunge', at: P * rand(2.3, 2.4), len: LUNGE_PX },
+      { kind: 'lunge', at: P * rand(2.62, 2.7), len: LUNGE_PX },
+      { kind: 'cave', at: P * 3 - 700, len: 1e9 },
+    ];
+    this.nextAt = 1300;
+    this.nextPower = rand(3500, 5000);
+    this.prevRow = null;
+    this.fill();
   }
 
-  makeShark(x) {
-    return { x, y: rand(SWIM_TOP + 120, SAND_Y - 160), vx: 0, vy: 0, face: x > 0 ? -1 : 1, state: 'cruise', timer: rand(2.2, 3.2), dir: { x: 1, y: 0 }, dizzy: 0 };
+  starThresholds() { return [PLACE_M, PLACE_M * 2, CAVE_M]; }
+  /** Stars are for distance only, so coins can't stand in for reaching the cave. */
+  stars() {
+    const m = this.metres;
+    return m >= CAVE_M ? 3 : m >= PLACE_M * 2 ? 2 : m >= PLACE_M ? 1 : 0;
   }
 
-  participants() { return this.fish ? [this.fish] : []; }
-  starThresholds() { return [25, 45, 65]; }
+  get fx() { return this.worldW * 0.36; }
+  get metres() { return Math.min(CAVE_M, Math.floor((this.pos || 0) / PX_PER_M)); }
+  get safe() { return this.power.turtle > 0 || !!this.leap || this.home > 0; }
+  screenX(at) { return at - this.pos + this.fx; }
 
-  down(w) { this.target = w; }
-  move(w) { if (this.target) this.target = w; }
-  up() { this.target = null; }
+  /** Lay the track a screen or so ahead. */
+  fill() {
+    while (this.nextAt < this.pos + this.worldW + 500) {
+      const at = this.nextAt;
+      const zone = this.zones.find((z) => at > z.at - 260 && at < z.at + z.len);
+      if (zone) {
+        this.nextAt = zone.at + zone.len + (zone.kind === 'leap' ? 750 : 60); // a leap needs time to look around after landing
+        this.prevRow = null;
+        continue;
+      }
+      const hard = clamp(at / (CAVE_M * PX_PER_M), 0, 1);
+      const place = this.places[Math.min(2, Math.floor(at / (PLACE_M * PX_PER_M)))];
+      const row = makeRow(PLACES[place], this.prevRow, hard);
+      row.at = at;
+      row.blocks.forEach((b) => { b.ph = rand(0, TAU); });
+      this.rows.push(row);
+      const step = 660 - 160 * hard;
+      // a trail of coins, or now and then a power-up, leads through to the next gap
+      if (at > this.nextPower) {
+        this.items.push({ kind: pick(['magnet', 'shield', 'turtle']), at: at + step / 2, y: LANE_Y[row.path] });
+        this.nextPower = at + rand(6500, 9000);
+      } else if (chance(0.62)) {
+        for (let i = 0; i < 4; i++) this.items.push({ kind: 'coin', at: at + step * 0.26 + i * 72, y: LANE_Y[row.path] });
+      }
+      this.prevRow = row;
+      this.nextAt += step;
+    }
+  }
 
-  /** Where the shark's mouth is. */
-  mouth(sh) { return { x: sh.x + sh.face * 78 * SHARK_SCALE, y: sh.y + 6 * SHARK_SCALE }; }
+  // ---------- controls ----------
+
+  down(w) { this.swipe.down(w); }
+  move(w) { const dir = this.swipe.move(w); if (dir) this.act(dir); }
+  up() { this.swipe.up(); }
+
+  act(dir) {
+    if (this.home > 0 || this.caught > 0) return;
+    if (this.leap) {
+      if (!this.leap.flip) {
+        this.leap.flip = 0.001;
+        this.run.flips++;
+        this.addCoins(FLIP_COINS);
+        this.pop('Flip!', '#ffe680');
+        this.emit('minigame:point');
+      }
+      return;
+    }
+    if (dir === 'up') this.lane = Math.max(0, this.lane - 1);
+    else if (dir === 'down') this.lane = Math.min(2, this.lane + 1);
+    else if (dir === 'right') {
+      if (this.dashWait > 0) return;
+      this.dash = DASH_TIME; this.dashWait = DASH_WAIT; this.brake = 0;
+      this.emit('minigame:pop');
+    } else if (this.dash <= 0) this.brake = 0.6;
+  }
+
+  pop(text, color) { this.popAt(this.fx, this.y - 80, text, color); }
+  addCoins(n) { super.addCoins(n); this.run.coins += n; }
+
+  // ---------- the run ----------
 
   update(dt, t) {
-    const f = this.fish;
-    if (!f || !this.game.fishById(f.id)) { this.finished = true; return; }
-    const m = f.m;
-    const W = this.worldW;
-    // the aim point chases the finger; agile fish turn more sharply
-    if (this.target) {
-      const rate = statLerp(this.stats.agility, 3, 11);
-      this.aim.x = damp(this.aim.x, this.target.x, rate, dt);
-      this.aim.y = damp(this.aim.y, this.target.y, rate, dt);
+    if (this.gone() || dt <= 0) return;
+    this.fade(dt);
+    if (this.caught > 0) {
+      this.caught += dt;
+      if (this.caught > 1.3) this.finished = true;
+      return;
     }
-    this.aim.x = clamp(this.aim.x, 50, W - 50);
-    this.aim.y = clamp(this.aim.y, SWIM_TOP + 20, SAND_Y - 40);
-    // a target speed in world units per second, whatever the species' cruising pace
-    const px = statLerp(this.stats.speed, 190, 340) * (this.boost > 0 ? 1.5 : 1);
-    const own = (SPECIES_BY_ID[f.speciesId].speed || 50) * (m.personal || 1);
-    this.steer(f, { x: this.aim.x, y: this.aim.y, speed: px / own });
-    if (this.inv > 0) m.roll = Math.sin(t * 20) * 0.25; else if (!m.trick) m.roll = 0;
-    if (dt <= 0) return;
+    if (this.home > 0) { this.goHome(dt); return; }
+
+    const hard = clamp(this.pos / (CAVE_M * PX_PER_M), 0, 1);
+    let v = 540 + 120 * hard;
+    if (this.leap) v = 700;
+    else if (this.power.turtle > 0) v *= 1.45;
+    else if (this.dash > 0) v *= 1.5;
+    else if (this.brake > 0) v *= 0.5;
+    this.pos += v * dt;
 
     this.inv = Math.max(0, this.inv - dt);
-    this.boost = Math.max(0, this.boost - dt);
-    this.survived += dt;
-    this.score = Math.floor(this.survived) + this.coins;
-    const ramp = Math.min(1, this.time / 50);
+    this.dash = Math.max(0, this.dash - dt);
+    this.dashWait = Math.max(0, this.dashWait - dt);
+    if (!this.leap) for (const k of Object.keys(this.power)) this.power[k] = Math.max(0, this.power[k] - dt);
+    this.gap = Math.min(1, this.gap + statLerp(this.stats.speed, 0.015, 0.05) * dt);
+    if (this.brake > 0) { this.brake -= dt; this.gap -= 0.16 * dt; }
+    if (!this.leap) this.y = damp(this.y, LANE_Y[this.lane], statLerp(this.stats.agility, 8, 17), dt);
+    this.sharkY = damp(this.sharkY, this.lunge ? LANE_Y[this.lunge.lane] : this.y, this.lunge ? 9 : 2.2, dt);
 
-    if (!this.secondShark && this.time > 25) {
-      this.secondShark = true;
-      this.sharks.push(this.makeShark(m.x < W / 2 ? W + 160 : -160));
-      this.pops.push({ x: W / 2, y: 150, text: 'Another shark!', t: 1.6, color: '#ffb3b3' });
-    }
+    this.startZones();
+    if (this.leap) this.updateLeap(dt);
+    if (this.lunge) this.updateLunge(dt);
+    this.updateRows(t);
+    this.updateItems(dt);
+    this.fill();
+    if (this.caught > 0) return;
 
-    for (const sh of this.sharks) this.updateShark(sh, dt, t, m, ramp);
-
-    // pufferfish drift across from 15 s
-    this.spawnPuff -= dt;
-    if (this.time > 15 && this.spawnPuff <= 0) {
-      this.spawnPuff = rand(4, 7) * (1 - ramp * 0.4);
-      const fromLeft = chance(0.5);
-      this.puffers.push({ x: fromLeft ? -60 : W + 60, y: rand(SWIM_TOP + 80, SAND_Y - 90), vx: (fromLeft ? 1 : -1) * rand(70, 110), ph: rand(0, TAU) });
-    }
-    for (let i = this.puffers.length - 1; i >= 0; i--) {
-      const p = this.puffers[i];
-      p.x += p.vx * dt;
-      p.y += Math.sin(t * 1.5 + p.ph) * 20 * dt;
-      if (p.x < -100 || p.x > W + 100) { this.puffers.splice(i, 1); continue; }
-      if (Math.hypot(p.x - m.x, p.y - m.y) < 40 + 10 * m.size) this.hit();
-    }
-
-    // pickups: coins and boost bubbles
-    this.spawnPick -= dt;
-    if (this.spawnPick <= 0) {
-      this.spawnPick = rand(1.8, 3);
-      this.pickups.push({ kind: chance(0.3) ? 'bubble' : 'coin', x: rand(80, W - 80), y: rand(SWIM_TOP + 60, SAND_Y - 70), life: 7, ph: rand(0, TAU) });
-    }
-    for (let i = this.pickups.length - 1; i >= 0; i--) {
-      const p = this.pickups[i];
-      p.life -= dt;
-      if (p.life <= 0) { this.pickups.splice(i, 1); continue; }
-      if (Math.hypot(p.x - m.x, p.y - m.y) < 36 + 14 * m.size) {
-        this.pickups.splice(i, 1);
-        if (p.kind === 'coin') { this.coins += 3; this.pops.push({ x: p.x, y: p.y - 20, text: '+3', t: 1 }); }
-        else { this.boost = 2.5; this.pops.push({ x: p.x, y: p.y - 20, text: 'Zoom!', t: 1, color: '#bfefff' }); }
-        this.game.events.emit('minigame:point');
-      }
-    }
-    for (let i = this.pops.length - 1; i >= 0; i--) { this.pops[i].t -= dt; if (this.pops[i].t <= 0) this.pops.splice(i, 1); }
-  }
-
-  updateShark(sh, dt, t, m, ramp) {
-    sh.dizzy = Math.max(0, sh.dizzy - dt);
-    sh.timer -= dt;
-    const cruise = 95 + ramp * 70;
-    if (sh.state === 'cruise') {
-      // drift towards the fish
-      const dx = m.x - sh.x, dy = m.y - sh.y, d = Math.hypot(dx, dy) || 1;
-      sh.vx = damp(sh.vx, (dx / d) * cruise, 2, dt);
-      sh.vy = damp(sh.vy, (dy / d) * cruise * 0.7, 2, dt);
-      if (sh.timer <= 0 && d < 700) {
-        // the dash line is set when the warning shows, so moving off it dodges
-        sh.state = 'warn';
-        sh.timer = 0.8 - ramp * 0.2;
-        sh.dir = { x: dx / d, y: dy / d };
-        if (Math.abs(sh.dir.x) > 0.2) sh.face = Math.sign(sh.dir.x);
-      }
-    } else if (sh.state === 'warn') {
-      sh.vx = damp(sh.vx, 0, 6, dt);
-      sh.vy = damp(sh.vy, 0, 6, dt);
-      if (sh.timer <= 0) { sh.state = 'dash'; sh.timer = 0.75; }
-    } else if (sh.state === 'dash') {
-      const v = 640 + ramp * 160;
-      sh.vx = sh.dir.x * v;
-      sh.vy = sh.dir.y * v;
-      if (sh.timer <= 0) { sh.state = 'rest'; sh.timer = rand(0.8, 1.3) - ramp * 0.3; }
-    } else if (sh.state === 'rest') {
-      sh.vx = damp(sh.vx, 0, 3, dt);
-      sh.vy = damp(sh.vy, 0, 3, dt);
-      if (sh.timer <= 0) { sh.state = 'cruise'; sh.timer = rand(1.6, 2.6) - ramp * 0.6; }
-    }
-    sh.x += sh.vx * dt;
-    sh.y += sh.vy * dt;
-    sh.y = clamp(sh.y, SWIM_TOP + 70, SAND_Y - 110);
-    if (Math.abs(sh.vx) > 20) sh.face = Math.sign(sh.vx);
-    const mo = this.mouth(sh);
-    if (sh.dizzy <= 0 && Math.hypot(mo.x - m.x, mo.y - m.y) < 44 + 10 * m.size) {
-      if (this.hit()) { sh.state = 'rest'; sh.timer = 1.6; sh.dizzy = 1.2; sh.vx = -sh.face * 200; }
+    const m = this.metres;
+    this.run.metres = m;
+    this.run.cleanest = Math.max(this.run.cleanest, (this.pos - this.cleanFrom) / PX_PER_M);
+    this.score = m + this.coins;
+    const place = PLACES[this.places[Math.min(2, Math.floor(m / PLACE_M))]].name;
+    this.hint = m < 12 ? 'Swipe up or down to change lanes' : `${place} · ${CAVE_M - m} m to the cave`;
+    this.checkMissions();
+    if (this.pos >= CAVE_M * PX_PER_M) {
+      this.home = 0.001;
+      this.lunge = null;
+      this.run.home = 1;
+      this.checkMissions();
+      this.hint = 'Safe at last!';
+      this.emit('minigame:point');
     }
   }
 
-  hit() {
-    if (this.inv > 0 || this.finished) return false;
+  startZones() {
+    const z = this.zones[0];
+    if (!z || this.pos < z.at || z.kind === 'cave') return;
+    this.zones.shift();
+    if (z.kind === 'leap') {
+      this.leap = { from: this.pos, y0: this.y, k: 0, flip: 0 };
+      this.dash = this.brake = 0;
+      this.lunge = null;
+      this.boats = [z.at + LEAP_PX * 0.5, z.at + LEAP_PX * 0.5 + rand(620, 760)];
+      for (let i = 0; i < 9; i++) this.items.push({ kind: 'coin', air: true, at: this.pos + LEAP_PX * (0.24 + i * 0.065), y: this.leapY(0.24 + i * 0.065, this.y) });
+      this.emit('minigame:splash');
+    } else if (this.power.turtle <= 0.8) {
+      this.lunge = { lane: this.lane, t: 0, state: 'warn', hit: false };
+      this.emit('minigame:bonk');
+    }
+  }
+
+  /** Height along the jump: from the lane, up over the boats, and back to the middle lane. */
+  leapY(k, y0) { return lerp(y0, LANE_Y[1], k) - Math.sin(k * Math.PI) * 860; }
+  /** The camera follows the jump, so the sky comes into view. */
+  get camY() { return this.leap ? -Math.sin(clamp(this.leap.k, 0, 1) * Math.PI) * LEAP_CAM : 0; }
+
+  updateLeap(dt) {
+    const l = this.leap;
+    l.k = (this.pos - l.from) / LEAP_PX;
+    if (l.flip > 0) l.flip = Math.min(1, l.flip + dt * 1.8);
+    if (l.k >= 1) {
+      this.leap = null;
+      this.lane = 1;
+      this.y = LANE_Y[1];
+      this.gap = Math.min(1, this.gap + 0.15);
+      this.emit('minigame:splash');
+      this.burst(this.fx, this.y - 60, '#ffffff', 14);
+      return;
+    }
+    this.y = this.leapY(l.k, l.y0);
+  }
+
+  updateLunge(dt) {
+    const l = this.lunge;
+    l.t += dt;
+    if (l.state === 'warn' && l.t > 1.1) { l.state = 'dash'; l.t = 0; }
+    if (l.state === 'dash') {
+      const k = Math.min(1, l.t / 0.9);
+      if (!l.hit && k > 0.25 && k < 0.75 && Math.abs(this.y - LANE_Y[l.lane]) < 80) { l.hit = true; this.bump('Chomp!'); }
+      if (k >= 1) {
+        if (!l.hit) { this.run.dodged++; this.gap = Math.min(1, this.gap + 0.12); this.pop('Dodged!', '#bfefff'); }
+        this.lunge = null;
+      }
+    }
+  }
+
+  /** Current y of an obstacle; drifting ones slide between two lanes. */
+  blockY(b, t) {
+    if (b.to === undefined) return LANE_Y[b.lane];
+    return lerp(LANE_Y[b.lane], LANE_Y[b.to], 0.5 + 0.5 * Math.sin(t * 1.8 + b.ph));
+  }
+
+  updateRows(t) {
+    for (let i = this.rows.length - 1; i >= 0; i--) {
+      const r = this.rows[i], x = this.screenX(r.at);
+      if (x < -200) { this.rows.splice(i, 1); continue; }
+      if (Math.abs(x - this.fx) > 88 || this.leap) continue;
+      for (const b of r.blocks) {
+        if (b.gone || Math.abs(this.blockY(b, t) - this.y) > 82) continue;
+        if (this.power.turtle > 0 || (b.breakable && this.dash > 0)) this.smash(b, x, t);
+        else if (this.inv <= 0) { this.bump('Bonk!'); if (b.breakable) this.smash(b, x, t, false); }
+      }
+    }
+  }
+
+  smash(b, x, t, counts = true) {
+    b.gone = true;
+    this.burst(x, this.blockY(b, t), b.breakable ? '#ffe28a' : '#d5e2ea', 12);
+    if (!counts) return;
+    this.run.smashed++;
+    if (b.kind === 'clam') this.run.clams++;
+    this.emit('minigame:pop');
+  }
+
+  updateItems(dt) {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const it = this.items[i], x = this.screenX(it.at);
+      if (x < -60) { this.items.splice(i, 1); continue; }
+      const dx = this.fx - x, dy = this.y - it.y, d = Math.hypot(dx, dy);
+      if (it.kind === 'coin' && this.power.magnet > 0 && d < 480) {
+        const pull = Math.min(1, 9 * dt);
+        it.at += dx * pull; it.y += dy * pull;
+      }
+      if (d > (it.kind === 'coin' ? 78 : 92)) continue;
+      this.items.splice(i, 1);
+      if (it.kind === 'coin') { this.addCoins(1); this.emit('minigame:point'); continue; }
+      this.run.powers++;
+      if (it.kind === 'shield') { this.shield = true; this.pop('Shield!', '#bfefff'); }
+      else {
+        this.power[it.kind] = POWER_TIME[it.kind];
+        if (it.kind === 'turtle') this.run.turtles++;
+        this.pop(it.kind === 'turtle' ? 'Turtle ride!' : 'Coin magnet!', '#d6ffbf');
+      }
+      this.emit('minigame:point');
+    }
+  }
+
+  bump(text) {
+    if (this.inv > 0 || this.safe) return;
+    this.inv = 1.5;
+    this.cleanFrom = this.pos;
+    this.emit('minigame:bonk');
+    if (this.shield) { this.shield = false; this.pop('Shield popped!', '#bfefff'); return; }
     this.hearts--;
-    this.inv = 1.6;
-    this.game.events.emit('minigame:miss');
-    const m = this.fish.m;
-    this.pops.push({ x: m.x, y: m.y - 50, text: 'Ouch!', t: 1, color: '#ffb3b3' });
-    if (this.hearts <= 0) this.finished = true;
-    return true;
+    this.gap = Math.max(0.05, this.gap - 0.35);
+    this.pop(text, '#ffb3b3');
+    if (this.hearts <= 0) {
+      this.caught = 0.001;
+      this.lunge = null;
+      this.hint = 'The shark got you… and spat you out. Yuck!';
+    }
   }
+
+  /** The last few metres: into the cave, while the shark bonks its nose on the rock. */
+  goHome(dt) {
+    this.home += dt;
+    this.y = damp(this.y, 510, 5, dt);
+    this.gap = damp(this.gap, 0.35, 2, dt);
+    this.sharkY = damp(this.sharkY, 510, 4, dt);
+    if (this.home > 2.6) this.finished = true;
+  }
+
+  checkMissions() {
+    for (const m of this.missions) {
+      if (m.told || this.state.missions.paid + this.done.length >= 3 || missionHave(m, this.run) < m.n) continue;
+      m.told = true;
+      this.done.push(m);
+      this.pops.push({ x: this.worldW / 2, y: 250, text: `Mission done: ${missionText(m)}`, t: 2.2, color: '#ffe680', big: true });
+      this.emit('minigame:point');
+    }
+  }
+
+  finish() {
+    if (!this.run) return;
+    const st = this.state;
+    this.done = bookRun(st, this.run);
+    for (let i = 0; i < this.done.length; i++) {
+      st.player.coins += MISSION_REWARD.coins;
+      st.stats.earned += MISSION_REWARD.coins;
+      this.game.xp(MISSION_REWARD.xp);
+    }
+  }
+
+  extraRewards() {
+    const out = super.extraRewards();
+    for (const m of this.done) out.push(`${ICONS.star} ${missionText(m)}: +${MISSION_REWARD.coins} coins`);
+    return out;
+  }
+
+  // ---------- drawing ----------
 
   draw(ctx, t) {
-    if (!this.sharks) return;
-    for (const p of this.pickups) {
-      const fade = Math.min(1, p.life);
-      ctx.save();
-      ctx.globalAlpha = fade;
-      if (p.kind === 'coin') drawTreasure(ctx, 'coin', p.x, p.y + Math.sin(t * 3 + p.ph) * 4, 1.1, t);
-      else {
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.fillStyle = 'rgba(190,240,255,0.45)';
-        ctx.beginPath(); ctx.arc(p.x, p.y + Math.sin(t * 3 + p.ph) * 4, 18, 0, TAU); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x - 6, p.y - 6, 4, 0, TAU); ctx.fill();
-      }
-      ctx.restore();
+    if (!this.rows) return;
+    const W = this.worldW, fx = this.fx, cam = this.camY;
+    ctx.save();
+    ctx.translate(0, -cam);
+    const P = PLACE_M * PX_PER_M;
+    // the next place takes over at the top of the leap, while the lanes are out of view
+    const at = this.leap ? this.pos + (this.leap.k > 0.5 ? P / 2 : -P / 2) : this.pos;
+    drawPlace(ctx, this.places[clamp(Math.floor(at / P), 0, 2)], W, this.pos, t);
+    if (this.leap) {
+      drawSky(ctx, W, this.pos, t);
+      for (const b of this.boats) { const x = this.screenX(b); if (x > -250 && x < W + 250) drawBoat(ctx, x, t); }
+      drawSurface(ctx, W, this.pos, t);
+    } else this.drawLanes(ctx, W, t);
+
+    const caveX = this.screenX(CAVE_M * PX_PER_M) + 60;
+    const cave = caveX < W + 200;
+    if (cave) drawCave(ctx, caveX, W, t, false);
+    for (const r of this.rows) {
+      const x = this.screenX(r.at);
+      if (x < W + 150) for (const b of r.blocks) if (!b.gone) drawObstacle(ctx, b.kind, x, this.blockY(b, t), t + b.ph, b.breakable);
     }
-    for (const p of this.puffers) drawFishAt(ctx, 'puffer_pom', p.x, p.y, 1.4, Math.sign(p.vx), t, { puff: 1 });
-    for (const sh of this.sharks) {
-      drawShark(ctx, sh.x, sh.y, SHARK_SCALE, sh.face, t, { open: sh.state === 'warn' ? 1 : sh.state === 'dash' ? 0.7 : 0.1, dash: sh.state === 'dash' ? 1 : 0, dizzy: sh.dizzy });
-      if (sh.state === 'warn') drawWarn(ctx, sh.x, sh.y - 80, t);
+    for (const it of this.items) {
+      const x = this.screenX(it.at);
+      if (x > W + 60) continue;
+      const y = it.y + Math.sin(t * 4 + it.at * 0.01) * 5;
+      if (it.kind === 'coin') drawTreasure(ctx, 'coin', x, y, 1.7, t); else drawPower(ctx, it.kind, x, y, 1.15, t);
     }
-    // boost trail and invulnerability ring around the player's fish
-    const f = this.fish;
-    if (f) {
-      if (this.boost > 0) {
-        ctx.fillStyle = 'rgba(255,255,255,0.6)';
-        for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(f.m.x - f.m.facing * (30 + i * 16), f.m.y + Math.sin(t * 12 + i) * 6, 5 - i, 0, TAU); ctx.fill(); }
-      }
-      ctx.strokeStyle = this.inv > 0 ? 'rgba(255,120,120,0.7)' : 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath(); ctx.arc(f.m.x, f.m.y, 30 * f.m.size + 12, 0, TAU); ctx.stroke();
-      ctx.setLineDash([]);
+    if (!cave || this.home === 0) this.drawChaser(ctx, t, fx);
+    this.drawHero(ctx, t, fx);
+    if (cave) {
+      drawCave(ctx, caveX, W, t, true);
+      if (this.home > 0) this.drawChaser(ctx, t, fx);
     }
-    for (const p of this.pops) drawPopText(ctx, p.x, p.y - (1 - p.t) * 30, p.text, Math.min(1, p.t * 2), p.color);
-    drawHearts(ctx, 50, 215, this.hearts, this.maxHearts);
+    this.drawBits(ctx);
+    for (const p of this.pops) if (!p.big) this.drawPop(ctx, p);
+    ctx.restore();
+    for (const p of this.pops) if (p.big) this.drawPop(ctx, p);
+    this.drawInfo(ctx, W, t);
+  }
+
+  drawLanes(ctx, W, t) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 5;
+    ctx.setLineDash([46, 60]);
+    ctx.lineDashOffset = this.pos % 106;
+    for (const y of [415, 585]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.setLineDash([]);
+    if (this.lunge) {
+      ctx.fillStyle = `rgba(255,70,70,${0.2 + Math.sin(t * 16) * 0.08})`;
+      ctx.fillRect(0, LANE_Y[this.lunge.lane] - 82, W, 164);
+    }
+  }
+
+  drawChaser(ctx, t, fx) {
+    if (this.leap) return; // the shark waits below the waves
+    const x0 = fx - 270 - this.gap * 430;
+    let x = x0, open = 0.25 + Math.sin(t * 7) * 0.2, dash = 0, dizzy = 0;
+    const l = this.lunge;
+    if (l?.state === 'warn') { open = 1; x = x0 + 40 + Math.sin(t * 40) * 5; }
+    if (l?.state === 'dash') { const k = Math.min(1, l.t / 0.9); x = lerp(x0, fx + 330, Math.sin(k * Math.PI)); open = 0.8; dash = 1; }
+    if (this.caught > 0) { x = Math.min(fx - 90, x0 + this.caught * 900); open = this.caught < 0.4 ? 1 : 0; }
+    if (this.home > 0.9) { x = fx - 235; dizzy = 1; }
+    drawShark(ctx, x, this.sharkY, 1.75, 1, t, { open, dash, dizzy });
+    if (l?.state === 'warn') { ctx.save(); ctx.translate(fx - 150, LANE_Y[l.lane]); ctx.scale(2.6, 2.6); drawWarn(ctx, 0, 0, t); ctx.restore(); }
+  }
+
+  drawHero(ctx, t, fx) {
+    if (this.caught > 0.35) return; // gulp
+    const f = this.hero;
+    const x = fx + (this.home > 0 ? Math.min(1, this.home / 1.2) * 300 : 0);
+    if (this.dash > 0 || this.power.turtle > 0) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x - 90 - i * 22, this.y - 32 + i * 32); ctx.lineTo(x - 190 - i * 22, this.y - 32 + i * 32); ctx.stroke(); }
+    }
+    let roll = clamp((LANE_Y[this.lane] - this.y) / 260, -0.5, 0.5), y = this.y;
+    if (this.leap) roll = -Math.cos(this.leap.k * Math.PI) * 0.9 + (this.leap.flip < 1 ? this.leap.flip : 0) * -TAU;
+    if (this.power.turtle > 0 && !this.leap) { drawTurtle(ctx, x, y + 40, 0.95, t); y -= 42; }
+    const blink = this.inv > 0 && Math.floor(t * 12) % 2 === 0;
+    drawFishAt(ctx, f, x, y, 1.35, 1, t, { roll, alpha: blink ? 0.35 : 1, tailSpeed: this.brake > 0 ? 5 : 15 });
+    if (this.shield) {
+      ctx.strokeStyle = 'rgba(200,240,255,0.95)'; ctx.fillStyle = 'rgba(160,225,255,0.22)'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(x, this.y, 96 + Math.sin(t * 5) * 3, 0, TAU); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  drawInfo(ctx, W, t) {
+    drawHearts(ctx, 60, 215, this.hearts, this.maxHearts);
+    // power-ups that are running, with the time left as a ring
+    let ix = 74;
+    for (const k of ['magnet', 'turtle']) {
+      if (this.power[k] <= 0) continue;
+      ctx.fillStyle = 'rgba(8,40,62,0.6)';
+      ctx.beginPath(); ctx.arc(ix, 290, 38, 0, TAU); ctx.fill();
+      drawPower(ctx, k, ix, 290, 0.8, t, false);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(ix, 290, 38, -Math.PI / 2, -Math.PI / 2 + TAU * (this.power[k] / POWER_TIME[k])); ctx.stroke();
+      ix += 100;
+    }
+    // the route: three places, then the cave
+    const bw = Math.min(900, W * 0.5), bx = W / 2 - bw / 2, by = 862, k = clamp(this.pos / (CAVE_M * PX_PER_M), 0, 1);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(10,40,60,0.45)'; ctx.lineWidth = 20;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.stroke();
+    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 11;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw * k, by); ctx.stroke();
+    for (const i of [1, 2, 3]) { ctx.fillStyle = k >= i / 3 ? '#ffd34d' : '#ffffff'; ctx.beginPath(); ctx.arc(bx + (bw * i) / 3, by, 13, 0, TAU); ctx.fill(); }
+    if (this.fish) drawFishAt(ctx, this.fish, bx + bw * k, by - 4, 0.5, 1, t);
+    // the missions, for the first few seconds
+    const a = clamp(6 - this.time, 0, 1);
+    if (a > 0 && this.missions.length) {
+      const left = this.state.missions.paid < 3;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(8,40,62,0.72)';
+      ctx.fillRect(W - 610, 180, 560, left ? 236 : 90);
+      ctx.fillStyle = '#ffe680'; ctx.textAlign = 'left'; ctx.font = '900 34px ui-rounded, "Nunito", system-ui, sans-serif';
+      ctx.fillText(left ? 'Missions' : 'Missions done for today!', W - 580, 232);
+      ctx.fillStyle = '#ffffff'; ctx.font = '800 29px ui-rounded, "Nunito", system-ui, sans-serif';
+      if (left) this.missions.forEach((m, i) => ctx.fillText(`${missionText(m)}${m.have ? ` (${m.have}/${m.n})` : ''}`, W - 580, 284 + i * 48, 500));
+      ctx.globalAlpha = 1;
+    }
   }
 }

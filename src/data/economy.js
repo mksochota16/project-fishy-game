@@ -64,16 +64,16 @@ export const treasureCapTotal = (state) => Math.max(TREASURE_CAP_TOTAL, 2 * fish
 export const treasureCapFish = (species) => TREASURE_CAP_PER_FISH * (species.treasure.count || 1);
 
 // ---------- capacity ----------
-/** Per tank. Fish are drawn large, so one tank holds up to 15; buy more tanks for more. */
-export const FISH_CAP_STEPS = [5, 7, 9, 12, 15];
+/** Per tank. Up to 30 fish in one tank; buy more tanks for more. */
+export const FISH_CAP_STEPS = [10, 14, 18, 24, 30];
 export const DECOR_CAP_STEPS = [6, 9, 12, 16, 20];
 export const fishCapacity = (state) => FISH_CAP_STEPS[Math.min(state.upgrades?.fishCap ?? 0, FISH_CAP_STEPS.length - 1)];
 export const decorCapacity = (state) => DECOR_CAP_STEPS[Math.min(state.upgrades?.decorCap ?? 0, DECOR_CAP_STEPS.length - 1)];
 
 // ---------- XP & levels ----------
 export const MAX_LEVEL = 50;
-/** v3: things happen ~10x faster; the whole game is about 30 h of play. */
-export const XP_SCALE = 0.72;
+/** The whole game is about 30 h of play. Raised in v24, when tanks got room for twice as many fish (each fish brings XP). */
+export const XP_SCALE = 1.85;
 /** XP needed to go from `level` to `level + 1`. */
 export const xpToNext = (level) => Math.round(XP_SCALE * (12 * Math.pow(level, 1.3) + 20)
   * (level > 30 ? 1 + (level - 30) * 0.06 : 1)

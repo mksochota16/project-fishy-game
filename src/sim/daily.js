@@ -38,7 +38,7 @@ export const TASKS = [
   { kind: 'race', level: 1, n: [1, 2], text: (n) => `Race your fish ${n === 1 ? 'once' : 'twice'}`, on: 'race:finished' },
   { kind: 'fishing', level: 1, n: [3, 6], text: (n) => `Land ${n} catches at the Fishing pond`, on: 'fishing:caught' },
   { kind: 'photo', level: 1, n: [3, 5], text: (n) => `Take ${n} photos of your fish`, on: 'photo:snap' },
-  { kind: 'reef', level: 1, n: [1, 1], text: () => 'Play a round of Reef match', on: 'minigame:finished', amount: (arg, id) => (id === 'reef' ? 1 : 0) },
+  { kind: 'reef', level: 1, n: [1, 1], text: () => 'Play a level of Reef Rescue', on: 'minigame:finished', amount: (arg, id) => (id === 'reef' ? 1 : 0) },
   { kind: 'trip', level: 1, n: [1, 1], text: () => 'Go on a trip (Play → Trips)', on: 'trip:done' },
   { kind: 'toy', level: 1, n: [2, 3], text: (n) => `Drop ${n} toys into the tank`, on: 'toy:dropped' },
   { kind: 'leap', level: 1, n: [3, 6], text: (n) => `Make fish leap for food ${n} times`, on: 'fish:leap' },

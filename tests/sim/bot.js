@@ -5,6 +5,8 @@
  * Session model: play `min` minutes a day starting at 18:00, then jump to the
  * next day and run the normal time-away catch-up.
  */
+import { GEAR, gearPrice, buyGear } from '../../src/data/abyss.js';
+import { tankUsed, tankFishCap } from '../../src/sim/tanks.js';
 import { Renderer } from '../../src/render/renderer.js';
 import { Particles } from '../../src/render/particles.js';
 import { Game } from '../../src/game.js';
@@ -80,7 +82,9 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     if (capNext && st.fish.length >= cap - 1 && lvl >= capNext.level) out.push({ label: `fishCap ${cap}`, price: capNext, act: () => game.tank.buyCap('fishCap') });
     // tank maxed out: buy the next tank and move in (the old one pauses)
     const tankNext = game.tank.nextTank();
-    if (!capNext && tankNext && st.fish.length >= cap - 1 && lvl >= tankNext.level) {
+    // (only once every tank it owns is full: there is no limit on tanks any more)
+    const allFull = Array.from({ length: tankNext.index }, (_, i) => tankUsed(st, i) >= tankFishCap(st, i) - 1).every(Boolean);
+    if (!capNext && allFull) {
       out.push({ label: `tank ${tankNext.index + 1}`, price: tankNext, act: () => game.tank.buyTank() });
     }
     for (const id of HELPER_ORDER) {
@@ -91,6 +95,8 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     const best = SPECIES.filter((s) => !s.breedingOnly && s.unlockLevel <= lvl).sort((a, b) => b.price.coins - a.price.coins)[0];
     const bestCount = st.fish.filter((f) => f.speciesId === best.id).length;
     if (bestCount < 2 && st.fish.length < cap) out.push({ label: `fish ${best.id}`, price: best.price, act: () => game.buyFish(best.id, bestCount ? (st.fish.find((f) => f.speciesId === best.id).sex === 'm' ? 'f' : 'm') : 'm') });
+    // gear for Abyss Expedition: a treat for rich players
+    if (lvl >= 22) for (const id of Object.keys(GEAR)) { const p = gearPrice(st, id); if (p !== null) { out.push({ label: `gear ${id}`, price: { coins: p }, rich: 2, act: () => buyGear(st, id) }); break; } }
     const theme = THEMES_INFO.find((th) => th.price && lvl >= th.level && !st.themesOwned.includes(th.id));
     if (theme) out.push({ label: `theme ${theme.id}`, price: theme.price, rich: 2, act: () => game.tank.buyTheme(theme.id) });
     const dcap = game.tank.nextCap('decorCap');
@@ -167,10 +173,11 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
 
   function playGame() {
     // a 2-star game (the manager's reward rules); solo games cheer one fish, the rest every fish
-    const stars = 2, coins = 24, xp = 14;
     const open = ALL_GAMES.filter((G) => st.player.level >= G.unlockLevel && !G.cannotStart(game));
     if (!open.length) return; // e.g. visiting a new, empty tank
     const G = st.cleanliness < 55 && open.some((x) => x.id === 'glass') ? ALL_GAMES.find((x) => x.id === 'glass') : open[R.games % open.length];
+    // long adventures pay 3× plus about 60 coins picked up; both sometimes halved as repeats
+    const stars = 2, coins = G.pay > 1 ? 24 * G.pay + 45 : 24, xp = 14;
     const players = G.solo ? [st.fish[R.games % st.fish.length]] : st.fish;
     for (const f of players) { addFun(f, 12 + 12 * stars, game.events); addFriendship(f, 4 + 6 * stars, game.events); f.plays = (f.plays || 0) + 1; }
     st.player.coins += coins; st.stats.earned += coins; st.stats.games++;

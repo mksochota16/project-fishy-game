@@ -30,6 +30,11 @@ export function hookUpSound(game, sound) {
   ev.on('minigame:tick', play('tick'));
   ev.on('minigame:point', play('coin'));
   ev.on('minigame:pop', play('plop'));
+  ev.on('minigame:splash', play('splash'));
+  ev.on('minigame:note', (i) => sound.play(`note${i}`));
+  ev.on('minigame:beat', (n) => sound.play(n % 4 === 1 ? 'beatStrong' : 'beat'));
+  ev.on('minigame:started', (id) => sound.pauseMusic(!!game.minigames.games.get(id)?.ownBeat));
+  ev.on('minigame:ended', () => sound.pauseMusic(false));
   ev.on('minigame:finished', play('goal'));
   ev.on('fish:petted', (f) => { if (f?.speciesId !== 'bella') sound.play('love'); });
   ev.on('bella:woof', play('woof'));

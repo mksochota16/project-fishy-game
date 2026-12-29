@@ -17,6 +17,7 @@ export class Sound {
     this.ctx = null;
     this.sfxOn = true;
     this.musicOn = true;
+    this.musicPaused = false; // a rhythm game is playing its own beat
     this.lastPlayed = {};
     this.musicTimer = null;
     this.ambientTimer = null;
@@ -68,12 +69,19 @@ export class Sound {
     this.apply();
   }
 
+  /** Hush the background melody (rhythm games) or bring it back. */
+  pauseMusic(on) {
+    this.musicPaused = !!on;
+    this.apply();
+  }
+
   apply() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.sfxBus.gain.setTargetAtTime(this.sfxOn ? 0.55 : 0, t, 0.05);
     this.ambBus.gain.setTargetAtTime(this.sfxOn ? 0.05 : 0, t, 0.6);
-    this.musicBus.gain.setTargetAtTime(this.musicOn ? 0.16 : 0, t, 0.8);
+    const music = this.musicOn && !this.musicPaused;
+    this.musicBus.gain.setTargetAtTime(music ? 0.16 : 0, t, this.musicPaused ? 0.12 : 0.8);
   }
 
   // ---------- building blocks ----------
@@ -161,7 +169,7 @@ export class Sound {
     const chords = [0, 5, 3, 4]; // I – vi – IV – V in pentatonic-friendly roots
     const chordRoot = [0, 9, 5, 7];
     const tick = () => {
-      if (this.musicOn && this.ctx.state === 'running') {
+      if (this.musicOn && !this.musicPaused && this.ctx.state === 'running') {
         const bar = Math.floor(step / 8) % chords.length;
         // pad: soft triad every 8 steps
         if (step % 8 === 0) {
@@ -186,8 +194,19 @@ export class Sound {
   }
 }
 
+/** Fish says: one note per spot (a major chord, so every sequence sounds like a tune). */
+export const SPOT_NOTES = [69, 73, 76, 81];
+const spotNote = (n) => ({ gap: 60, play: (s) => {
+  s.tone(midi(n), { type: 'triangle', dur: 0.32, vol: 0.2, echo: true });
+  s.tone(midi(n + 12), { dur: 0.18, vol: 0.05 });
+} });
+const drum = (vol) => ({ gap: 60, play: (s) => s.tone(170, { dur: 0.16, vol, slideTo: 55 }) });
+
 /** Effect recipes. `gap` = minimum ms between repeats. */
 const FX = {
+  note0: spotNote(SPOT_NOTES[0]), note1: spotNote(SPOT_NOTES[1]), note2: spotNote(SPOT_NOTES[2]), note3: spotNote(SPOT_NOTES[3]),
+  beat: { gap: 60, play: (s) => { drum(0.4).play(s); s.tone(660, { type: 'triangle', dur: 0.05, vol: 0.05 }); } },
+  beatStrong: { gap: 60, play: (s) => { drum(0.55).play(s); s.tone(880, { type: 'triangle', dur: 0.08, vol: 0.1 }); } },
   plop: { gap: 90, play: (s) => {
     const f = 380 + Math.random() * 120;
     s.tone(f, { dur: 0.16, vol: 0.22, slideTo: f * 0.45 });

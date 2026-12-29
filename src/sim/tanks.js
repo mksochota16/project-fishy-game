@@ -12,17 +12,11 @@
  */
 import { FISH_CAP_STEPS, DECOR_CAP_STEPS } from '../data/economy.js';
 
-export const MAX_TANKS = 4;
 /** Contents that belong to one tank. */
 export const TANK_KEYS = ['fish', 'decor', 'eggs', 'treasures', 'theme', 'cleanliness'];
 
-/** Price and level of each extra tank (index = tank number - 1). */
-export const TANK_PRICES = [
-  null,
-  { coins: 2500, pearls: 8, level: 8 },
-  { coins: 7000, pearls: 20, level: 20 },
-  { coins: 15000, pearls: 40, level: 35 },
-];
+/** Every extra tank costs the same. Any level can buy one, and there is no limit on how many you own. */
+export const TANK_PRICE = { coins: 1000 };
 
 export const defaultTankName = (i) => `Tank ${i + 1}`;
 
@@ -62,12 +56,8 @@ export function tankUsed(state, i) {
 
 export const tankFull = (state, i) => tankUsed(state, i) >= tankFishCap(state, i);
 
-/** Next tank for sale, or null when all are owned. */
-export function nextTankOffer(state) {
-  const n = tankCount(state);
-  if (n >= MAX_TANKS) return null;
-  return { index: n, ...TANK_PRICES[n] };
-}
+/** The next tank for sale. */
+export const nextTankOffer = (state) => ({ index: tankCount(state), ...TANK_PRICE });
 
 /** Move the on-screen contents into record `rec` (used when leaving a tank). */
 function stash(state, rec, now) {
@@ -103,7 +93,6 @@ export function swapTank(state, i, now = Date.now()) {
 export function addTank(state, now = Date.now()) {
   if (!Array.isArray(state.tanks) || !state.tanks.length) state.tanks = [{ id: 't1', name: defaultTankName(0) }];
   const i = state.tanks.length;
-  if (i >= MAX_TANKS) return -1;
   const used = new Set(state.tanks.map((t) => t.id));
   let id = `t${i + 1}`, k = i + 1;
   while (used.has(id)) id = `t${++k}`;
@@ -162,7 +151,7 @@ export function splitIntoTanks(data, oldFishCap, oldDecorCap) {
   const fish = (data.fish || []).filter(Boolean);
   const maxPer = FISH_CAP_STEPS[FISH_CAP_STEPS.length - 1];
   const need = Math.max(oldFishCap, fish.length, 1);
-  const count = Math.min(MAX_TANKS, Math.ceil(need / maxPer));
+  const count = Math.ceil(need / maxPer);
   // fish room per tank: spread the need evenly
   const caps = [];
   let left = need;

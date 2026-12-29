@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Minigame gallery</title>
+<style>body{margin:8px;background:#223;color:#fff;font:14px system-ui}canvas{width:422px;height:195px;margin:2px}#grid{display:flex;flex-wrap:wrap}figure{margin:0}</style>
+<!-- ?game=shark: the moments of one game, plus autopilot runs that check scoring and fairness. ?big=1 for full-size pictures, ?w=1200 for a tablet. -->
+<pre id="stats"></pre><div id="grid"></div>
+<script type="module">
+import { SCENES } from './sim/gameScenes.js';
+import { W, now } from './sim/gameHarness.js';
+const q = new URLSearchParams(location.search);
+const grid = document.getElementById('grid'), stats = document.getElementById('stats');
+let n = 0;
+const only = q.get('only')?.split(',').map(Number);
+function show(label, g) {
+  if (only && !only.includes(n++)) return;
+  const fig = document.createElement('figure'), c = document.createElement('canvas');
+  c.width = W * 390 / 900; c.height = 390; c.style.width = `${c.width / 2}px`;
+  if (q.has('big')) { c.style.width = `${c.width}px`; c.style.height = '390px'; }
+  const ctx = c.getContext('2d'); ctx.scale(390 / 900, 390 / 900);
+  g.draw(ctx, now());
+  fig.append(c, Object.assign(document.createElement('figcaption'), { textContent: label }));
+  grid.append(fig);
+}
+try {
+  const lines = [];
+  SCENES[q.get('game') || 'shark'](show, (l) => lines.push(l));
+  stats.textContent = lines.join('\n') || 'ok';
+} catch (e) { stats.textContent = `ERROR ${e.message}\n${e.stack}`; }
+</script>
