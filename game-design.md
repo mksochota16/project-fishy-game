@@ -120,7 +120,7 @@ Every helper has tiers and an on/off switch. Helpers only act while the game is 
   - Hermit crab: walks the sand and collects treasures.
   - Glass snail: eats algae. Up to three (v29).
   - Playful shrimp: plays with idle fish and keeps their fun topped up.
-  - Octopus: pairs ready same-species couples. Options: only starred fish; stop when the tank is nearly full.
+  - Octopus: pairs ready same-species couples. Options: only protected fish; stop when the tank is nearly full.
   - Seahorse nurse: treats sick fish from your medicine stock.
 - **Machines:**
   - Auto-feeder (existing): adds tiers and an option to use premium food.
@@ -451,7 +451,7 @@ The plan is in `docs/v30-plan.md`.
 The plan for v31 and v32 is in `docs/v31-v32-plan.md`.
 - **Seven new fish** follow #050 in the Fishdex, so older numbers stay: Razor Piranha (L16), Volt Eel (L22), Ghost Glassfish (L24), Silver Barracuda (L26), Stone Stinger (L28), Reef Shark (L34), Emperor Arowana (L38). They are never pond catches, visitors or gifts.
 - **Hunters** attack about 5 seconds after they meet a fish they can eat, then about every 20 seconds. Being well fed doesn't stop them. Piranhas and sharks eat fish smaller than themselves, barracudas fish under 65% of their size, and three or more piranhas together eat any size.
-- **Always safe:** the hunter's own kind, its friend species, starred fish, Bella and eggs. Colour variants and rare cousins with the same art count as the same species.
+- **Always safe:** the hunter's own kind, its friend species, protected fish, Bella and eggs. Colour variants and rare cousins with the same art count as the same species.
 - **When:** only in the tank on screen, never during games, decorating or open dialogs, and not in the first 20 seconds after opening the game or switching tanks.
 - **Volt Eel and Stone Stinger** shock or poison tankmates, never below 30% health.
 - **Ghost Glassfish** needs a tank with at most 6 fish. In a busier one it goes from full health to dead in 30 minutes of play, with warnings, and gives no treasure, growth or eggs. Starring doesn't protect against this.
@@ -493,7 +493,7 @@ The plan for v31 and v32 is in `docs/v31-v32-plan.md`.
 ## My fish and family trees (December 2026, v34)
 The plan for v34 to v41 is in `docs/v34-v41-plan.md`.
 - **My fish** (menu button): every fish in every tank, with sorting, filters and signs for whoever needs help. A tap goes to the fish in its tank.
-- **Move or sell several.** When selling, starred fish, the best buddy and Bella can't be ticked. The question shows pictures, the total, and warns about shiny, legendary and mythic fish and the last male or female of a species. Moving checks for room and warns once about hunters, stingers and wrong water.
+- **Move or sell several.** When selling, protected fish, the best buddy and Bella can't be ticked. The question shows pictures, the total, and warns about shiny, legendary and mythic fish and the last male or female of a species. Moving checks for room and warns once about hunters, stingers and wrong water.
 - **Family tree** (fish panel): up to five generations of ancestors and the living children. Tap a relative for its picture, stats, looks and what it passed on. Ancestors are kept as short records in `state.family` (at most 2,500), and dropped once no living fish or egg needs them. Fish that left before v34 are only known by name.
 - **Records:** fastest, nimblest, toughest, biggest, smallest, longest family line. They stay after the fish is gone.
 - Shop and wild fish are generation 0; a baby is one more than its older parent line.
@@ -502,7 +502,7 @@ The plan for v34 to v41 is in `docs/v34-v41-plan.md`.
 ## Customer orders (December 2026, v35)
 - **Play → Orders**, from level 5. Three orders are always waiting, with no time limit. One can be swapped every 5 minutes.
 - An order asks for a species and/or a stat, marking, marking colour, number of stripes, a look or a sex. Every wish is copied from a real, randomly made fish, so it can always be fulfilled. Fish that need special water are only asked for if you own a pair.
-- **Pay:** 2 to 5 times the fish's normal price, by how rarely an ordinary fish would fit, plus XP. Only grown, healthy fish can be handed over, never starred fish, the best buddy or Bella. The fish leaves for good.
+- **Pay:** 2 to 5 times the fish's normal price, by how rarely an ordinary fish would fit, plus XP. Only grown, healthy fish can be handed over, never protected fish, the best buddy or Bella. The fish leaves for good.
 - **Eight regulars**, each with their own taste. More hearts mean harder, better-paid orders. At five hearts (20 points) each gives a decoration that can't be bought.
 - **Dream order** (from level 8): one at a time, a stat 18 points above the species plus a coloured marking. It can be swapped once a day. Pays at least ten times the species' price and 15 pearls.
 - **Letters** come 8 to 30 minutes after a delivery, with a picture of the fish in its new home. The last 30 are kept.
@@ -595,3 +595,12 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **The rule:** adult males carry a feature on top or at the tail, adult females one on the face or belly. Every one of the 58 fish shapes has its own pair, listed with names in `src/data/sexLooks.js`. Babies and juveniles look alike. Bella has none.
 - Features are painted by `src/render/sexArt.js` inside `paintFish()`, so they show everywhere a real fish is drawn. They use the fish's own colours where possible. They are not inherited and not saved.
 - The Fishdex shows both side by side. In the shop, choosing Male or Female changes the pictures and names the feature.
+
+## Star value, stronger breeding, My fish stays open (December 2026, v48)
+- **Star value** (`src/data/stars.js`): the inherited plus or minus in speed, agility and stamina (each -30 to +30), as 0 to 100% of the best possible for the species. 0 stars below 50%, 1 from 50%, 2 from 66%, 3 from 82%, 4 only for exactly 100%. Worked out from the genes, never saved. Bella has none. Shop fish get about 42 to 58%.
+- **Price:** 2 stars sell for 1.25x, 3 stars for 1.6x, perfect fish for 3x, also in customer orders.
+- It shows in the fish panel (tap for the appraisal, three bars from 0 to 15) and in My fish, with sorting and filters.
+- **Babies vary more:** each inherited stat copy changes by up to 14 points (was 1.5). Breeding the best two of 6 to 10 babies reaches 85 to 90% in 4 to 5 generations. Looks are inherited as before.
+- **Protected** (padlock) replaces the old star on a fish. The saved field is still `starred`.
+- **My fish stays open** next to the fish panel (`view`: full, beside, folded). It folds away behind a "‹ My fish" tab to show the tank, does so by itself while choosing a partner or showing a trick, and comes back after games.
+- **Treasures never lie under buttons** (`restSpot` in `src/sim/treasures.js`): free sand first, otherwise in a bubble just above the buttons. Checked every second against `src/ui/uiZones.js`. The drifting chest looks for a free place too.

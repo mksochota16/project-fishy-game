@@ -151,14 +151,14 @@ export class Game {
 
   registerPanel(p) { this.panels.push(p); return p; }
 
-  /** Close every side panel except `keep`. */
-  closePanels(keep = null) {
-    for (const p of this.panels) if (p !== keep && p.isOpen) p.close();
+  /** Close every side panel except those in `keep`. */
+  closePanels(...keep) {
+    for (const p of this.panels) if (!keep.includes(p) && p.isOpen) p.close();
   }
 
   /** Keep body classes in sync so toasts stay centred over the visible water. */
   syncPanels() {
-    const open = this.panels.filter((p) => p.isOpen);
+    const open = this.panels.filter((p) => p.isOpen && !p.folded);
     document.body.classList.toggle('panel-open', open.length > 0);
     document.body.classList.toggle('panel-wide-open', open.some((p) => p.wide));
   }
@@ -194,12 +194,12 @@ export class Game {
   }
 
   /** Put tank `i` on screen. The tank you leave pauses until you come back. */
-  switchTank(i) {
+  switchTank(i, { keep = null } = {}) {
     const why = this.cannotSwitchTank();
     if (why) { this.toasts.show(why, { icon: 'warn', tone: 'warn', kind: 'answer' }); return false; }
     if (!swapTank(this.state, i)) return false;
     const st = this.state, now = Date.now();
-    this.closePanels();
+    this.closePanels(keep);
     this.toasts.clear();
     this.food.items.length = 0;
     this.dying.length = 0;
@@ -519,7 +519,7 @@ export class Game {
       const hit = this.hitFish(w.x, w.y);
       if (hit && this.events.handle('fish:tapped', hit)) return; // e.g. choosing a breeding partner
       if (hit) this.select(hit);
-      else this.closePanels();
+      else if (!this.breeding?.pairing) this.closePanels();
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', (e) => {
@@ -560,10 +560,12 @@ export class Game {
   }
 
   select(f) {
-    this.closePanels(this.panel);
+    const list = this.manager?.isOpen && this.manager.view !== 'full' ? this.manager : null; // "My fish" stays next to the fish panel
+    this.closePanels(this.panel, list);
     this.selectedId = f.id;
     if (speciesOf(f).puffs) f.m.puffT = 2.2; // puffers puff up when poked
     this.panel.open(f);
+    list?.markChosen();
     this.events.emit('fish:selected', f);
   }
 

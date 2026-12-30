@@ -16,6 +16,7 @@ import { TRICK_BY_ID, trickSlots, canLearn } from '../sim/tricks.js';
 import { ILLNESSES } from '../sim/illness.js';
 import { TRICK_LEVEL } from '../data/traits.js';
 import { RARITY } from '../data/species.js';
+import { starValue, starsHtml, appraisal } from '../data/stars.js';
 import { fishSaleValue, TREASURES } from '../data/economy.js';
 import { canProduce } from '../sim/treasures.js';
 import { homeLines } from '../sim/company.js';
@@ -42,12 +43,12 @@ export class FishPanel {
         <div class="fp-name-row">
           <span class="fp-name"></span>
           <button class="icon-btn fp-rename" aria-label="Rename">${ICONS.pencil}</button>
-          <button class="icon-btn fp-star" aria-label="Star this fish" aria-pressed="false">${ICONS.star}</button>
+          <button class="icon-btn fp-lock" aria-label="Protect this fish" aria-pressed="false">${ICONS.unlock}</button>
         </div>
         <div class="fp-sub"><span class="fp-sex"></span><span class="fp-species"></span><span class="chip fp-rarity"></span></div>
         <div class="fp-top">
           <canvas class="fp-portrait" width="168" height="112"></canvas>
-          <div class="fp-stats"></div>
+          <div class="fp-side"><button class="fp-iv" aria-label="Star value"></button><div class="fp-stats"></div></div>
         </div>
       </div>
       <div class="fp-rows">
@@ -96,11 +97,12 @@ export class FishPanel {
     this.$('.fp-move').addEventListener('click', () => this.move());
     this.$('.fp-pet').addEventListener('click', () => { if (this.fish) { this.game.wellbeing.pet(this.fish); this.refresh(); } });
     this.$('.fp-treat').addEventListener('click', () => { if (this.fish) this.game.hospital.treat(this.fish); this.update?.(); });
-    this.$('.fp-star').addEventListener('click', () => {
+    this.$('.fp-iv').addEventListener('click', () => this.appraise());
+    this.$('.fp-lock').addEventListener('click', () => {
       const f = this.fish;
       if (!f) return;
       f.starred = !f.starred;
-      this.game.toasts.show(f.starred ? `${f.name} is starred. The octopus can be told to pair only starred fish.` : `${f.name} is no longer starred.`, { icon: 'star', kind: 'quiet' });
+      this.game.toasts.show(f.starred ? `${f.name} is protected: it can't be sold together with others, eaten or given to a customer.` : `${f.name} is no longer protected.`, { icon: 'lock', kind: 'answer', ms: 3200 });
       this.game.events.emit('save:request');
       this.refreshMood(f);
     });
@@ -133,7 +135,8 @@ export class FishPanel {
       const f = this.fish;
       if (!f) return;
       if (!f.tricks?.length) this.game.toasts.show(`${f.name} doesn't know a trick yet. Tap Train to teach one (from friendship ${TRICK_LEVEL}).`, { icon: 'sparkle', ms: 3200, kind: 'answer' });
-      else if (!this.game.tricks.showOff(f)) this.game.toasts.show(`${f.name} needs a short rest between tricks.`, { icon: 'sparkle', ms: 2200, kind: 'answer' });
+      else if (this.game.tricks.showOff(f)) this.game.manager?.stepAside(5000); // see the show
+      else this.game.toasts.show(`${f.name} needs a short rest between tricks.`, { icon: 'sparkle', ms: 2200, kind: 'answer' });
     });
     this.$('.fp-pers').addEventListener('click', () => {
       const p = PERSONALITIES[this.fish?.personality];
@@ -160,10 +163,10 @@ export class FishPanel {
   close() {
     const wasOpen = this.el.classList.contains('open');
     this.el.classList.remove('open');
-    if (wasOpen) this.game.syncPanels();
     clearInterval(this.timer);
     this.fish = null;
     this.game.onPanelClosed?.();
+    if (wasOpen) { this.game.manager?.fishClosed(); this.game.syncPanels(); }
   }
 
   get isOpen() { return !!this.fish; }
@@ -204,6 +207,18 @@ export class FishPanel {
       tone: 'danger',
     });
     if (ok && this.game.fishById(f.id)) this.game.sellFish(f);
+  }
+
+  /** The star value in detail: three bars from 0 to 15. */
+  appraise() {
+    const f = this.fish, v = starValue(f);
+    if (!v) return;
+    const body = document.createElement('div');
+    body.className = 'appraisal';
+    body.innerHTML = `${starsHtml(v)}<div class="stat-bars">${Object.entries(v.parts).map(([id, n]) =>
+      `<div class="stat-bar stat-${id}"><span>${STAT_NAMES[id]}</span><i class="${n === 15 ? 'full' : ''}"><b style="width:${(n / 15) * 100}%"></b></i><em>${n}</em></div>`).join('')}</div>
+      <p>${appraisal(v)}</p><p class="note">Compared with other fish of its species. It was born with this and passes it on to its babies.</p>`;
+    choiceDialog({ title: `${f.name}'s star value`, body, choices: [{ label: 'Close', value: null }] });
   }
 
   rename() {
@@ -296,6 +311,9 @@ export class FishPanel {
     this.$('.fp-friend').innerHTML = `<span class="fh-row" title="${FRIEND_NAMES[lvl - 1]}">${hearts}</span>` +
       (lvl < 5 ? `<span class="fh-next"><i style="width:${Math.round(friendProgress(f.friendship) * 100)}%"></i></span>` : '');
     if (this.game.buddy?.id() === f.id) this.$('.fp-friend').insertAdjacentHTML('beforeend', '<span class="chip fp-buddy">Best buddy</span>');
+    const iv = starValue(f), ivEl = this.$('.fp-iv'), ivHtml = iv ? starsHtml(iv) : '';
+    ivEl.hidden = !iv;
+    if (ivEl.dataset.html !== ivHtml) { ivEl.dataset.html = ivHtml; ivEl.innerHTML = ivHtml; }
     const stats = fishStats(f);
     const sk = JSON.stringify(stats);
     if (this.statKey !== sk) { this.statKey = sk; this.$('.fp-stats').innerHTML = statBarsHtml(stats, { diff: traits(f) }); this.renderGenes(f); }
@@ -306,9 +324,10 @@ export class FishPanel {
       this.$('.fp-ill-name').textContent = `${ill.name}: ${ill.symptom.toLowerCase()}`;
       this.$('.fp-ill-why').textContent = `${ill.cause} Medicine: ${this.game.state.medicine || 0} left.`;
     }
-    const star = this.$('.fp-star');
-    star.classList.toggle('on', !!f.starred);
-    star.setAttribute('aria-pressed', String(!!f.starred));
+    const lock = this.$('.fp-lock');
+    if (lock.classList.toggle('on', !!f.starred) !== this.lockOn) { this.lockOn = !!f.starred; lock.innerHTML = this.lockOn ? ICONS.lock : ICONS.unlock; }
+    lock.title = f.starred ? 'Protected' : 'Not protected';
+    lock.setAttribute('aria-pressed', String(!!f.starred));
     const slots = trickSlots(f);
     const known = (f.tricks || []).map((id) => TRICK_BY_ID[id]?.name).filter(Boolean);
     this.$('.fp-tricks').textContent = slots === 0 ? `From friendship ${TRICK_LEVEL}` : known.length ? `${known.join(', ')} (${known.length}/${slots})` : `None yet (0/${slots})`;

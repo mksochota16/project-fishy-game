@@ -88,6 +88,8 @@ import { babyForecast, rollOffspring as rollBaby } from '../src/sim/breeding.js'
 import { createFish as makeFish } from '../src/sim/fish.js';
 import { SPECIES as ALL_SPECIES } from '../src/data/species.js';
 import { BODY, markTint, paintFish as paintReal } from '../src/render/geneArt.js';
+import { starValue, starPrice, appraisal, STAR_PRICE } from '../src/data/stars.js';
+import { TreasureSystem as Treasures, giftTreasure as gift } from '../src/sim/treasures.js';
 import { SEX_LOOKS, SEX_ROOM, shownSex, sexNames } from '../src/data/sexLooks.js';
 import { SEX_BLOCKS } from '../src/render/sexArt.js';
 import { drawPortrait as portraitOf } from '../src/ui/portrait.js';
@@ -356,6 +358,7 @@ test('sale value grows with age and drops when unwell; shiny pays pearls', () =>
   const adult = createFish('sunny_dotfish', { growth: 1 });
   const sick = createFish('sunny_dotfish', { growth: 1, health: 20 });
   const shiny = createFish('sunny_dotfish', { growth: 1, variant: 'shiny' });
+  for (const f of [baby, adult, sick, shiny]) f.genes = null; // the star value has its own test
   assert(fishSaleValue(baby).coins < fishSaleValue(adult).coins, 'adult worth more');
   assert(fishSaleValue(sick).coins < fishSaleValue(adult).coins, 'sick worth less');
   assert(fishSaleValue(adult).coins === Math.round(SPECIES_BY_ID.sunny_dotfish.sellBase * EARN), 'healthy adult = sellBase × EARN');
@@ -1740,8 +1743,8 @@ test('heredity: fast parents have fast babies, and mutations go both ways', () =
   const kids = (p) => Array.from({ length: 2000 }, () => traits({ genes: inherit(...p, r) }).speed);
   const F = kids(fast), S = kids(slow), M = kids([fast[0], slow[0]]);
   assert(Math.abs(mean(F) - 12) < 1 && Math.abs(mean(S) + 12) < 1 && Math.abs(mean(M)) < 1, `averages ${mean(F).toFixed(1)}, ${mean(M).toFixed(1)}, ${mean(S).toFixed(1)}`);
-  const up = F.filter((v) => v >= 15).length / 2000, down = F.filter((v) => v <= 9).length / 2000;
-  assert(up > 0.04 && up < 0.15 && down > 0.04 && down < 0.15, `faster ${up}, slower ${down}`);
+  const up = F.filter((v) => v >= 18).length / 2000, down = F.filter((v) => v <= 6).length / 2000;
+  assert(up > 0.1 && up < 0.3 && down > 0.1 && down < 0.3, `faster ${up}, slower ${down}`);
 });
 
 test('heredity: careful breeding helps, but only up to the limit', () => {
@@ -2041,6 +2044,111 @@ test('snails: buying up to three, old saves, and the Playful shrimp', async () =
   for (const [count, want] of [[undefined, 1], [0, 1], [99, 3], ['x', 1]]) { const bad = serialize(st); bad.helpers.snail = { tier: 1, on: true, opts: {}, count }; bad.checksum = checksum(bad); const n = load(bad).helpers.snail.count; assert(n === want, `${count} → ${n}`); }
   const raw = JSON.parse(await (await fetch('fixtures/save-v27.json')).text()); raw.helpers = { snail: { tier: 2, on: true, opts: {} } }; raw.checksum = checksum(raw);
   assert(load(raw).helpers.snail.count === 1 && load(raw).helpers.snail.tier === 2, 'older save');
+});
+
+// ---------- version 48: star value, stronger breeding, treasures, My fish stays open ----------
+const starFish = (a, b = a, c = a, o = {}) => { const f = makeFish('stripe_dart', { growth: 1, health: 100, ...o }); for (const g of [f.genes.a, f.genes.b]) { g[geneAt('speed')] = a; g[geneAt('agility')] = b; g[geneAt('stamina')] = c; } return f; };
+
+test('star value: from worst to perfect, every step at its limit', () => {
+  const v = (...a) => starValue(starFish(...a));
+  assert(v(-30).pct === 0 && v(-30).stars === 0 && v(-30).parts.speed === 0 && v(30).pct === 100 && v(30).stars === 4 && v(30).parts.stamina === 15, 'ends');
+  assert(v(30, 30, 29).pct === 99 && v(30, 30, 29).stars === 3 && v(30, 30, 29).parts.stamina === 14, 'almost perfect');
+  for (const [sum, pct, stars] of [[-1, 49, 0], [0, 50, 1], [28, 65, 1], [29, 66, 2], [57, 81, 2], [58, 82, 3]]) { const a = Math.min(30, Math.max(-30, sum)), r = Math.max(-30, Math.min(30, sum - a)), x = v(a, r, sum - a - r); assert(x.pct === pct && x.stars === stars, `${sum}: ${x.pct}% ${x.stars}`); }
+  assert(starValue(makeFish('bella')) === null && starPrice(makeFish('bella')) === 1 && starValue(null) === null, 'Bella has none');
+  const f = starFish(10); assert(JSON.stringify(starValue(f)) === JSON.stringify(starValue({ ...f, growth: 0.1, happiness: 5, hunger: 90, friendship: 900 })), 'born with it');
+  assert(/could not be better/.test(appraisal(v(30))) && /speed is as good as it gets/.test(appraisal(v(30, 0, 0))) && /speed and stamina are its best sides/.test(appraisal(v(8, 0, 8))) && /equally/.test(appraisal(v(0))), 'words');
+});
+
+test('star value: good fish sell for more, shop fish have 0 or 1 star', () => {
+  const at = (n) => fishSaleValue(Object.assign(starFish([-10, 0, 10, 20, 30][n]), { morph: 0, shiny: false })), base = at(0).coins;
+  for (let n = 0; n < 5; n++) assert(Math.abs(at(n).coins - base * STAR_PRICE[n]) <= STAR_PRICE[n] / 2 + 0.5 && at(n).pearls === at(0).pearls, `${n} stars: ${at(n).coins}`);
+  const r = seeded('shop'), all = Array.from({ length: 2000 }, () => starValue({ genes: wildGenes(r) }));
+  assert(all.filter((x) => x.stars > 1).length < 20 && all.some((x) => x.stars === 1) && all.some((x) => !x.stars), 'shop fish');
+});
+
+test('breeding: the two best of 8 babies reach 82% after 4 and 87% after 5 generations', () => {
+  const r = seeded('stars'), G4 = [], G5 = [], val = (f) => starValue(f).pct;
+  for (let n = 0; n < 40; n++) {
+    let pair = [0, 1].map(() => ({ id: 'x', genes: wildGenes(r) }));
+    for (let g = 1; g <= 5; g++) { pair = [...pair, ...Array.from({ length: 8 }, () => ({ id: 'x', genes: inherit(...pair, r) }))].sort((a, b) => val(b) - val(a)).slice(0, 2); if (g === 4) G4.push(val(pair[0])); }
+    G5.push(val(pair[0]));
+  }
+  const mid = (a) => a.sort((x, y) => x - y)[20];
+  window.__note = `${window.__note || ''} star value gen 4: ${mid(G4)}, gen 5: ${mid(G5)}`;
+  assert(mid(G4) >= 82 && mid(G5) >= 87 && mid(G4) < 96, `${mid(G4)}, ${mid(G5)}`);
+  let any = Array.from({ length: 200 }, () => ({ id: 'x', genes: wildGenes(r) }));
+  for (let g = 0; g < 5; g++) any = Array.from({ length: 400 }, () => ({ id: 'x', genes: inherit(any[Math.floor(r() * any.length)], any[Math.floor(r() * any.length)], r) }));
+  const avg = mean(any.map(val)); assert(avg > 46 && avg < 54, `without choosing ${avg}`);
+  let inside = 0; for (let k = 0; k < 40; k++) { const [a, b] = [0, 1].map(() => ({ id: 'x', genes: wildGenes(r) })), [lo, hi] = babyRange(a, b, 'agility'); for (let j = 0; j < 50; j++) { const v = traits({ genes: inherit(a, b, r) }).agility; inside += v >= lo && v <= hi; } }
+  assert(inside > 1450 && inside < 1850, `forecast ${inside / 20}%`);
+});
+
+/** A treasure system with buttons at the given places (world units). */
+function sandWorld(rects, collect = null, W = 2000) {
+  const game = { renderer: { worldW: W }, events: { on() {}, emit() {} }, state: { ...newGameState(), treasures: [], fish: [] }, uiZones: { rects, collect, hidden: false, measure() {} } };
+  return { game, st: game.state, sys: new Treasures(game) };
+}
+const under = (x, y, rects, pad = 12) => rects.some((r) => x > r.x0 - pad && x < r.x1 + pad && y > r.y0 - pad && y < r.y1 + pad);
+
+test('treasures: never under a button, at any width, with few or many buttons', () => {
+  const layouts = { phone: [1600, [20, 460], [560, 1580], [560, 1040]], small: [1600, [20, 480], [500, 1590], [560, 1040]], wide: [2200, [20, 460], [980, 2180], [900, 1300]], few: [1900, [20, 200], [1500, 1880], [700, 1200]] };
+  for (const [name, [W, a, b, c]] of Object.entries(layouts)) {
+    const rects = [a, b].map(([x0, x1]) => ({ x0, x1, y0: 725, y1: 882 })), collect = { x0: c[0], x1: c[1], y0: 575, y1: 680 };
+    const { st, sys } = sandWorld(rects, collect, W);
+    for (let i = 0; i < 60; i++) gift(st, 'coin', 1, (i * 0.37) % 1, 100 + i * 5);
+    for (let i = 0; i < 60 * 60; i++) sys.update(1 / 30);
+    assert(st.treasures.length === 60 && st.treasures.every((t) => t.landed && t.toXf == null), `${name}: all at rest`);
+    for (const t of st.treasures) { const x = t.xf * W; assert(x > 0 && x < W && t.y > 300 && !under(x, t.y - 10, [...rects, collect]), `${name}: ${Math.round(x)}, ${Math.round(t.y)}`); assert(sys.hit(x, t.y - 12), 'can be tapped'); }
+    const pts = st.treasures.filter((t) => t.up).map((t) => [t.xf * W, t.y]);
+    assert(pts.every((p, i) => pts.every((q, j) => i === j || Math.hypot(p[0] - q[0], p[1] - q[1]) > 40)), `${name}: bubbles side by side`);
+    const spot = sys.wideSpot(W * 0.7, 75, 808); assert(spot.up ? spot.y < 725 : rects.every((r) => spot.x + 60 < r.x0 || spot.x - 60 > r.x1), `${name}: chest`);
+    // everything can be collected; bubbles sink when sand gets free
+    let n = 0; while (st.treasures.length && n++ < 80) sys.collect(st.treasures.find((t) => !t.up) || st.treasures[0], { x: 0, y: 0 });
+    assert(!st.treasures.length, 'all collected');
+  }
+});
+
+test('treasures: they move when a button appears, after loading, and wait while buttons are hidden', () => {
+  const rects = [{ x0: 20, x1: 200, y0: 725, y1: 882 }], { game, st, sys } = sandWorld(rects), t = gift(st, 'pearl', 1, 0.5, 100);
+  for (let i = 0; i < 900; i++) sys.update(1 / 30);
+  assert(t.landed && t.xf === 0.5 && !t.up, 'free sand: stays where it fell');
+  rects.push({ x0: 800, x1: 1980, y0: 725, y1: 882 }); game.uiZones.hidden = true;
+  for (let i = 0; i < 90; i++) sys.update(1 / 30); assert(t.xf === 0.5, 'waits');
+  game.uiZones.hidden = false; for (let i = 0; i < 200; i++) sys.update(1 / 30);
+  assert(t.xf * 2000 < 800 && !t.up && t.toXf == null, `moved to ${t.xf * 2000}`);
+  rects.splice(0, 2, { x0: 0, x1: 2000, y0: 725, y1: 882 }); for (let i = 0; i < 200; i++) sys.update(1 / 30);
+  assert(t.up && t.y < 725, 'no sand left: a bubble');
+  const saved = normalize(migrate(JSON.parse(JSON.stringify(serialize({ ...st, fish: [starFish(0)] }))))).state.treasures[0];
+  st.treasures = [saved]; sys.unhideAll(true); assert(saved.up && saved.y < 725, 'still a bubble after loading');
+  rects.length = 0; rects.push({ x0: 0, x1: 300, y0: 725, y1: 882 }); for (let i = 0; i < 200; i++) sys.update(1 / 30);
+  assert(!saved.up && saved.y >= 790, 'sinks when there is sand again');
+  const crab = { xf: saved.xf }; assert(crab.xf > 0.15, 'the crab finds it');
+});
+
+test('My fish: stays open beside a fish, folds, and comes back as it was', async () => {
+  const { g, st } = managerGame(2); for (let i = 0; i < 40; i++) { const f = createFish(i % 2 ? 'moon_disc' : 'stripe_dart', { growth: 1 }); if (i % 4) f.m = createMotion(1600, 1); fishOfTank(st, i % 4 ? 0 : 1).push(f); }
+  const calls = [], panel = { fish: null, get isOpen() { return !!this.fish; }, open(f) { this.fish = f; }, close() { if (!this.fish) return; this.fish = null; g.manager.fishClosed(); } };
+  Object.assign(g, { hud: { addNav() {} }, panel, panels: [], minigames: { running: false }, breeding: { pairing: null, cancelPairing() { this.pairing = null; } }, syncPanels() {}, fishById: (id) => st.fish.find((f) => f.id === id),
+    closePanels(...keep) { for (const p of g.panels) if (!keep.includes(p) && p.isOpen) p.close(); }, select(f) { panel.open(f); g.manager.markChosen(); }, switchTank(i, o) { calls.push(o?.keep === g.manager); return true; } });
+  const m = g.manager = new FishManager(g); g.panels.push(panel, m); m.sort = 'stars'; m.show = 'adult'; m.open();
+  m.el.style.cssText = 'height:300px;overflow:auto;visibility:visible';
+  const cards = () => [...m.el.querySelectorAll('.fm-card')], pcts = cards().map((c) => parseInt(c.querySelector('.iv b').textContent, 10));
+  assert(cards().length === 40 && pcts.every((v, i) => !i || v <= pcts[i - 1]), 'best stars first');
+  m.el.scrollTop = 200; const top = m.el.scrollTop, here = cards().findIndex((c) => g.fishById(c.dataset.fish)), away = cards().findIndex((c) => !g.fishById(c.dataset.fish));
+  cards()[here].click(); assert(m.isOpen && m.view === 'beside' && panel.fish && cards()[here].classList.contains('chosen') && m.foldBtn.classList.contains('show'), 'beside');
+  cards()[away].click(); assert(m.isOpen && m.view === 'beside' && calls[0] === true, 'another tank keeps the list');
+  m.fold(); assert(m.folded && m.isOpen && m.tab.classList.contains('show') && panel.isOpen, 'folded'); m.unfold(); assert(m.view === 'beside', 'and back');
+  panel.close(); assert(m.isOpen && m.view === 'full' && m.sort === 'stars' && m.show === 'adult' && !m.el.querySelector('.chosen'), 'full again');
+  // choosing a partner: only the tab stays
+  cards()[here].click(); g.breeding.pairing = {}; m.fold(); g.closePanels(m); assert(m.folded && !panel.isOpen, 'pairing'); m.unfold(); assert(m.view === 'full' && !g.breeding.pairing, 'back from pairing');
+  // a game
+  cards()[here].click(); m.el.scrollTop = 150; const at = m.el.scrollTop, who = panel.fish.id; m.leave(); g.closePanels(); assert(!m.isOpen && !panel.isOpen && !m.tab.classList.contains('show'), 'closed for the game');
+  m.comeBack(); assert(m.isOpen && m.view === 'beside' && panel.fish?.id === who && Math.abs(m.el.scrollTop - at) < 2, 'as before the game');
+  m.setMode('sell'); assert(m.view === 'full' && !panel.isOpen && m.mode === 'sell', 'picking several uses the whole list');
+  m.show = 'iv0'; m.render(); [...m.foot.querySelectorAll('button')].find((b) => b.textContent === 'All shown').click();
+  assert([...m.ticked].every((id) => starValue(allFish(st).find((f) => f.id === id)).stars === 0) && m.ticked.size === allFish(st).filter((f) => starValue(f).stars === 0 && !f.starred).length, 'ticks only what is shown');
+  m.setMode(null); cards()[0]?.click(); m.el.querySelector('.panel-close').click(); assert(!m.isOpen && !panel.isOpen && m.view === 'full', 'its X closes both');
+  m.el.remove(); m.foldBtn.remove(); m.tab.remove();
 });
 
 // ---------- version 47: males and females ----------

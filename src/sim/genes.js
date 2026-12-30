@@ -13,7 +13,8 @@
  */
 import { SPECIES_BY_ID } from '../data/species.js';
 
-const LIMIT = 30;                         // the most a fish can differ from its species, in stat points
+export const STAT_LIMIT = 30;
+const LIMIT = STAT_LIMIT;                         // the most a fish can differ from its species, in stat points
 /**
  * wild: spread of shop fish; max: limit of one copy; jitter: small change each
  * generation; jump: size of a mutation; show: the most a look can differ once
@@ -21,8 +22,10 @@ const LIMIT = 30;                         // the most a fish can differ from its
  * stretched on the way to `show` (see traits) and ordinary fish still differ.
  */
 const num = (id, wild, max, jitter, jump, show = 0) => ({ id, wild, max, jitter, jump, show });
+/** Babies' stats vary a lot, so choosing the best parents gets to 85-90% star value in 4 to 5 generations. */
+const STAT_JITTER = 14;
 export const GENES = [
-  num('speed', 13, LIMIT, 1.5, [6, 15]), num('agility', 13, LIMIT, 1.5, [6, 15]), num('stamina', 13, LIMIT, 1.5, [6, 15]),
+  num('speed', 13, LIMIT, STAT_JITTER, [6, 15]), num('agility', 13, LIMIT, STAT_JITTER, [6, 15]), num('stamina', 13, LIMIT, STAT_JITTER, [6, 15]),
   num('size', 9, 16, 1, [4, 9], 22),      // percent bigger or smaller
   num('shape', 6, 11, 0.8, [3, 7], 16),   // percent longer (+) or rounder (−)
   num('hue', 10, 16, 1.1, [5, 11], 30),   // turn of the body colour, degrees
@@ -123,11 +126,15 @@ export function traits(f) {
   return out;
 }
 
+/** How far a baby can be from the middle of the two copies it gets: the average of two even changes, in 40 equally likely steps. */
+const SPREAD = Array.from({ length: 40 }, (_, k) => { const p = (k + 0.5) / 40; return STAT_JITTER * (p < 0.5 ? Math.sqrt(2 * p) - 1 : 1 - Math.sqrt(2 - 2 * p)); });
+
 /** Likely range of a stat difference for a baby of these two (the middle 80%). */
 export function babyRange(p, q, id) {
   const i = AT[id], P = p.genes || NEUTRAL_COPY, Q = q.genes || NEUTRAL_COPY, all = [];
-  for (const x of [P.a[i], P.b[i]]) for (const y of [Q.a[i], Q.b[i]]) all.push((x + y) / 2);
-  return [Math.round(Math.max(-LIMIT, Math.min(...all) - 1.5)), Math.round(Math.min(LIMIT, Math.max(...all) + 1.5))];
+  for (const x of [P.a[i], P.b[i]]) for (const y of [Q.a[i], Q.b[i]]) for (const d of SPREAD) all.push(clamp((x + y) / 2 + d, LIMIT));
+  all.sort((x, y) => x - y);
+  return [Math.round(all[Math.floor(all.length * 0.1)]), Math.round(all[Math.ceil(all.length * 0.9) - 1])];
 }
 const NEUTRAL_COPY = { a: GENES.map(() => 0), b: GENES.map(() => 0) };
 

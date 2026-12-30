@@ -125,35 +125,73 @@ export class TreasureSystem {
     this.checkTimer = 0;
     this.flyers = [];     // collected treasures flying to the top bar
     this.floaters = [];   // "+4" texts
-    this.spans = null;    // world x-ranges hidden under the bottom buttons
-    game.events.on('view:resized', () => { this.spans = null; this.unhideAll(); });
-    game.events.on('state:loaded', () => setTimeout(() => this.unhideAll(), 0));
+    game.events.on('view:resized', () => this.unhideAll());
+    game.events.on('state:loaded', () => setTimeout(() => this.unhideAll(true), 0));
   }
 
-  /** World x-ranges of sand covered by the bottom button rows (cached until resize). */
-  blockedSpans() {
-    if (this.spans) return this.spans;
-    const r = this.game.renderer;
-    const out = [];
-    if (typeof document !== 'undefined' && r?.cssScale) {
-      for (const el of document.querySelectorAll('.tools, .nav')) {
-        const b = el.getBoundingClientRect();
-        if (b.width > 0) out.push([b.left / r.cssScale - 25, b.right / r.cssScale + 25]);
-      }
+  /** Buttons that cover the sand (measured by src/ui/uiZones.js). */
+  zones() { return (this.game.uiZones?.rects || []).filter((r) => r.y1 > SAND_Y); }
+
+  /** World x-ranges of sand covered by the bottom buttons. */
+  blockedSpans() { return this.zones().map((r) => [r.x0 - 17, r.x1 + 17]); }
+
+  /**
+   * Where a treasure can rest without a button on top: { x, y, up }. On free
+   * sand if there is room, otherwise in a bubble (`up`) just above the buttons.
+   */
+  restSpot(t) {
+    const W = this.game.renderer.worldW, zones = this.zones(), x0 = t.xf * W;
+    const open = (x, y, list, pad) => !list.some((r) => x > r.x0 - pad && x < r.x1 + pad && y > r.y0 - pad && y < r.y1 + pad);
+    if (!zones.length) return { x: x0, y: t.restY, up: false };
+    const sand = (x) => !zones.some((r) => x > r.x0 - 16 && x < r.x1 + 16);
+    if (sand(x0) && x0 > 20 && x0 < W - 20) return { x: x0, y: t.restY, up: false };
+    const others = this.state.treasures.filter((o) => o !== t).map((o) => ({ x: (o.toXf ?? o.xf) * W, y: o.toY ?? o.y }));
+    const free = (x, y, gap) => others.every((o) => Math.hypot(o.x - x, o.y - y) >= gap);
+    const near = (step, from) => { const out = []; for (let x = from; x <= W - from; x += step) out.push(x); return out.sort((a, b) => Math.abs(a - x0) - Math.abs(b - x0)); };
+    const depths = [t.restY, SAND_Y + 10, SAND_Y + 42];
+    for (const x of near(16, 28)) if (sand(x)) for (const y of depths) if (free(x, y, 30)) return { x, y, up: false };
+    const top = Math.min(...zones.map((r) => r.y0)) - 26, c = this.game.uiZones.collect, cover = c ? [...zones, c] : zones;
+    for (let row = 0; row < 6; row++) for (const x of near(24, 36)) if (open(x, top - row * 50, cover, 20) && free(x, top - row * 50, 47)) return { x, y: top - row * 50, up: true };
+    return { x: x0, y: top - 150, up: true };
+  }
+
+  /** Send a treasure to its resting place; `now`: put it there at once. */
+  settle(t, now = false) {
+    const W = this.game.renderer.worldW, p = this.restSpot(t);
+    t.up = p.up; t.toXf = p.x / W; t.toY = p.y;
+    if (now) { t.xf = t.toXf; t.y = t.toY; delete t.toXf; delete t.toY; }
+  }
+
+  /** Buttons come and go: treasures under one move out, and bubbles sink when sand gets free. */
+  unhideAll(now = false) {
+    const ui = this.game.uiZones;
+    if (!ui || !this.state) return;
+    if (now) ui.measure();
+    if (ui.hidden) return;
+    const W = this.game.renderer.worldW, all = ui.collect ? [...this.zones(), ui.collect] : this.zones();
+    let full = false;
+    for (const t of this.state.treasures) {
+      if (!t.landed || t.toXf != null) continue;
+      const x = t.xf * W, y = t.y;
+      const up = t.up ?? y < SAND_Y - 5; // a bubble from a saved game
+      const covered = x < 20 || x > W - 20 || all.some((r) => x > r.x0 - 14 && x < r.x1 + 14 && (up ? y > r.y0 - 14 && y < r.y1 + 14 : r.y1 > SAND_Y));
+      if (covered) { this.settle(t, now); continue; }
+      if (!up) continue;
+      t.up = true;
+      if (full) continue;
+      if (this.restSpot(t).up) full = true; else this.settle(t, now); // no sand for one: none for the others
     }
-    this.spans = out;
-    return out;
   }
 
-  /** Move a landed treasure out from under the buttons. */
-  unhide(t) {
-    const worldW = this.game.renderer.worldW;
-    const x = freeX(t.xf * worldW, this.blockedSpans(), worldW);
-    if (x !== t.xf * worldW) t.xf = x / worldW;
-  }
-
-  unhideAll() {
-    for (const t of this.state?.treasures || []) if (t.landed) this.unhide(t);
+  /** A place on the ground for something wide: { x, y, up }, like restSpot. */
+  wideSpot(x0, half, sandY) {
+    const W = this.game.renderer.worldW, zones = this.zones(), xs = [];
+    for (let x = half + 10; x <= W - half - 10; x += 20) xs.push(x);
+    xs.push(x0); xs.sort((a, b) => Math.abs(a - x0) - Math.abs(b - x0));
+    const x = xs.find((v) => zones.every((r) => v + half < r.x0 || v - half > r.x1));
+    if (x !== undefined) return { x, y: sandY, up: false };
+    const c = this.game.uiZones.collect, side = xs.find((v) => !c || v + half < c.x0 || v - half > c.x1);
+    return { x: side ?? x0, y: Math.min(...zones.map((r) => r.y0)) - 28, up: true };
   }
 
   get state() { return this.game.state; }
@@ -165,6 +203,7 @@ export class TreasureSystem {
     this.checkTimer -= dt;
     if (this.checkTimer <= 0) {
       this.checkTimer = 1;
+      this.unhideAll();
       const now = Date.now(), home = homeFactor(state);
       for (const f of state.fish) {
         const sp = SPECIES_BY_ID[f.speciesId];
@@ -190,13 +229,19 @@ export class TreasureSystem {
     }
 
     for (const t of state.treasures) {
-      if (t.landed) continue;
+      if (t.landed) {
+        if (t.toXf == null) continue;
+        const k = Math.min(1, dt * 4);
+        t.xf += (t.toXf - t.xf) * k; t.y += (t.toY - t.y) * k;
+        if (Math.abs(t.toXf - t.xf) * worldW < 1 && Math.abs(t.toY - t.y) < 1) { t.xf = t.toXf; t.y = t.toY; delete t.toXf; delete t.toY; }
+        continue;
+      }
       t.vy = damp(t.vy || 0, 55, 1.4, dt);
       t.y += t.vy * dt;
-      // drift sideways while sinking so it settles on sand the buttons don't cover
-      if (t.toXf == null) { const x0 = t.xf; this.unhide(t); t.toXf = t.xf; t.xf = x0; }
+      // drift sideways while sinking, to a place the buttons don't cover
+      if (t.toXf == null) this.settle(t);
       t.xf += (t.toXf - t.xf) * Math.min(1, dt * 2.5);
-      if (t.y >= t.restY) { t.y = t.restY; t.landed = true; if (t.toXf != null) t.xf = t.toXf; delete t.toXf; this.unhide(t); this.game.events.emit('treasure:landed', t); }
+      if (t.y >= t.toY) { t.landed = true; this.game.events.emit('treasure:landed', t); }
     }
 
     for (let i = this.flyers.length - 1; i >= 0; i--) {
@@ -214,11 +259,12 @@ export class TreasureSystem {
 
   hit(x, y) {
     const worldW = this.game.renderer.worldW;
-    let best = null, bd = 52 * 52;
+    let best = null, bd = Infinity;
     for (const t of this.state.treasures) {
+      const reach = t.up ? 38 : 52; // bubbles float among the fish
       const dx = t.xf * worldW - x, dy = t.y - 12 - y;
       const d = dx * dx + dy * dy;
-      if (d < bd) { bd = d; best = t; }
+      if (d < bd && d < reach * reach) { bd = d; best = t; }
     }
     return best;
   }
@@ -246,7 +292,14 @@ export class TreasureSystem {
     for (const t of this.state.treasures) {
       const x = t.xf * worldW;
       const bob = t.landed ? 0 : Math.sin(time * 4 + t.xf * 20) * 0.2;
-      drawTreasure(ctx, t.kind, x, t.y - 10, 1.3, time + t.xf * 10, bob);
+      if (!t.up || !t.landed) { drawTreasure(ctx, t.kind, x, t.y - 10, 1.3, time + t.xf * 10, bob); continue; }
+      const y = t.y - 10 + Math.sin(time * 1.6 + t.xf * 30) * 2.5;
+      ctx.fillStyle = 'rgba(225,248,255,0.38)';
+      ctx.beginPath(); ctx.arc(x, y, 25, 0, TAU); ctx.fill();
+      drawTreasure(ctx, t.kind, x, y - 1, 1.12, time + t.xf * 10, 0, false);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 25, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 19, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
     }
   }
 
@@ -289,16 +342,17 @@ function sparkle(ctx, x, y, r, t) {
   ctx.fill();
 }
 
-export function drawTreasure(ctx, kind, x, y, scale = 1, t = 0, rot = 0) {
+export function drawTreasure(ctx, kind, x, y, scale = 1, t = 0, rot = 0, shadow = true) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
   ctx.scale(scale, scale);
-  // soft shadow
-  ctx.fillStyle = 'rgba(120,80,30,0.18)';
-  ctx.beginPath();
-  ctx.ellipse(0, 12, 14, 4, 0, 0, TAU);
-  ctx.fill();
+  if (shadow) {
+    ctx.fillStyle = 'rgba(120,80,30,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 14, 4, 0, 0, TAU);
+    ctx.fill();
+  }
   switch (kind) {
     case 'coin': {
       ctx.fillStyle = '#e8a412';

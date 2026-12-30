@@ -41,7 +41,7 @@ export const HELPERS = [
     id: 'octopus', group: 'creature', name: 'Matchmaker octopus',
     desc: 'Brings together ready couples of the same species so they lay eggs.',
     options: [
-      { id: 'starred', label: 'Only fish I starred' },
+      { id: 'starred', label: 'Only protected fish' },
       { id: 'room', label: 'Keep 2 spaces free in the tank', def: true },
     ],
     tiers: [

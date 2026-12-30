@@ -103,6 +103,7 @@ export class MinigameManager {
     if (why) { game.toasts.show(why, { icon: 'warn', kind: 'answer' }); return; }
     this.phase = 'intro';
     this.showing = false;
+    game.manager?.leave();
     game.closePanels();
     game.setTool(null);
     game.breeding?.cancelPairing();
@@ -120,7 +121,7 @@ export class MinigameManager {
       if (Cls.solo && this.trainee) body.insertAdjacentHTML('beforeend', `<p class="note">Playing with ${this.trainee.name.replace(/[<>&]/g, '')}.</p>`);
       ok = await confirmDialog({ title: Cls.title, body, confirm: 'Start', cancel: 'Not now' });
     }
-    if (!ok) { this.phase = 'idle'; this.trainee = null; return; }
+    if (!ok) { this.phase = 'idle'; this.trainee = null; game.manager?.comeBack(); return; }
     this.active = new Cls(this);
     this.active.joy?.setup(game.state.settings.stick, game.renderer.cssScale);
     this.finger = null;

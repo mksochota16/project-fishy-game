@@ -1,6 +1,7 @@
 /**
  * Economy & progression numbers (starting balance, tune freely).
  */
+import { starPrice } from './stars.js';
 import { SPECIES_BY_ID } from './species.js';
 
 /** Treasure kinds fish can drop. `currency` ones go straight to the wallet. */
@@ -97,7 +98,7 @@ export const XP = {
 export const levelPearls = (level) => 3 + (level % 5 === 0 ? 5 : 0);
 
 // ---------- selling fish ----------
-/** What a fish sells for: depends on species, growth, health, rarity and variant. */
+/** What a fish sells for: depends on species, growth, health, rarity, variant and star value. */
 export function fishSaleValue(f) {
   const sp = SPECIES_BY_ID[f.speciesId];
   const stage = 0.3 + 0.7 * f.growth;
@@ -106,6 +107,7 @@ export function fishSaleValue(f) {
   let pearls = 0;
   if (f.shiny) { coins *= 3; pearls += 2; }
   if (f.morph) coins *= 1.3;
+  coins *= starPrice(f);
   if (sp.rarity === 'legendary') pearls += 5;
   if (sp.rarity === 'mythic') pearls += 12;
   return { coins: earn(coins), pearls };

@@ -16,6 +16,7 @@ import { allFish, activeIndex, tankCount, tankFishCap, tankUsed, tankView, tankO
 import { fishSize, sizeCm, formatDuration, stageOf, STAGE_LABEL, HUNGRY_AT } from '../sim/fish.js';
 import { breedStatus } from '../sim/breeding.js';
 import { wrongHome, groupRisks } from '../sim/company.js';
+import { starValue, starsHtml } from '../data/stars.js';
 import { bestBuddy } from '../sim/buddy.js';
 import { RECORDS, fishOf } from '../sim/family.js';
 
@@ -25,6 +26,7 @@ export const SORTS = {
   tank: { label: 'Tank', key: (x) => x.tank, show: null },
   name: { label: 'Name', key: (x) => x.f.name.toLowerCase(), show: null },
   species: { label: 'Species', key: (x) => x.sp.name, show: null },
+  stars: { label: 'Star value', key: (x) => -(x.iv?.pct ?? -1), show: null },
   speed: stat('speed'), agility: stat('agility'), stamina: stat('stamina'),
   size: { label: 'Size', key: (x) => -fishSize(x.f), show: (x) => `${sizeCm(x.f)} cm` },
   age: { label: 'Age', key: (x) => -x.f.ageSec, show: (x) => `Age ${formatDuration(x.f.ageSec)}` },
@@ -40,7 +42,8 @@ export const SHOWS = {
   m: ['Males', (x) => x.f.sex === 'm'],
   f: ['Females', (x) => x.f.sex === 'f'],
   ready: ['Ready to breed', (x) => x.ready],
-  star: ['Starred', (x) => x.f.starred],
+  star: ['Protected', (x) => x.f.starred],
+  ...Object.fromEntries(['0 stars', '1 star', '2 stars', '3 stars', 'Perfect'].map((name, n) => [`iv${n}`, [name, (x) => x.iv?.stars === n]])),
   shiny: ['Shiny', (x) => x.f.shiny],
   ...Object.fromEntries(Object.entries(MARK_NAMES).map(([id, name]) => [`mark-${id}`, [`With ${name}`, (x) => traits(x.f).mark === id]])),
 };
@@ -48,7 +51,7 @@ export const SHOWS = {
 /** Why a fish can't be sold together with others, or null. */
 export function bulkLocked(f, buddyId = null) {
   if (SPECIES_BY_ID[f.speciesId].noSell) return 'is family';
-  if (f.starred) return 'is starred';
+  if (f.starred) return 'is protected';
   return f.id === buddyId ? 'is your best buddy' : null;
 }
 
@@ -59,7 +62,7 @@ export function fishRows(st) {
     const tank = tankView(st, i);
     for (const f of tank.fish) {
       const wrong = wrongHome(f, tank), ill = !!f.illness, hungry = f.hunger >= HUNGRY_AT, weak = f.health < 70;
-      rows.push({ f, tank: i, sp: SPECIES_BY_ID[f.speciesId], stats: ownStats(f), value: fishSaleValue(f), wrong, ill, hungry, weak,
+      rows.push({ f, tank: i, sp: SPECIES_BY_ID[f.speciesId], stats: ownStats(f), iv: starValue(f), value: fishSaleValue(f), wrong, ill, hungry, weak,
         help: !!wrong || ill || hungry || weak, ready: breedStatus(f).ready, locked: bulkLocked(f, buddy) });
     }
   }
@@ -100,16 +103,102 @@ export class FishManager extends SidePanel {
     this.foot = document.createElement('div');
     this.foot.className = 'fm-foot';
     this.el.appendChild(this.foot);
-    game.hud.addNav('fish', 'My fish', ICONS.fishes, () => this.toggle(), 'collection');
+    game.hud.addNav('fish', 'My fish', ICONS.fishes, () => (this.view === 'full' ? this.toggle() : this.unfold()), 'collection');
+    // the list, the list beside the fish panel, or folded away behind a tab
+    this.view = 'full';
+    this.away = null;                  // how to come back after a game
+    this.foldBtn = this.edgeButton('fm-fold', '›', 'Hide the list to see the tank', () => this.fold());
+    this.tab = this.edgeButton('fm-tab', '‹ My fish', 'Back to My fish', () => this.unfold());
+    this.el.querySelector('.panel-close').addEventListener('click', () => game.panel?.close());
+    game.events?.on('minigame:ended', () => setTimeout(() => this.comeBack(), 0));
     this.eye = 'IntersectionObserver' in window ? new IntersectionObserver((seen) => {
       for (const e of seen) if (e.isIntersecting) { this.eye.unobserve(e.target); e.target.paint(); }
     }, { root: this.el, rootMargin: '200px' }) : null;
   }
 
-  open() { this.mode = null; this.ticked.clear(); super.open(); }
+  edgeButton(cls, text, label, fn) {
+    const b = document.createElement('button');
+    b.className = cls; b.textContent = text; b.setAttribute('aria-label', label);
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    b.addEventListener('click', fn);
+    document.body.appendChild(b);
+    return b;
+  }
+
+  open() { this.mode = null; this.ticked.clear(); this.away = null; this.setView('full'); super.open(); }
+  close() { super.close(); this.setView('full'); }
   onClose() { this.eye?.disconnect(); this.body.innerHTML = ''; }
 
-  setMode(m) { this.mode = m; this.ticked.clear(); this.render(); }
+  get folded() { return this.view === 'folded'; }
+
+  /** 'full', 'beside' (next to the fish panel) or 'folded' (only a tab at the edge). */
+  setView(v) {
+    clearTimeout(this.aside);
+    this.view = v;
+    const open = this.isOpen;
+    this.el.classList.toggle('beside', open && v === 'beside');
+    this.el.classList.toggle('folded', open && v === 'folded');
+    this.el.inert = open && v === 'folded';
+    this.foldBtn.classList.toggle('show', open && v === 'beside');
+    this.tab.classList.toggle('show', open && v === 'folded');
+    this.tab.classList.toggle('by-fish', this.fishShown);
+    this.game.syncPanels();
+  }
+
+  get fishShown() { return !!this.game.panel?.isOpen; }
+
+  /** Fold the list away to see the tank. */
+  fold() { if (this.isOpen && this.view !== 'folded') this.setView('folded'); }
+
+  unfold() {
+    if (!this.isOpen) { this.open(); return; }
+    this.game.breeding?.cancelPairing();
+    this.setView(this.fishShown ? 'beside' : 'full');
+    this.refresh();
+  }
+
+  /** Make room for a short while. */
+  stepAside(ms) {
+    if (!this.isOpen || this.view !== 'beside') return;
+    this.fold();
+    this.aside = setTimeout(() => { if (this.folded && this.fishShown) this.unfold(); }, ms);
+  }
+
+  /** The fish panel was closed: back to the whole list, unless the player is choosing a partner. */
+  fishClosed() {
+    if (!this.isOpen || this.view === 'full') return;
+    if (this.game.breeding?.pairing) { this.tab.classList.remove('by-fish'); return; }
+    this.setView('full');
+    this.markChosen();
+    this.refresh();
+  }
+
+  /** Before a game: remember the list, its place and the fish next to it. */
+  leave() {
+    this.away = this.isOpen ? { top: this.el.scrollTop, fish: this.view === 'full' ? null : this.game.panel?.fish?.id } : null;
+  }
+
+  /** After the game: everything as it was. */
+  comeBack() {
+    const a = this.away, g = this.game;
+    if (!a || g.minigames?.running || this.isOpen) return;
+    this.away = null;
+    if (g.panels.some((p) => p.isOpen)) return;
+    this.open();
+    this.el.scrollTop = a.top;
+    const f = a.fish && g.fishById(a.fish);
+    if (f) { this.setView('beside'); g.select(f); }
+  }
+
+  /** Highlight the fish whose panel is open. */
+  markChosen() {
+    const id = this.game.panel?.fish?.id;
+    this.body.querySelectorAll('.fm-card').forEach((b) => b.classList.toggle('chosen', b.dataset.fish === id));
+  }
+
+  setMode(m) {
+    if (m && this.view !== 'full') this.game.panel.close(); // picking several needs the whole list
+    this.mode = m; this.ticked.clear(); this.render(); }
 
   rows() {
     const all = fishRows(this.game.state);
@@ -139,6 +228,7 @@ export class FishManager extends SidePanel {
     this.body.innerHTML = '';
     if (this.page === 'records') this.renderRecords(); else this.renderFish();
     this.renderFoot();
+    this.markChosen();
     this.el.scrollTop = top;
   }
 
@@ -179,22 +269,23 @@ export class FishManager extends SidePanel {
   card(x, manyTanks) {
     const { f, sp } = x, b = document.createElement('button'), locked = this.mode === 'sell' && x.locked;
     b.className = `fm-card${locked ? ' locked' : ''}`;
+    b.dataset.fish = f.id;
     b.innerHTML = `<canvas width="132" height="88"></canvas><div class="fm-text"><b class="fm-name"><span></span><i class="fm-sex">${f.sex === 'm' ? ICONS.male : ICONS.female}</i></b>
       <small class="fm-sp"></small><small class="fm-where"></small>
-      <span class="fm-nums"><i class="n-speed">${x.stats.speed}</i><i class="n-agility">${x.stats.agility}</i><i class="n-stamina">${x.stats.stamina}</i></span></div>
+      <span class="fm-nums"><i class="n-speed">${x.stats.speed}</i><i class="n-agility">${x.stats.agility}</i><i class="n-stamina">${x.stats.stamina}</i></span>${x.iv ? starsHtml(x.iv) : ''}</div>
       <span class="fm-signs"></span><span class="fm-price">${sp.noSell ? '' : priceHtml(x.value)}</span>${this.mode ? `<i class="fm-tick">${locked ? ICONS.lock : ''}</i>` : ''}`;
     b.querySelector('.fm-name span').textContent = f.name;
     b.querySelector('.fm-sp').textContent = sp.name;
     const show = SORTS[this.sort].show?.(x);
     b.querySelector('.fm-where').textContent = show || [manyTanks ? this.game.state.tanks[x.tank].name : '', stageOf(f) === 'adult' ? '' : STAGE_LABEL[stageOf(f)]].filter(Boolean).join(' · ') || 'Adult';
-    const signs = [[x.wrong, 'warn', x.wrong], [x.ill, 'medicine', 'Ill'], [x.hungry, 'food', 'Hungry'], [x.weak && !x.ill && !x.wrong, 'sad', 'Unwell'], [x.ready && !x.help, 'heart', 'Ready to breed'], [f.shiny, 'sparkle', 'Shiny'], [f.starred, 'star', 'Starred']].filter((s) => s[0]).slice(0, 3);
+    const signs = [[x.wrong, 'warn', x.wrong], [x.ill, 'medicine', 'Ill'], [x.hungry, 'food', 'Hungry'], [x.weak && !x.ill && !x.wrong, 'sad', 'Unwell'], [x.ready && !x.help, 'heart', 'Ready to breed'], [f.shiny, 'sparkle', 'Shiny'], [f.starred, 'lock', 'Protected']].filter((s) => s[0]).slice(0, 3);
     b.querySelector('.fm-signs').innerHTML = signs.map(([, icon]) => `<i class="s-${icon}">${ICONS[icon]}</i>`).join('');
     b.setAttribute('aria-label', [f.name, sp.name, ...signs.map((s) => s[2])].join(', '));
     const tick = () => { b.classList.toggle('on', this.ticked.has(f.id)); if (this.mode) b.setAttribute('aria-pressed', String(this.ticked.has(f.id))); };
     tick();
     b.addEventListener('click', () => {
       if (!this.mode) { this.goTo(f); return; }
-      if (locked) { this.game.toasts.show(`${f.name} ${x.locked} and can't be sold here.`, { icon: 'star', ms: 2200, kind: 'answer' }); return; }
+      if (locked) { this.game.toasts.show(`${f.name} ${x.locked} and can't be sold here.`, { icon: 'lock', ms: 2200, kind: 'answer' }); return; }
       if (!this.ticked.delete(f.id)) this.ticked.add(f.id);
       tick(); this.renderFoot();
     });
@@ -204,12 +295,17 @@ export class FishManager extends SidePanel {
     return b;
   }
 
-  /** Show a fish in its own tank. */
+  /** Show a fish in its own tank, with the list beside it. */
   goTo(f) {
     const g = this.game, i = tankOfFish(g.state, f);
     if (i < 0) { this.render(); return; }
-    if (i !== activeIndex(g.state) && !g.switchTank(i)) return;
+    const top = this.el.scrollTop;
+    if (i !== activeIndex(g.state) && !g.switchTank(i, { keep: this })) return;
+    this.setView('beside');
     g.select(f);
+    // one column instead of two: keep the tapped fish in sight
+    const card = this.body.querySelector('.fm-card.chosen');
+    this.el.scrollTop = top; card?.scrollIntoView({ block: 'nearest' });
   }
 
   chosen() { return allFish(this.game.state).filter((f) => this.ticked.has(f.id)); }

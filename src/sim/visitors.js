@@ -138,8 +138,10 @@ export class VisitorSystem {
     if (a.id === 'chest') {
       if (!a.landed) {
         a.y += 55 * dt;
-        a.x += Math.sin(a.t * 0.8) * 20 * dt;
-        if (a.y >= SAND_Y + 18) { a.y = SAND_Y + 18; a.landed = true; a.landT = a.t; }
+        const p = a.spot ||= this.game.treasures.wideSpot(a.x, 75, SAND_Y + 18); // never under the buttons
+        a.up = p.up;
+        a.x = p.x + Math.sin(a.t * 0.8) * 25 * Math.min(1, Math.max(0, p.y - a.y) / 200);
+        if (a.y >= p.y) { a.y = p.y; a.landed = true; a.landT = a.t; }
       }
       if (a.opened) { a.open = Math.min(1, a.open + dt * 2); if (a.t - a.opened > 2.5) this.finish(); }
       else if (a.landed && a.t - a.landT > 90) this.finish();
@@ -383,7 +385,7 @@ function drawChest(ctx, a, t) {
   ctx.save();
   ctx.translate(a.x, a.y);
   ctx.scale(1.5, 1.5);
-  if (!a.landed) {
+  if (!a.landed || a.up) {
     // a cluster of bubbles carrying it down
     for (const [x, y, r] of [[-18, -78, 12], [4, -88, 15], [22, -74, 11]]) {
       ctx.fillStyle = 'rgba(230,250,255,0.55)';

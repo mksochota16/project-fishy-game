@@ -195,7 +195,8 @@ export class BreedingSystem {
     const partners = rep.ready;
     if (!partners.length) { this.noPartnerDialog(f, rep); return; }
     this.pairing = { fishId: f.id };
-    this.game.closePanels();
+    this.game.manager?.fold(); // the tank is needed now
+    this.game.closePanels(this.game.manager);
     this.game.setTool(null);
     this.banner.querySelector('.pb-text').textContent = `Choose a partner for ${f.name}: tap a glowing fish (${partners.length} ready). The numbers show what their babies may be like.`;
     const eaters = babyEaters(this.game.state, f);

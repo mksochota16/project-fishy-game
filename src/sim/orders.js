@@ -53,7 +53,7 @@ export function wantText(c) {
 /** Why this fish can't be handed over at all, or null. */
 export function notForSale(f, buddyId = null) {
   if (SPECIES_BY_ID[f.speciesId].noSell || !f.genes) return 'is family';
-  if (f.starred) return 'is starred';
+  if (f.starred) return 'is protected';
   if (f.id === buddyId) return 'is your best buddy';
   if (f.growth < 1) return 'is still growing';
   return f.illness || f.health < 70 ? 'is not well' : null;

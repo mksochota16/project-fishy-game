@@ -44,6 +44,7 @@ export const ICONS = {
     <circle cx="18" cy="20" r="4" fill="#ffd23f"/><circle cx="44" cy="19" r="3.4" fill="#f3ecff"/><path d="M30 14l3 4-3 4-3-4z" fill="#7fd4ff"/>
   </svg>`,
   chest: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="11" rx="2" fill="#b86b2e"/><path d="M3 12a9 6 0 0 1 18 0z" fill="#d98a3d"/><rect x="10" y="11" width="4" height="5" rx="1" fill="#ffd23f"/><circle cx="7" cy="6" r="2" fill="#ffd23f"/><circle cx="17" cy="5" r="1.6" fill="#fff"/></svg>`,
+  unlock: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 7.6-1.7" stroke="#b4c8d2" stroke-width="3" stroke-linecap="round" fill="none"/><rect x="5" y="10" width="14" height="11" rx="3" fill="#cfdfe7"/></svg>`,
   lock: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3" fill="#7aa3b8"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="#7aa3b8" stroke-width="2.6" fill="none"/><circle cx="12" cy="15" r="1.8" fill="#f7feff"/></svg>`,
   plus: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/></svg>`,
   flip: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18" stroke="currentColor" stroke-width="2" stroke-dasharray="2.5 2.5"/><path d="M9.5 6 3 18h6.5z" fill="currentColor"/><path d="M14.5 6 21 18h-6.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
