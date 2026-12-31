@@ -198,6 +198,18 @@ export function updateNeeds(f, dt, events, badHome = false, rest = false) {
   if (f.health <= 0) events?.emit('fish:died', f, badHome && f.hunger < 100 ? 'home' : 'hunger');
 }
 
+/** Away this long, a young fish grows AWAY_SHARE of what it has left; longer gives no more. */
+export const AWAY_FULL_MS = 4 * 3600e3;
+export const AWAY_SHARE = 0.5;
+/** Growth of one fish while the game was closed for `ms`: 'grew', 'juvenile' (it also reached that stage), or ''. Never makes an adult.
+ * `badHome`: it lives in a tank it can't stand, and has no extra time left. */
+export function growAway(f, ms, badHome = false) {
+  if (!(ms > 0) || f.growth >= 1 || f.health < 50 || badHome) return '';
+  const before = stageOf(f);
+  f.growth = Math.min(0.999, f.growth + (1 - f.growth) * AWAY_SHARE * Math.min(1, ms / AWAY_FULL_MS));
+  return stageOf(f) === before ? 'grew' : 'juvenile';
+}
+
 /** Apply a food item to a fish. */
 export function feed(f, nutrition) {
   f.hunger = Math.max(0, f.hunger - nutrition);

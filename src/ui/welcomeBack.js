@@ -9,6 +9,11 @@ import { allFish } from '../sim/tanks.js';
 
 export const WELCOME_MIN_MS = 10 * 60 * 1000; // shorter breaks just get a toast
 
+/** "3 young fish grew while you were away. 1 is now a juvenile." */
+export function grewText({ grew, juveniles }) {
+  return `${grew} young fish grew while you were away.${juveniles ? ` ${juveniles} ${juveniles === 1 ? 'is now a juvenile' : 'are now juveniles'}.` : ''}`;
+}
+
 export class WelcomeBack {
   constructor(game) {
     this.game = game;
@@ -33,6 +38,7 @@ export class WelcomeBack {
     const waiting = st.treasures.length;
     if (s.treasures > 0) add('chest', `Your fish left ${s.treasures} new treasure${s.treasures === 1 ? '' : 's'} on the sand.`);
     else if (waiting) add('chest', `${waiting} treasure${waiting === 1 ? ' is' : 's are'} still waiting on the sand.`);
+    if (s.grew > 0) add('sprout', grewText(s));
     if (s.rested > 0) add('heart', `${s.rested} fish ${s.rested === 1 ? 'is' : 'are'} rested and ready to breed again.`);
     const fish = allFish(st).length;
     add('sprout', fish

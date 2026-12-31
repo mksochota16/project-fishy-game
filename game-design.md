@@ -31,7 +31,8 @@
 
 ### Offline progression (changed from spec)
 - **Advances while the game is closed:** treasure production (with a cap) and breeding cooldowns. Both are worked out from saved timestamps compared with the current system time.
-- **Paused while the game is closed:** hunger, health, growth and egg development.
+- **Young fish grow a part** of what they have left (since v50, see below).
+- **Paused while the game is closed:** hunger, health and egg development.
 - A welcome-back summary shows what piled up while you were away.
 
 ### Economy
@@ -194,7 +195,7 @@ Every helper has tiers and an on/off switch. Helpers only act while the game is 
 - Every species has 3 **morphs** (base plus two named ones, e.g. "Sunset" and "Midnight").
 - **Shiny** becomes a separate flag that adds sparkle and a palette lift.
 - A baby gets one parent's morph (45% each) or mutates to a random morph (10%).
-- Shiny chance: 5% normally, 25% if a parent is shiny.
+- Shiny chance: 5% normally, 25% if one parent is shiny, 50% if both are (since v50).
 - Fishdex variants: 3 morphs × shiny = 6 per species.
 - Old saves: the `variant: 'shiny'` value becomes `morph: 0, shiny: true`.
 
@@ -611,3 +612,9 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **Given to a chosen fish** with Boost on the fish panel, even when it is full. Never dropped in the water, so the auto-feeder doesn't use them. One boost at a time (`fish.statBoost`); another food replaces it after a question.
 - **Babies keep a part:** if the boost runs when the eggs are laid, each boosted parent adds +5 to that stat in every baby, so +10 with the same food twice. It is written into the genes, so it raises the star value and is passed on. The limit of +30 stays. The parent's own genes, price and star value don't change.
 - **Pace:** with 8 babies per generation and food for both parents each time, generation 3 reaches about 89% (76% without) and the first perfect fish comes after about 7 generations.
+
+## Growing while away, Love krill and shiny pairs (December 2026, v50)
+- **Young fish grow while the game is closed** (`growAway` in `src/sim/fish.js`): half of what they have left after 4 hours, proportionally less for shorter breaks, never more. Each break counts anew, but no fish becomes an adult without play. All tanks count. Unwell fish and fish in a wrong tank without extra time don't grow. Age, hunger, health and eggs still wait.
+- **The background counts as away** (`SaveManager.visibility`): a locked phone or another app. Saves made in the background keep the time the page was hidden, so the break counts exactly once, also when the browser closes the page there. Imports and backups give no growth.
+- **Love krill:** if a parent ate it, each egg has a 50% chance of +5 in a random stat, for good. It adds up with stat foods, up to the limit of +30. The forecast leaves it out.
+- **Two shiny parents** have shiny babies in 50% of eggs, 75% if both are very happy. One shiny parent stays at 25%.

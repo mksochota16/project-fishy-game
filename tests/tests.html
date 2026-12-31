@@ -167,6 +167,9 @@ import { drawCustomer, drawLetterScene } from '../src/render/customerArt.js';
 import { groupRisks } from '../src/sim/company.js';
 import { tankOfFish, fishOfTank } from '../src/sim/tanks.js';
 import { Game } from '../src/game.js';
+import { growAway, BABY_END as BABY_UNTIL } from '../src/sim/fish.js';
+import { SaveManager as Saver, elapsedSince as sinceSave } from '../src/save/saveManager.js';
+import { grewText } from '../src/ui/welcomeBack.js';
 import { STAT_FOODS } from '../src/data/upgrades.js';
 import { boostOf, boostFor } from '../src/data/stats.js';
 import { giftText } from '../src/sim/breeding.js';
@@ -3249,6 +3252,69 @@ test('stat foods: the Boost button asks before replacing', async () => {
   st.foods = { plankton: 2, mussels: 1 }; p = openBoost(g, f); await press('Speed (2)'); assert(await p && boostOf(f).stat === 'speed', 'given');
   p = openBoost(g, f); await press('Stamina'); await press('Cancel'); assert(!await p && boostOf(f).stat === 'speed' && st.foods.mussels === 1, 'kept');
   p = openBoost(g, f); await press('Stamina'); await press('Replace'); assert(await p && boostOf(f).stat === 'stamina' && !st.foods.mussels, 'replaced');
+});
+
+const HOUR = 3600e3;
+/** The away part of the real game on a given state. */
+const awayGame = (st, said = []) => ({ state: st, toasts: { show: (t) => said.push(t) }, growWhileAway: Game.prototype.growWhileAway, cameBack: Game.prototype.cameBack, said });
+
+test('growing while away: half of the rest after 4 hours, never an adult', () => {
+  const at = (h, growth = 0, o = {}) => { const f = makeFish('stripe_dart', { growth, ...o }); f.health = o.health ?? 100; const r = growAway(f, h * HOUR, o.bad); return { g: f.growth, r }; };
+  for (const [h, g] of [[0, 0], [1, 0.125], [2, 0.25], [4, 0.5], [100, 0.5]]) near(at(h).g, g, 1e-9, `${h} h`);
+  near(at(4, 0.6).g, 0.8, 1e-9, 'half of what is left');
+  const f = makeFish('stripe_dart', { growth: 0 }); for (const g of [0.5, 0.75, 0.875]) { growAway(f, 9 * HOUR); near(f.growth, g, 1e-9, 'each break'); }
+  for (let i = 0; i < 200; i++) growAway(f, 9 * HOUR); assert(f.growth < 1, 'never an adult without play');
+  const two = makeFish('stripe_dart', { growth: 0 }); growAway(two, 2 * HOUR); growAway(two, 2 * HOUR); assert(two.growth <= 0.5, 'splitting a break never helps');
+  assert(at(4, 0.3, { health: 49 }).g === 0.3 && at(4, 0.3, { bad: true }).g === 0.3 && at(4, 1).g === 1 && at(-5, 0.3).g === 0.3 && at(NaN, 0.3).g === 0.3, 'unwell, wrong home, adult, clock back');
+  assert(at(4, 0).r === (0.5 >= BABY_UNTIL ? 'juvenile' : 'grew') && at(0.01, 0).r === 'grew' && at(4, 1).r === '', 'what happened');
+});
+
+test('growing while away: every tank, and nothing else changes', () => {
+  const st = newGameState(); st.tanks = [{ id: 't1', name: 'A' }, emptyTank(1)];
+  const picky = ALL_SPECIES.find((s) => s.needs?.maxFish), mk = (id, o) => Object.assign(makeFish(id, { growth: 0 }), { health: 100, hunger: 40 }, o);
+  const here = mk('stripe_dart'), there = mk('stripe_dart'); st.fish = [here]; st.tanks[1].fish = [there];
+  st.eggs = [{ progress: 0.3 }]; const before = JSON.stringify([here.hunger, here.health, here.ageSec, st.eggs]);
+  const r = awayGame(st).growWhileAway(4 * HOUR);
+  assert(here.growth === 0.5 && there.growth === 0.5 && r.grew === 2, JSON.stringify(r)); assert(JSON.stringify([here.hunger, here.health, here.ageSec, st.eggs]) === before, 'the rest waits');
+  if (picky) { // too many fish in the other tank
+    const p = mk(picky.id), lucky = mk(picky.id, { grace: 600 }); st.tanks[1].fish = [p, lucky, ...Array.from({ length: picky.needs.maxFish }, () => mk('stripe_dart', { growth: 1 }))];
+    awayGame(st).growWhileAway(4 * HOUR); assert(p.growth === 0 && lucky.growth === 0.5, `wrong home ${p.growth}, extra time ${lucky.growth}`);
+  }
+  const kid = makeFish('stripe_dart', { growth: 0.2 }); const s2 = newGameState(); s2.fish = [kid]; const back = parseImport(JSON.stringify(serialize(s2, Date.now() - 50 * HOUR))).state; assert(back.fish[0].growth === 0.2, 'an import gives nothing');
+  assert(grewText({ grew: 3, juveniles: 1 }) === '3 young fish grew while you were away. 1 is now a juvenile.' && grewText({ grew: 2, juveniles: 0 }) === '2 young fish grew while you were away.', 'words');
+});
+
+test('growing while away: the background counts exactly once', () => {
+  const run = () => { const st = newGameState(), saved = []; st.fish = [Object.assign(makeFish('stripe_dart', { growth: 0 }), { health: 100 })]; const g = awayGame(st); return { st, g, saved, m: new Saver(g, { save: (d) => saved.push(d) }), f: st.fish[0] }; };
+  const now = Date.now(), t0 = now - 4 * HOUR;
+  const a = run(); a.m.visibility(true, t0); a.m.visibility(true, t0 + HOUR); a.m.saveNow(); // hidden twice, saved again when the browser closes the page
+  assert(a.saved.every((d) => d.savedAt === t0), 'saves in the background keep the time'); assert(a.f.growth === 0, 'not yet');
+  // closed there and opened again: the start counts it, once
+  near(sinceSave(a.saved.at(-1).savedAt, now).ms, 4 * HOUR, 5, 'time away at the next start');
+  // or back without closing
+  a.m.visibility(false, now); assert(a.f.growth === 0.5 && a.g.said.length === 1, `${a.f.growth}`); assert(sinceSave(a.saved.at(-1).savedAt).ms < 5000, 'then the save is fresh');
+  a.m.visibility(false, now + HOUR); assert(a.f.growth === 0.5, 'not twice');
+  const b = run(); b.m.visibility(true, now - 5000); b.m.visibility(false, now); assert(b.f.growth > 0 && b.f.growth < 0.001 && !b.g.said.length, 'a short look away says nothing');
+  const c = run(); c.m.visibility(true, now + HOUR); c.m.visibility(false, now); assert(c.f.growth === 0, 'clock set back');
+  const d = run(); d.m.visibility(true, t0); d.m.asleep = true; d.m.visibility(false, now); assert(d.f.growth === 0, 'a tab that stepped aside');
+});
+
+test('love krill: half of the eggs get +5 in a random stat', () => {
+  const st = newGameState(), now = Date.now(), N = 6000, love = (f) => Object.assign(f, { loveUntil: now + 60000 }), sum = (T) => T.speed + T.agility + T.stamina;
+  const eggs = (a, b, at = now) => Array.from({ length: N }, () => { const o = rollBaby(st, a, b, at); return { krill: o.krill, T: traits(o) }; });
+  for (const [name, a, b] of [['one', starFish(0), love(starFish(0))], ['both', love(starFish(0)), love(starFish(0))]]) {
+    const E = eggs(a, b), hit = E.filter((e) => e.krill); near(hit.length / N, 0.5, 0.03, `${name}: share`);
+    near(mean(hit.map((e) => sum(e.T))), 5, 0.8, `${name}: +5`); near(mean(E.filter((e) => !e.krill).map((e) => sum(e.T))), 0, 0.8, `${name}: others`);
+    for (const id of STAT_GENES) near(mean(hit.map((e) => e.T[id])), 5 / 3, 0.5, `${name}: ${id}`);
+  }
+  const plus = eggs(boosted(love(starFish(0)), 'plankton'), starFish(0)); near(mean(plus.map((e) => e.T.speed)), 5 + 5 / 6, 0.5, 'on top of stat food');
+  const top = eggs(love(starFish(30)), starFish(30)); assert(top.every((e) => STAT_GENES.every((id) => e.T[id] <= 30)), 'limit');
+  assert(!eggs(love(starFish(0)), starFish(0), now + 120000).some((e) => e.krill) && !eggs(starFish(0), starFish(0)).some((e) => e.krill), 'over, or none');
+});
+
+test('shiny parents: 5%, 25% with one, 50% with both, 75% when very happy', () => {
+  const st = newGameState(), N = 6000, share = (x, y, happiness = 60) => { const a = starFish(0, 0, 0, { shiny: x, happiness }), b = starFish(0, 0, 0, { shiny: y, happiness }); a.shiny = x; b.shiny = y; let n = 0; for (let i = 0; i < N; i++) n += rollBaby(st, a, b).shiny; return n / N; };
+  near(share(false, false), 0.05, 0.015, 'none'); near(share(true, false), 0.25, 0.025, 'one'); near(share(false, true), 0.25, 0.025, 'the other'); near(share(true, true), 0.5, 0.03, 'both'); near(share(true, true, 95), 0.75, 0.03, 'very happy');
 });
 
 // ?part=1/3 runs every third test, so the suite can be split over several pages

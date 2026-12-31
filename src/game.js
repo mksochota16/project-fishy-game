@@ -3,7 +3,8 @@
  * routes input, and connects simulation events to UI feedback.
  */
 import { EnvArt } from './render/envArt.js';
-import { CompanySystem, wrongHome, holdGrace } from './sim/company.js';
+import { CompanySystem, wrongHome, ailing, holdGrace } from './sim/company.js';
+import { WELCOME_MIN_MS, grewText } from './ui/welcomeBack.js';
 import { Events } from './core/events.js';
 import { rand } from './core/rng.js';
 import { SAND_Y } from './render/background.js';
@@ -12,7 +13,7 @@ import { SPECIES_BY_ID } from './data/species.js';
 import { XP, TREASURES, fishCapacity, fishSaleValue } from './data/economy.js';
 import { createMotion, updateMotion, separate } from './sim/behaviour.js';
 import {
-  createFish, speciesOf, fishSize, drawSize, youthOf, updateNeeds, feed, wantsFood, distress, HUNGRY_AT,
+  createFish, speciesOf, fishSize, drawSize, youthOf, updateNeeds, feed, wantsFood, growAway, distress, HUNGRY_AT,
   STAGE_LABEL,
 } from './sim/fish.js';
 import { ROT_DIRT } from './sim/food.js';
@@ -237,15 +238,36 @@ export class Game {
 
   /**
    * Real time that passed while the game was closed. Only wall-clock systems
-   * advance offline (treasures, breeding cooldowns); hunger, health, growth and
-   * eggs stay paused by design. Returns a summary for the welcome-back message.
+   * advance offline (treasures, breeding cooldowns), and young fish grow a part
+   * of what they have left; hunger, health and eggs stay paused by design. Returns a summary for the welcome-back message.
    */
   applyTimeAway(ms) {
     this.awayMs = ms;
     const treasures = catchUpTreasures(this.state);
-    const summary = { ms, treasures };
+    const summary = { ms, treasures, ...this.growWhileAway(ms) };
     this.events.emit('time:away', summary);
     return summary;
+  }
+
+  /** Young fish in every tank grow a little while nobody plays. Returns how many grew, and how many became juveniles. */
+  growWhileAway(ms) {
+    const st = this.state, out = { grew: 0, juveniles: 0 };
+    for (let i = 0; i < Math.max(1, st.tanks?.length || 0); i++) {
+      const view = tankView(st, i);
+      for (const f of view.fish || []) {
+        const r = growAway(f, ms, f.growth < 1 && !!ailing(f, view));
+        if (r) out.grew++;
+        if (r === 'juvenile') out.juveniles++;
+      }
+    }
+    return out;
+  }
+
+  /** The page is visible again after `ms` in the background (locked phone, another app). */
+  cameBack(ms) {
+    if (!this.state) return;
+    const r = this.growWhileAway(ms);
+    if (r.grew && ms >= WELCOME_MIN_MS) this.toasts.show(grewText(r), { icon: 'sprout', tone: 'good' });
   }
 
   invalidateDecor() { this._decorSorted = null; }

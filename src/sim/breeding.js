@@ -17,6 +17,7 @@ import { rand, randInt, chance } from '../core/rng.js';
 import { TAU } from '../core/util.js';
 import { SAND_Y } from '../render/background.js';
 import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
+import { BOOST_GIFT } from '../data/upgrades.js';
 import { fishCapacity } from '../data/economy.js';
 import { paletteFor } from '../render/fishArt.js';
 import { speciesStats, STAT_NAMES, boostGift } from '../data/stats.js';
@@ -30,7 +31,10 @@ import { choiceDialog } from '../ui/dialogs.js';
 export const BREED_MIN_HEALTH = 80;
 export const BREED_MAX_HUNGER = 50;
 export const SHINY_CHANCE = 0.05;
-export const SHINY_CHANCE_SHINY_PARENT = 0.25;
+export const SHINY_CHANCE_SHINY_PARENT = 0.25; // one parent is shiny
+export const SHINY_CHANCE_BOTH = 0.5;
+/** Love krill: how often an egg also gets a better stat. */
+export const KRILL_STAT_CHANCE = 0.5;
 
 export const XP_BREED = 15;
 export const XP_HATCH = 5;
@@ -121,9 +125,12 @@ export function rollOffspring(state, a, b, now = Date.now(), boost = 0) {
     const extra = r.species.rarity === 'mythic' ? boost / 3 : boost;
     if (chance((base + extra) * happyBoost)) { speciesId = r.species.id; special = true; break; }
   }
-  const shinyParent = a.shiny || b.shiny;
-  const pShiny = (shinyParent ? SHINY_CHANCE_SHINY_PARENT : SHINY_CHANCE) * happyBoost + boost * 0.5;
-  return { speciesId, morph: inheritMorph(a, b, speciesId), shiny: chance(pShiny), special, genes: hasGenes(speciesId) ? inherit(a, b, Math.random, [boostGift(a, now), boostGift(b, now)]) : null };
+  const gifts = [boostGift(a, now), boostGift(b, now)];
+  const ate = (a.loveUntil || 0) > now ? 0 : (b.loveUntil || 0) > now ? 1 : -1; // whose copy the krill improves
+  const krill = ate >= 0 && hasGenes(speciesId) && chance(KRILL_STAT_CHANCE);
+  if (krill) { const id = STAT_GENES[randInt(0, STAT_GENES.length - 1)]; gifts[ate] = { ...gifts[ate], [id]: (gifts[ate]?.[id] || 0) + BOOST_GIFT }; }
+  const pShiny = (a.shiny && b.shiny ? SHINY_CHANCE_BOTH : a.shiny || b.shiny ? SHINY_CHANCE_SHINY_PARENT : SHINY_CHANCE) * happyBoost + boost * 0.5;
+  return { speciesId, morph: inheritMorph(a, b, speciesId), shiny: chance(pShiny), special, krill, genes: hasGenes(speciesId) ? inherit(a, b, Math.random, gifts) : null };
 }
 
 export const MORPH_MUTATION = 0.1;
@@ -289,9 +296,11 @@ export class BreedingSystem {
     const worldW = game.renderer.worldW;
     const baseX = Math.min(worldW - 80, Math.max(80, c.meet.x));
     const potion = (st.colorPotion || 0) > 0;
+    let stronger = 0; // eggs with a better stat from love krill
     for (let i = 0; i < n; i++) {
       const child = rollOffspring(st, a, b, now, boost);
       const csp = SPECIES_BY_ID[child.speciesId];
+      if (child.krill) stronger++;
       if (potion && !csp.breedingOnly) {
         const parentMorphs = [a.morph || 0, b.morph || 0];
         const fresh = [0, 1, 2].filter((m) => !parentMorphs.includes(m));
@@ -329,7 +338,7 @@ export class BreedingSystem {
     st.stats.bred++;
     game.xp(XP_BREED);
     const gift = giftText(a, b, now);
-    game.toasts.show(`${a.name} and ${b.name} laid ${n} egg${n === 1 ? '' : 's'}!${gift && ` The special food gives every baby ${gift}.`}`, { icon: 'heart', tone: 'good', topic: 'eggs' });
+    game.toasts.show(`${a.name} and ${b.name} laid ${n} egg${n === 1 ? '' : 's'}!${gift && ` The special food gives every baby ${gift}.`}${stronger ? ` Love krill made ${stronger} of them stronger.` : ''}`, { icon: 'heart', tone: 'good', topic: 'eggs' });
     game.events.emit('fish:bred', a, b, n);
     game.events.emit('save:request');
   }

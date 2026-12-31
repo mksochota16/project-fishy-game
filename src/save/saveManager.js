@@ -23,23 +23,37 @@ export class SaveManager {
     this.asleep = false;
     this.readOnly = false; // set by ?fresh so a test session never overwrites the real save
     this.debounce = null;
+    this.hiddenAt = 0;     // since when the page is in the background; saves keep this time, so it counts as away
     this.tabId = Math.random().toString(36).slice(2);
   }
 
   start() {
-    setInterval(() => this.saveNow(), AUTOSAVE_MS);
+    if (document.hidden) this.hiddenAt = Date.now();
+    setInterval(() => { if (!this.hiddenAt) this.saveNow(); }, AUTOSAVE_MS); // nothing changes in the background
     this.game.events.on('save:request', () => {
       clearTimeout(this.debounce);
       this.debounce = setTimeout(() => this.saveNow(), DEBOUNCE_MS);
     });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveNow(); });
+    document.addEventListener('visibilitychange', () => this.visibility(document.hidden));
     window.addEventListener('pagehide', () => this.saveNow());
     window.addEventListener('beforeunload', () => this.saveNow());
   }
 
+  /** Background and back: the time in between counts as away, exactly once. */
+  visibility(hidden, now = Date.now()) {
+    if (hidden) {
+      this.hiddenAt ||= now;
+    } else {
+      const ms = this.hiddenAt ? now - this.hiddenAt : 0;
+      this.hiddenAt = 0;
+      if (ms > 0 && !this.asleep) this.game.cameBack?.(ms);
+    }
+    return this.saveNow();
+  }
+
   saveNow() {
     if (this.asleep || this.readOnly || !this.game.state) return Promise.resolve();
-    const data = serialize(this.game.state, Date.now());
+    const data = serialize(this.game.state, this.hiddenAt || Date.now());
     this.game.state.savedAt = data.savedAt;
     return this.store.save(data);
   }
