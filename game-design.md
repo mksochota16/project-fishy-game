@@ -618,3 +618,6 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **The background counts as away** (`SaveManager.visibility`): a locked phone or another app. Saves made in the background keep the time the page was hidden, so the break counts exactly once, also when the browser closes the page there. Imports and backups give no growth.
 - **Love krill:** if a parent ate it, each egg has a 50% chance of +5 in a random stat, for good. It adds up with stat foods, up to the limit of +30. The forecast leaves it out.
 - **Two shiny parents** have shiny babies in 50% of eggs, 75% if both are very happy. One shiny parent stays at 25%.
+
+## Love krill for both parents (December 2026, v51)
+- The effect doubles when both parents ate it (`krillParents` in `src/sim/breeding.js`): every egg gets +5 in a random stat (50% with one parent), and the added chances are +20 points for legendary (was 10), +6.7 for mythic (3.3) and +10 for shiny (5). The shorter rest stays per parent.

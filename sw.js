@@ -9,7 +9,7 @@
  * Bump VERSION (and APP_VERSION in src/version.js) on every release: the page
  * notices the new worker and reloads itself at a quiet moment.
  */
-const VERSION = 'fishy-lagoon-v50';
+const VERSION = 'fishy-lagoon-v51';
 const NETWORK_WAIT_MS = 2500;
 const SHELL = ['./', './index.html', './styles.css', './src/main.js', './manifest.webmanifest', './icons/icon-192.png'];
 

@@ -33,8 +33,11 @@ export const BREED_MAX_HUNGER = 50;
 export const SHINY_CHANCE = 0.05;
 export const SHINY_CHANCE_SHINY_PARENT = 0.25; // one parent is shiny
 export const SHINY_CHANCE_BOTH = 0.5;
-/** Love krill: how often an egg also gets a better stat. */
+/** Love krill, for each parent that ate it: how often an egg also gets a better stat, and the better odds of rare babies. */
 export const KRILL_STAT_CHANCE = 0.5;
+export const KRILL_RARE = 0.1;
+/** Which parents (0, 1) have love krill at work. */
+export const krillParents = (a, b, now = Date.now()) => [a, b].flatMap((f, i) => ((f.loveUntil || 0) > now ? [i] : []));
 
 export const XP_BREED = 15;
 export const XP_HATCH = 5;
@@ -126,9 +129,8 @@ export function rollOffspring(state, a, b, now = Date.now(), boost = 0) {
     if (chance((base + extra) * happyBoost)) { speciesId = r.species.id; special = true; break; }
   }
   const gifts = [boostGift(a, now), boostGift(b, now)];
-  const ate = (a.loveUntil || 0) > now ? 0 : (b.loveUntil || 0) > now ? 1 : -1; // whose copy the krill improves
-  const krill = ate >= 0 && hasGenes(speciesId) && chance(KRILL_STAT_CHANCE);
-  if (krill) { const id = STAT_GENES[randInt(0, STAT_GENES.length - 1)]; gifts[ate] = { ...gifts[ate], [id]: (gifts[ate]?.[id] || 0) + BOOST_GIFT }; }
+  const eaters = krillParents(a, b, now), krill = hasGenes(speciesId) && chance(KRILL_STAT_CHANCE * eaters.length);
+  if (krill) { const ate = eaters[randInt(0, eaters.length - 1)], id = STAT_GENES[randInt(0, STAT_GENES.length - 1)]; gifts[ate] = { ...gifts[ate], [id]: (gifts[ate]?.[id] || 0) + BOOST_GIFT }; }
   const pShiny = (a.shiny && b.shiny ? SHINY_CHANCE_BOTH : a.shiny || b.shiny ? SHINY_CHANCE_SHINY_PARENT : SHINY_CHANCE) * happyBoost + boost * 0.5;
   return { speciesId, morph: inheritMorph(a, b, speciesId), shiny: chance(pShiny), special, krill, genes: hasGenes(speciesId) ? inherit(a, b, Math.random, gifts) : null };
 }
@@ -292,7 +294,7 @@ export class BreedingSystem {
     const game = this.game, st = game.state, now = Date.now();
     const sp = SPECIES_BY_ID[a.speciesId];
     const n = randInt(sp.eggs[0], sp.eggs[1]) + (veryHappyPair(a, b) ? 1 : 0);
-    const boost = ((a.loveUntil || 0) > now || (b.loveUntil || 0) > now) ? 0.1 : 0;
+    const boost = KRILL_RARE * krillParents(a, b, now).length;
     const worldW = game.renderer.worldW;
     const baseX = Math.min(worldW - 80, Math.max(80, c.meet.x));
     const potion = (st.colorPotion || 0) > 0;
