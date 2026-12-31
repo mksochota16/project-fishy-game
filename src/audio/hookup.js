@@ -15,11 +15,11 @@ export function hookUpSound(game, sound) {
   ev.on('food:dropped', play('plop'));
   ev.on('fish:ate', play('eat'));
   ev.on('fish:boosted', play('eat'));
-  ev.on('treasure:collected', (t) => sound.play(t.kind === 'coin' ? 'coin' : t.kind === 'pearl' ? 'pearl' : 'item'));
+  ev.on('treasure:collected', (t, quiet) => quiet || sound.play(t.kind === 'coin' ? 'coin' : t.kind === 'pearl' ? 'pearl' : 'item'));
   ev.on('fish:bought', () => { sound.play('buy'); setTimeout(() => sound.play('splash'), 250); });
   for (const e of ['decor:bought', 'upgrade:bought', 'theme:bought', 'food:bought']) ev.on(e, play('buy'));
   ev.on('fish:sold', play('coin'));
-  ev.on('item:sold', play('coin'));
+  ev.on('item:sold', (kind, n, coins, quiet) => quiet || sound.play('coin'));
   ev.on('order:done', play('goal'));
   ev.on('level:up', play('levelup'));
   ev.on('egg:hatched', play('hatch'));

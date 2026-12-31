@@ -59,32 +59,36 @@ export function giftTreasure(state, kind, value, xf, y = 40) {
 const countFor = (state, fishId) => state.treasures.reduce((n, t) => n + (t.fishId === fishId ? 1 : 0), 0);
 
 /**
- * Catch up on drops that happened while the game was closed. Uses each fish's
- * saved nextTreasureAt, so the result depends only on real elapsed time.
- * Returns the number of treasures added.
+ * Catch up on drops that happened while nobody watched this tank. Uses each
+ * fish's saved nextTreasureAt, so the result depends only on real elapsed time.
+ * `baskets`: how often a crab makes room when the sand is full, by giving half of
+ * what lies there to `collect`. What fits on the sand stays for the player. `only`: just this fish. Returns the number of treasures dropped.
  */
-export function catchUpTreasures(state, now = Date.now()) {
-  let added = 0;
-  const home = homeFactor(state);
-  for (const f of state.fish) {
-    const sp = SPECIES_BY_ID[f.speciesId];
-    const iv = intervalMs(sp, f, home);
+export function catchUpTreasures(state, now = Date.now(), { baskets = 0, collect = null, only = null } = {}) {
+  let added = 0, left = collect ? baskets : 0;
+  const home = homeFactor(state), capT = treasureCapTotal(state), crew = [];
+  for (const f of only ? [only] : state.fish) {
+    const sp = SPECIES_BY_ID[f.speciesId], iv = intervalMs(sp, f, home);
     if (!f.nextTreasureAt || f.nextTreasureAt - now > iv * 2) f.nextTreasureAt = now + iv * rand(0.5, 1); // unset or clock went back
     if (!canProduce(f, state)) continue;
-    let mine = countFor(state, f.id);
     const twice = doubleTreasure(f, state) ? 2 : 1;
-    const capF = treasureCapFish(sp) * twice, capT = treasureCapTotal(state), n = (sp.treasure.count || 1) * twice;
-    while (f.nextTreasureAt <= now && mine < capF && state.treasures.length < capT) {
-      const xf = rand(0.05, 0.95);
-      for (let k = 0; k < n && state.treasures.length < capT; k++) {
-        state.treasures.push(makeTreasure(f, sp, Math.min(0.97, Math.max(0.03, xf + (k - (n - 1) / 2) * 0.025)), 0, true));
-        mine++;
-        added++;
-      }
-      f.nextTreasureAt += iv * rand(0.85, 1.15);
-    }
-    if (f.nextTreasureAt <= now) f.nextTreasureAt = now + iv * rand(0.3, 1); // caps reached: skip the rest
+    crew.push({ f, sp, iv, capF: treasureCapFish(sp) * twice, n: (sp.treasure.count || 1) * twice, mine: countFor(state, f.id) });
   }
+  const sweep = () => { left--; collect(state.treasures.splice(0, Math.ceil(state.treasures.length / 2))); for (const c of crew) c.mine = countFor(state, c.f.id); };
+  for (;;) {
+    // the next drop in time, of a fish that may still drop
+    const due = crew.filter((c) => c.f.nextTreasureAt <= now), ready = state.treasures.length < capT ? due.filter((c) => c.mine < c.capF) : [];
+    if (!due.length) break;
+    if (!ready.length) { if (left > 0 && state.treasures.length) { sweep(); continue; } break; }
+    const c = ready.reduce((p, q) => (q.f.nextTreasureAt < p.f.nextTreasureAt ? q : p)), xf = rand(0.05, 0.95);
+    for (let k = 0; k < c.n && state.treasures.length < capT; k++) {
+      state.treasures.push(makeTreasure(c.f, c.sp, Math.min(0.97, Math.max(0.03, xf + (k - (c.n - 1) / 2) * 0.025)), 0, true));
+      c.mine++;
+      added++;
+    }
+    c.f.nextTreasureAt += c.iv * rand(0.85, 1.15);
+  }
+  for (const { f, iv } of crew) if (f.nextTreasureAt <= now) f.nextTreasureAt = now + iv * rand(0.3, 1); // caps reached: skip the rest
   return added;
 }
 
@@ -278,13 +282,20 @@ export class TreasureSystem {
     const worldW = this.game.renderer.worldW;
     const x = t.xf * worldW;
     this.flyers.push({ kind: t.kind, x0: x, y0: t.y, x1: target.x, y1: target.y, t: 0 });
+    const label = this.book(t);
+    this.floaters.push({ text: label, x, y: t.y - 24, t: 0, kind: t.kind });
+  }
+
+  /** Put a treasure in the wallet or the bag; returns its label. `quiet`: nobody watched, so no sound. */
+  book(t, quiet = false) {
+    const state = this.state;
     let label;
     if (t.kind === 'coin') { state.player.coins += t.value; state.stats.earned += t.value; label = `+${t.value}`; }
     else if (t.kind === 'pearl') { state.player.pearls += t.value; label = `+${t.value}`; }
     else { state.inventory[t.kind] = (state.inventory[t.kind] || 0) + 1; label = '+1'; }
-    this.floaters.push({ text: label, x, y: t.y - 24, t: 0, kind: t.kind });
     state.stats.collected++;
-    this.game.events.emit('treasure:collected', t);
+    this.game.events.emit('treasure:collected', t, quiet);
+    return label;
   }
 
   draw(ctx, time) {

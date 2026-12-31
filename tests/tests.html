@@ -174,6 +174,8 @@ import { STAT_FOODS } from '../src/data/upgrades.js';
 import { boostOf, boostFor } from '../src/data/stats.js';
 import { giftText, krillParents } from '../src/sim/breeding.js';
 import { petWait } from '../src/sim/wellbeing.js';
+import { ICONS } from '../src/ui/icons.js';
+import { workAway, awayLines } from '../src/sim/helpersAway.js';
 import { openBoost } from '../src/ui/boostDialog.js';
 import { CONTESTS as CONTEST_LIST } from '../src/sim/contests.js';
 
@@ -3256,7 +3258,7 @@ test('stat foods: the Boost button asks before replacing', async () => {
 
 const HOUR = 3600e3;
 /** The away part of the real game on a given state. */
-const awayGame = (st, said = []) => ({ state: st, toasts: { show: (t) => said.push(t) }, growWhileAway: Game.prototype.growWhileAway, cameBack: Game.prototype.cameBack, said });
+const awayGame = (st, said = []) => ({ state: st, toasts: { show: (t) => said.push(t) }, growWhileAway: Game.prototype.growWhileAway, cameBack: Game.prototype.cameBack, tellAway: Game.prototype.tellAway, events: { emit() {} }, said });
 
 test('growing while away: half of the rest after 4 hours, never an adult', () => {
   const at = (h, growth = 0, o = {}) => { const f = makeFish('stripe_dart', { growth, ...o }); f.health = o.health ?? 100; const r = growAway(f, h * HOUR, o.bad); return { g: f.growth, r }; };
@@ -3316,6 +3318,96 @@ test('love krill: half of the eggs get +5 in a random stat, all of them if both 
 test('shiny parents: 5%, 25% with one, 50% with both, 75% when very happy', () => {
   const st = newGameState(), N = 6000, share = (x, y, happiness = 60) => { const a = starFish(0, 0, 0, { shiny: x, happiness }), b = starFish(0, 0, 0, { shiny: y, happiness }); a.shiny = x; b.shiny = y; let n = 0; for (let i = 0; i < N; i++) n += rollBaby(st, a, b).shiny; return n / N; };
   near(share(false, false), 0.05, 0.015, 'none'); near(share(true, false), 0.25, 0.025, 'one'); near(share(false, true), 0.25, 0.025, 'the other'); near(share(true, true), 0.5, 0.03, 'both'); near(share(true, true, 95), 0.75, 0.03, 'very happy');
+});
+
+// ---------- helpers while away ----------
+/** The real systems without a screen: a game that can switch tanks and be away. */
+function awayTank(n, helpers = {}, species = 'stripe_dart') {
+  const st = newGameState(), said = [], heard = [];
+  const crew = (k) => Array.from({ length: k }, (_, i) => { const f = makeFish(species, { growth: 1, health: 100, hunger: 10, fun: 90, friendship: 0 }); f.sex = i % 2 ? 'm' : 'f'; f.m = { x: 200 + i * 60, y: 300, size: 1, facing: 1 }; return f; });
+  st.fish = crew(n);
+  const hire = (h) => Object.fromEntries(Object.entries(h).map(([id, v]) => [id, typeof v === 'number' ? { tier: v, on: true, opts: {} } : { on: true, opts: {}, ...v }]));
+  st.helpers = hire(helpers);
+  const g = Object.assign(fakeGame(st), { events: new Events(), drawBehindFish: [], drawAboveFish: [], drawOnGlass: [], panel: { fish: null, extraRows: [] }, dying: [], closePanels() {}, particles: { spawnBubble() {} }, said });
+  g.toasts = { show: (t, o = {}) => said.push({ t, kind: o.kind || 'news' }), clear() {} };
+  for (const k of ['sellItem', 'switchTank', 'cannotSwitchTank', 'settle', 'applyTimeAway', 'growWhileAway', 'cameBack', 'tellAway']) g[k] = Game.prototype[k];
+  g.wellbeing = new WellbeingSystem(g); new HelperSystem(g); new Hospital(g); g.treasures = new Treasures(g); g.breeding = new BreedingSystem(g);
+  g.events.on('treasure:collected', (t, quiet) => heard.push(quiet));
+  const due = (list, ms, now = Date.now()) => list.forEach((f) => { f.nextTreasureAt = now - ms; });
+  const away = (ms) => { due(st.fish, ms); return workAway(g, ms); };
+  return { g, st, said, heard, crew, hire, due, away };
+}
+const DAY = 24 * HOUR;
+
+test('away crab: half a sand, 1 or 1.5 by tier, and the sand is full again', () => {
+  for (const tier of [0, 1, 2, 3]) {
+    const c = awayTank(8, tier ? { crab: tier } : {}), coins = c.st.player.coins, r = c.away(DAY), cap = treasureCapTotal(c.st);
+    assert(r.crab === cap / 2 * tier && c.st.treasures.length === cap && r.treasures === cap, `tier ${tier}: ${r.crab} collected, ${c.st.treasures.length} left`);
+    assert(c.st.player.coins - coins === r.coins && c.st.stats.collected === r.crab && c.heard.every((q) => q === true), 'booked exactly, silently');
+    assert(c.st.fish.every((f) => f.nextTreasureAt > Date.now()), 'timers in the future');
+    if (!tier) assert(new Set(c.st.treasures.map((t) => t.fishId)).size === 8, 'every fish gets its turn');
+  }
+  const s = awayTank(2, { crab: 1 }), r = s.away(9 * 60000); assert(!r.crab && s.st.treasures.length > 0 && r.treasures === s.st.treasures.length, 'a short break: all of it waits on the sand');
+  const off = awayTank(4, { crab: { tier: 3, on: false } }); assert(!off.away(DAY).crab, 'off');
+  const xp = [], x = awayTank(1); x.g.xp = (n) => xp.push(n); const on = {}; Game.prototype.bindEvents.call(Object.assign(x.g, { events: { on: (e, f) => { (on[e] ||= []).push(f); }, emit() {} } })); on['treasure:collected'].forEach((f) => { f({ kind: 'coin' }, true); f({ kind: 'coin' }); }); assert(xp.length === 1, 'XP only for what is collected while you watch');
+  const old = awayTank(4, { crab: 1 }); gift(old.st, 'pearl', 1, 0.5); const pearls = old.st.player.pearls; assert(old.away(DAY).pearls === 1 && old.st.player.pearls === pearls + 1, 'what lay there longest goes first');
+});
+
+test('away sorter: sells only the ticked kinds the crab collected', () => {
+  const sp = SPECIES.find((x) => x.treasure.kind === 'shell' && !x.needs && !x.harms), run = (on) => { const c = awayTank(6, { crab: 1, sorter: { tier: 1, opts: { shell: on, glowstone: false, gem: false, goldNugget: false } } }, sp.id); c.st.inventory.shell = 5; const coins = c.st.player.coins, r = c.away(DAY); return { c, r, got: c.st.player.coins - coins }; };
+  const y = run(true); assert(y.r.sorted > 0 && y.c.st.inventory.shell === 5 && y.got === y.r.sortedCoins + y.r.coins && y.r.sortedCoins === y.r.sorted * 7, `sold ${y.r.sorted}, kept ${y.c.st.inventory.shell}`);
+  const n = run(false); assert(!n.r.sorted && n.c.st.inventory.shell > 5, 'not ticked');
+});
+
+test('away starfish: one hour at most, 90 seconds per fish, lowest friendship first; Bella pays 10 times', () => {
+  const one = awayTank(1, { starfish: 1 }), petted = []; one.g.events.on('fish:petted', (f, by) => petted.push(by)); let r = one.away(DAY);
+  assert(r.pets === 40 && one.st.fish[0].friendship === 120 && one.st.stats.petted === 40 && petted.every((b) => b === 'starfish'), `${r.pets} pets, ${one.st.fish[0].friendship}`);
+  for (const [tier, want] of [[1, 180], [2, 360]]) { const c = awayTank(12, { starfish: tier }); assert(c.away(DAY).pets === want, `tier ${tier}`); const F = c.st.fish.map((f) => f.friendship); assert(Math.max(...F) - Math.min(...F) <= 3, 'shared evenly'); }
+  assert(awayTank(12, { starfish: 1 }).away(10 * 60000).pets === 30, '10 minutes'); assert(!awayTank(3, { starfish: { tier: 2, on: false } }).away(DAY).pets, 'off');
+  const b = awayTank(1, { starfish: 2 }, 'bella'), coins = b.st.player.coins; r = b.away(DAY); assert(r.pets === 40 && r.bella === 1000 && b.st.player.coins === coins + 1000 + r.coins, `Bella ${r.bella}`);
+});
+
+test('away shrimp and bubbles: fun up to their usual limits', () => {
+  const s = awayTank(3, { shrimp: 1 }), upTo = s.g.helpers.tierDef('shrimp').upTo; s.st.fish.forEach((f) => { f.fun = 20; }); s.away(DAY); assert(s.st.fish.every((f) => f.fun >= upTo && f.fun < upTo + 8), `${s.st.fish.map((f) => f.fun)}`);
+  const b = awayTank(2, { bubbler: 1 }); b.st.fish.forEach((f) => { f.fun = 20; }); assert(b.away(DAY).played && b.st.fish.every((f) => f.fun > 20 && f.fun <= 100), 'bubbles');
+  const none = awayTank(2); none.st.fish.forEach((f) => { f.fun = 20; }); assert(!none.away(DAY).played && none.st.fish[0].fun === 20, 'nobody there');
+});
+
+test('away octopus: one couple at most, and it keeps to its options', () => {
+  const mk = (opts, n = 6) => { const c = awayTank(n, { octopus: { tier: 1, opts } }); c.st.fish.forEach((f) => { f.happiness = 90; }); return c; };
+  const c = mk({ starred: false, room: false }), r = c.away(DAY); assert(r.couple && c.st.eggs.length > 0 && new Set(c.st.eggs.map((e) => e.parents.join())).size === 1, `one nest: ${c.st.eggs.length} eggs`);
+  assert(c.st.eggs.every((e) => e.progress <= 0.05) && c.st.fish.filter((f) => f.breedReadyAt > Date.now()).length === 2, 'eggs wait, two fish rest');
+  assert(!mk({ starred: true, room: false }).away(DAY).couple, 'only protected fish'); const p = mk({ starred: true, room: false }); p.st.fish[2].starred = p.st.fish[3].starred = true; assert(p.away(DAY).couple.join() === [p.st.fish[2].name, p.st.fish[3].name].join(), 'the protected pair');
+  assert(!mk({ starred: false, room: true }, 8).away(DAY).couple, 'keeps 2 spaces free'); assert(mk({ starred: false, room: false }, 8).away(DAY).couple, 'or not');
+});
+
+test('away nurse, feeder and snails see to what was wrong when you left', () => {
+  const c = awayTank(3, { nurse: 1, feeder: 1, snail: 1 }), [a, b, d] = c.st.fish; a.illness = { id: 'spots', since: 0 }; b.illness = { id: 'spots', since: 0 }; d.hunger = 80; c.st.medicine = 1; c.st.cleanliness = 40;
+  const r = c.away(DAY); assert(r.cured === 1 && !a.illness && b.illness && c.st.medicine === 0, 'only while there is medicine'); assert(r.fed === 1 && d.hunger < 20 && b.hunger === 10, 'fed'); assert(r.cleaned && c.st.cleanliness === 100, `clean ${c.st.cleanliness}`);
+  const n = awayTank(1); Object.assign(n.st, { medicine: 3, cleanliness: 40 }); n.st.fish[0].illness = { id: 'spots', since: 0 }; n.st.fish[0].hunger = 80; n.away(DAY); assert(n.st.medicine === 3 && n.st.cleanliness === 40 && n.st.fish[0].hunger === 80, 'without helpers all waits');
+});
+
+test('away: every tank has its own break and helpers, and each break counts once', () => {
+  const c = awayTank(2, { starfish: 1 }), { g, st } = c, now = Date.now(), two = emptyTank(1), other = c.crew(2);
+  Object.assign(two, { fish: other, helpers: c.hire({ crab: 1 }), leftAt: now - DAY }); st.tanks = [emptyTank(0), two]; st.activeTank = 0; c.due(other, DAY); c.due(st.fish, -HOUR);
+  const first = st.fish; g.applyTimeAway(HOUR); assert(first[0].friendship === 120 && other[0].friendship === 0 && !st.stats.crabbed, 'closed: only the tank on screen');
+  c.said.length = 0; assert(g.switchTank(1), 'switch'); const got = st.stats.crabbed; assert(got > 0 && other[0].friendship === 0, `crab of tank 2: ${got}`);
+  const news = c.said.filter((s) => s.kind === 'news'); assert(news.length === 1 && news[0].t.includes('hermit crab'), JSON.stringify(c.said));
+  g.switchTank(0); g.switchTank(1); assert(st.stats.crabbed === got && first[0].friendship === 120, 'to and fro gives nothing more');
+  g.cameBack(30000); assert(st.stats.crabbed === got, 'under a minute nothing'); c.due(other, DAY); g.cameBack(HOUR); assert(st.stats.crabbed > got && first[0].friendship === 120, 'a locked phone counts for the tank on screen');
+  st.tanks[0].leftAt = Date.now() + DAY; const f0 = first[0].friendship; g.switchTank(0); assert(first[0].friendship === f0, 'clock set back');
+});
+
+test('away: moving a fish leaves the crab its work; an import starts all breaks at zero', () => {
+  const c = awayTank(1), { g, st } = c, two = emptyTank(1), other = c.crew(3); Object.assign(two, { fish: other, helpers: c.hire({ crab: 2 }), leftAt: Date.now() - DAY }); st.tanks = [emptyTank(0), two]; st.activeTank = 0; c.due(other, DAY);
+  g.settle(other[0]); assert(two.treasures.every((t) => t.fishId === other[0].id) && two.treasures.length && other[1].nextTreasureAt < Date.now(), 'only the fish that leaves'); g.switchTank(1); assert(st.stats.crabbed > 0, 'the crab still did its work');
+  const s2 = newGameState(); s2.tanks = [emptyTank(0), { ...emptyTank(1), leftAt: 5 }]; Game.prototype.loadState.call(Object.assign(g, { food: { items: [] } }), s2, { fresh: true }); assert(s2.tanks.every((t) => Date.now() - t.leftAt < 5000), 'fresh');
+});
+
+test('away: the report in words', () => {
+  const r = { crab: 96, coins: 210, pearls: 1, items: 3, sorted: 2, sortedCoins: 14, pets: 90, bella: 1000, played: true, couple: ['Ann', 'Bo'], cured: 1, fed: 2, cleaned: true }, T = awayLines(r).map((l) => l.text);
+  assert(T[0] === 'The hermit crab collected 96 treasures: 210 coins, 1 pearl and 3 items.' && T[2] === 'The starfish petted your fish 90 times. Bella gave 1000 coins.' && T.length === 8, T.join('|'));
+  assert(awayLines(r, { brief: true }).length === 6 && !awayLines({}).length, 'brief'); assert(awayLines(r).every((l) => ICONS[l.icon]), 'icons');
 });
 
 // ?part=1/3 runs every third test, so the suite can be split over several pages

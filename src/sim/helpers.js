@@ -1,6 +1,7 @@
 /**
  * Helper system: creatures, machines and gadgets bought in Shop → Helpers.
- * Everything here acts only while the game is open (like the rest of care).
+ * Everything here acts in the tank on screen; helpersAway.js works out what they
+ * did in a tank nobody watched.
  *
  * Helpers belong to one tank: state.helpers is that of the tank on screen.
  * state.helpers[id] = { tier: 1|2, on: bool, opts: { … } } (the snail also has count: 1–3)
@@ -47,7 +48,7 @@ export class HelperSystem {
     this.rings = [];
     this.sparkles = [];
     game.events.on('state:loaded', () => this.settleIn());
-    game.events.on('treasure:collected', (t) => this.onCollected(t));
+    game.events.on('treasure:collected', (t, quiet) => { if (!quiet) this.onCollected(t); });
   }
 
   get state() { return this.game.state; }
@@ -398,23 +399,25 @@ export class HelperSystem {
     o.timer = this.tierDef('octopus').every;
     const br = game.breeding;
     if (br.pairing || br.courtships.length) return;
-    const starred = this.opt('octopus', 'starred'), room = this.opt('octopus', 'room');
-    const busy = new Set();
-    const cap = fishCapacity(st);
+    const c = this.findCouple();
+    if (!c) return;
+    o.wave = 1;
+    br.beginCourtship(c.a, c.b);
+    game.toasts.show(`The octopus introduced ${c.a.name} and ${c.b.name}.`, { icon: 'heart', topic: 'love' });
+    st.stats.matched = (st.stats.matched || 0) + 1;
+  }
+
+  /** A couple the octopus may bring together, following its options: { a, b } or null. `ok`: an extra condition for both. */
+  findCouple(ok = () => true) {
+    const st = this.state, starred = this.opt('octopus', 'starred'), room = this.opt('octopus', 'room');
+    if (fishCapacity(st) - st.fish.length - st.eggs.length < (room ? 3 : 1)) return null; // "keep 2 spaces free"
+    const may = (f) => (!starred || f.starred) && ok(f);
     for (const a of st.fish) {
-      if (starred && !a.starred) continue;
-      if (busy.has(a.id) || !breedStatus(a).ready) continue;
-      const free = cap - st.fish.length - st.eggs.length;
-      if (free < (room ? 3 : 1)) return; // "keep 2 spaces free" 
-      const partners = readyPartners(st, a).filter((b) => !starred || b.starred);
-      if (!partners.length) continue;
-      const b = pick(partners);
-      o.wave = 1;
-      br.beginCourtship(a, b);
-      game.toasts.show(`The octopus introduced ${a.name} and ${b.name}.`, { icon: 'heart', topic: 'love' });
-      st.stats.matched = (st.stats.matched || 0) + 1;
-      return;
+      if (!may(a) || !breedStatus(a).ready) continue;
+      const partners = readyPartners(st, a).filter(may);
+      if (partners.length) return { a, b: pick(partners) };
     }
+    return null;
   }
 
   updateNurse(dt) {

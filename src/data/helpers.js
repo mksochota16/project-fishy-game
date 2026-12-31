@@ -1,6 +1,6 @@
 /**
  * Helpers: creatures, machines and gadgets that take care of chores while
- * the game is open. Each has 1–2 tiers and can be switched off any time.
+ * you play and, within limits, while you are away. Each has 1–2 tiers and can be switched off any time.
  * `tiers[i].effect` is the plain-words description of tier i+1.
  */
 export const HELPER_GROUPS = [
@@ -24,9 +24,9 @@ export const HELPERS = [
     id: 'crab', group: 'creature', name: 'Hermit crab',
     desc: 'Scuttles along the sand and collects treasures for you.',
     tiers: [
-      { price: { coins: 450 }, level: 7, effect: 'Collects treasures', speed: 45 },
-      { price: { coins: 1200, pearls: 4 }, level: 15, effect: 'Collects treasures much faster', speed: 85 },
-      { price: { coins: 4000, pearls: 20 }, level: 42, effect: 'Races across the sand', speed: 140 },
+      { price: { coins: 450 }, level: 7, effect: 'Collects treasures. While you are away: half a sand extra', speed: 45, baskets: 1 },
+      { price: { coins: 1200, pearls: 4 }, level: 15, effect: 'Collects much faster. While you are away: 1 full sand extra', speed: 85, baskets: 2 },
+      { price: { coins: 4000, pearls: 20 }, level: 42, effect: 'Races across the sand. While you are away: 1½ sands extra', speed: 140, baskets: 3 },
     ],
   },
   {

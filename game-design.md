@@ -116,7 +116,7 @@ Each game lasts 30–90 s on the live tank. Rewards: fun and friendship for the 
 6. **Catch the food:** steer a fish left and right to catch falling treats and dodge pebbles.
 
 ### Automation: Shop → new "Helpers" tab
-Every helper has tiers and an on/off switch. Helpers only act while the game is open. Since v42 each belongs to the one tank it was bought for.
+Every helper has tiers and an on/off switch. Helpers act in the tank on screen and, since v52, within limits in tanks you aren't watching. Since v42 each belongs to the one tank it was bought for.
 - **Creatures** (living and animated in the tank; they don't count toward fish capacity):
   - Hermit crab: walks the sand and collects treasures.
   - Glass snail: eats algae. Up to three (v29).
@@ -621,3 +621,11 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 
 ## Love krill for both parents (December 2026, v51)
 - The effect doubles when both parents ate it (`krillParents` in `src/sim/breeding.js`): every egg gets +5 in a random stat (50% with one parent), and the added chances are +20 points for legendary (was 10), +6.7 for mythic (3.3) and +10 for shiny (5). The shorter rest stays per parent.
+
+## Helpers work while you're away (December 2026, v52)
+- **A break** is the time a tank wasn't on screen: another tank, the game closed or the phone locked. `workAway` in `src/sim/helpersAway.js` works out what its helpers did when the tank is shown again. Under a minute nothing happens. Hunger, illness, algae and eggs still wait.
+- **Hermit crab:** when the sand is full it takes half of it, up to 1, 2 or 3 times by tier (`baskets`), so ½, 1 or 1½ sands extra per break. These give no XP: with XP, level 50 came after 20 h instead of 29 h in the simulator. What fits on the sand stays for you. Fish now drop in order of time, so every fish gets its turn. The sorter sells the ticked kinds of what the crab collected.
+- **Starfish, shrimp and bubble toy:** up to 1 hour of work. Bella pays for at most 10 pets per break.
+- **Octopus:** at most one couple, whose eggs are already laid. **Nurse, feeder and snails** see to what was wrong when you left.
+- **Messages:** from 10 minutes on, in the welcome-back dialog, or as one line in the bell after a tank switch or a locked phone.
+- **Economy check.** Five simulated runs each: level 50 after 27.9 h on average (29.0 h in v51), with about 22% more coins earned over the whole game.

@@ -672,7 +672,7 @@ body.dragging-decor { cursor: grabbing; }
 
 /* ---------- welcome back ---------- */
 .wb-away { margin: 0 0 8px; font-weight: 800; color: var(--lagoon-deep); }
-.wb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: calc(100vh - 190px); overflow-y: auto; }
 .wb-list li { display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 1.35; }
 .wb-icon { width: 30px; height: 30px; flex: none; display: grid; place-items: center; background: #eaf8fc; border-radius: 10px; }
 .wb-icon svg { width: 22px; height: 22px; }

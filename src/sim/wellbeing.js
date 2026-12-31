@@ -62,21 +62,31 @@ export class WellbeingSystem {
       return false;
     }
     f.m.petAt = Date.now();
-    addFun(f, 8, this.game.events);
-    addFriendship(f, 3, this.game.events);
     f.m.pulse = 1;
     for (let i = 0; i < 5; i++) this.game.breeding?.spawnHeart(f.m.x + rand(-20, 20), f.m.y - 20 * f.m.size);
-    this.state.stats.petted = (this.state.stats.petted || 0) + 1;
-    this.game.events.emit('fish:petted', f, by);
+    this.cuddle(f, by);
     if (f.speciesId === 'bella') this.woof(f);
     return true;
   }
 
+  /** What every pet does for a fish, seen or not. */
+  cuddle(f, by = null) {
+    addFun(f, 8, this.game.events);
+    addFriendship(f, 3, this.game.events);
+    this.state.stats.petted = (this.state.stats.petted || 0) + 1;
+    this.game.events.emit('fish:petted', f, by);
+  }
+
+  /** Bella's coins for one pet. */
+  payBella() {
+    this.state.player.coins += BELLA_PET_COINS;
+    this.state.stats.earned = (this.state.stats.earned || 0) + BELLA_PET_COINS;
+    return BELLA_PET_COINS;
+  }
+
   /** Bella loves a pet: a woof and exactly 100 coins, every time. */
   woof(f) {
-    const st = this.state;
-    st.player.coins += BELLA_PET_COINS;
-    st.stats.earned = (st.stats.earned || 0) + BELLA_PET_COINS;
+    this.payBella();
     this.game.treasures?.floaters.push({ text: `+${BELLA_PET_COINS}`, x: f.m.x, y: f.m.y - 40 * (f.m.size || 1), t: 0, kind: 'coin' });
     this.game.toasts.show(`Woof! ${f.name} gives you ${BELLA_PET_COINS} coins`, { icon: 'coin', tone: 'good', kind: 'quiet' });
     this.game.events.emit('bella:woof', f);

@@ -4,6 +4,7 @@
  */
 import { EnvArt } from './render/envArt.js';
 import { CompanySystem, wrongHome, ailing, holdGrace } from './sim/company.js';
+import { workAway, awayLines, AWAY_MIN_MS } from './sim/helpersAway.js';
 import { WELCOME_MIN_MS, grewText } from './ui/welcomeBack.js';
 import { Events } from './core/events.js';
 import { rand } from './core/rng.js';
@@ -178,7 +179,7 @@ export class Game {
     this.selectedId = null;
     for (const f of state.fish) f.m = createMotion(this.renderer.worldW, drawSize(f));
     rebuildDex(state);
-    if (fresh) resetTreasureTimers(state);
+    if (fresh) { resetTreasureTimers(state); for (const t of state.tanks || []) t.leftAt = Date.now(); }
     for (const f of allFish(state)) checkRecords(state, f);
     this.invalidateDecor();
     this.events.emit('state:loaded', state);
@@ -198,18 +199,20 @@ export class Game {
   switchTank(i, { keep = null } = {}) {
     const why = this.cannotSwitchTank();
     if (why) { this.toasts.show(why, { icon: 'warn', tone: 'warn', kind: 'answer' }); return false; }
-    if (!swapTank(this.state, i)) return false;
-    const st = this.state, now = Date.now();
+    const now = Date.now(), leftAt = this.state.tanks?.[i]?.leftAt || now;
+    if (!swapTank(this.state, i, now)) return false;
+    const st = this.state;
     this.closePanels(keep);
     this.toasts.clear();
     this.food.items.length = 0;
     this.dying.length = 0;
     this.selectedId = null;
     for (const f of st.fish) if (!f.m) f.m = createMotion(this.renderer.worldW, drawSize(f));
-    // treasures kept dropping while you were looking at another tank
-    const found = catchUpTreasures(st, now);
     this.invalidateDecor();
     this.events.emit('state:loaded', st);
+    // treasures kept dropping while you were looking at another tank, and its helpers kept working
+    const r = workAway(this, Math.max(0, now - leftAt), now), found = r.treasures;
+    if (now - leftAt >= WELCOME_MIN_MS) this.tellAway(r, `${activeName(st)}: `);
     this.events.emit('tank:switched', i);
     this.toasts.show(found ? `${activeName(st)}: ${found} new treasure${found === 1 ? '' : 's'} on the sand` : activeName(st), { icon: 'tank', kind: 'quiet' });
     this.events.emit('save:request');
@@ -219,7 +222,7 @@ export class Game {
   /** A fish in a stored tank is about to leave: what it dropped there in the meantime stays on that sand. */
   settle(f) {
     const i = tankOfFish(this.state, f);
-    if (i >= 0 && i !== activeIndex(this.state)) catchUpTreasures(tankView(this.state, i));
+    if (i >= 0 && i !== activeIndex(this.state)) catchUpTreasures(tankView(this.state, i), Date.now(), { only: f }); // the others wait for their crab
   }
 
   /** Move a fish from the tank it is in to tank `i`. */
@@ -243,8 +246,8 @@ export class Game {
    */
   applyTimeAway(ms) {
     this.awayMs = ms;
-    const treasures = catchUpTreasures(this.state);
-    const summary = { ms, treasures, ...this.growWhileAway(ms) };
+    const helped = workAway(this, ms);
+    const summary = { ms, treasures: helped.treasures, helped, ...this.growWhileAway(ms) };
     this.events.emit('time:away', summary);
     return summary;
   }
@@ -266,8 +269,16 @@ export class Game {
   /** The page is visible again after `ms` in the background (locked phone, another app). */
   cameBack(ms) {
     if (!this.state) return;
-    const r = this.growWhileAway(ms);
-    if (r.grew && ms >= WELCOME_MIN_MS) this.toasts.show(grewText(r), { icon: 'sprout', tone: 'good' });
+    const r = this.growWhileAway(ms), helped = ms >= AWAY_MIN_MS ? workAway(this, ms) : null;
+    if (ms < WELCOME_MIN_MS) return;
+    if (r.grew) this.toasts.show(grewText(r), { icon: 'sprout', tone: 'good' });
+    this.tellAway(helped);
+  }
+
+  /** One message in the bell about what the helpers did meanwhile. */
+  tellAway(r, where = '') {
+    const text = awayLines(r, { brief: true }).map((l) => l.text).join(' ');
+    if (text) this.toasts.show(where + text, { icon: 'star', tone: 'good' });
   }
 
   invalidateDecor() { this._decorSorted = null; }
@@ -380,7 +391,7 @@ export class Game {
     this.events.emit('save:request');
   }
 
-  sellItem(kind, count) {
+  sellItem(kind, count, quiet = false) {
     const have = this.state.inventory[kind] || 0;
     const n = Math.min(have, count);
     if (n <= 0) return 0;
@@ -389,7 +400,7 @@ export class Game {
     if (!this.state.inventory[kind]) delete this.state.inventory[kind];
     this.state.player.coins += coins;
     this.state.stats.earned += coins;
-    this.events.emit('item:sold', kind, n, coins);
+    this.events.emit('item:sold', kind, n, coins, quiet);
     this.events.emit('save:request');
     return coins;
   }
@@ -423,8 +434,8 @@ export class Game {
       this.xp(XP.discover);
       if (this.state.discovered.length > 1) this.toasts.show(`New species discovered: ${SPECIES_BY_ID[id].name}!`, { icon: 'star', tone: 'good', topic: 'species' });
     });
-    ev.on('treasure:collected', (t) => {
-      this.xp(t.kind === 'coin' ? XP.collectCoin : t.kind === 'pearl' ? XP.collectPearl : XP.collectItem);
+    ev.on('treasure:collected', (t, quiet) => {
+      if (!quiet) this.xp(t.kind === 'coin' ? XP.collectCoin : t.kind === 'pearl' ? XP.collectPearl : XP.collectItem);
       ev.emit('save:request');
     });
     ev.on('level:up', (level, info) => {
