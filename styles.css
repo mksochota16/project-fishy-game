@@ -961,6 +961,7 @@ body.minigame .toasts { top: calc(78px + var(--safe-t)); }
 .stat-bars.compact .stat-bar { grid-template-columns: 50px 1fr; font-size: 10.5px; gap: 4px; }
 .stat-bar i { display: block; height: 7px; background: #dcf0f5; border-radius: 4px; overflow: hidden; }
 .stat-bar b { display: block; height: 100%; border-radius: 4px; }
+.stat-bar.boosted i { box-shadow: 0 0 0 2px #ffd23f; }
 .stat-bar em { font-style: normal; text-align: right; }
 .stat-speed b { background: #4fb3e8; }
 .stat-agility b { background: #5fd36a; }
@@ -1077,6 +1078,7 @@ body.camera canvas { cursor: crosshair; }
 .fp-act.dim > :not(.fp-badge) { opacity: .45; }
 .fp-pet, .fp-pair { background: #ffe1ec; color: #c22f66; box-shadow: 0 2px 0 #f0a0bd; }
 .fp-treat { background: #fff1ec; color: #c2452d; box-shadow: 0 2px 0 #f0a088, 0 0 0 2px #ff9a7a; }
+.fp-boost.on { background: #d9f0ff; color: #17639c; box-shadow: 0 2px 0 #7cc0ea, 0 0 0 2px #4fb8ff; }
 .fp-badge { position: absolute; top: -4px; right: -2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e23d74; color: #fff; font-style: normal; font-size: 11px; line-height: 17px; font-weight: 900; text-align: center; }
 
 /* fish with special homes (v31) */

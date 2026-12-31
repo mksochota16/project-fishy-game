@@ -4,7 +4,7 @@
  * against three rivals and first place wins a prize, a trophy decoration
  * and the next tier. One entry per contest every 30 minutes of real time.
  */
-import { ownStats } from '../data/stats.js';
+import { ownStats, boostFor } from '../data/stats.js';
 import { rand, pick, randInt } from '../core/rng.js';
 import { clamp } from '../core/util.js';
 import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
@@ -42,6 +42,7 @@ export const CONTESTS = [
     blurb: 'A dash across the reef. Fast, nimble fish, close friends and trained fish win.',
     score: (f) => {
       const st = ownStats(f);
+      for (const id of Object.keys(st)) st[id] = Math.min(100, st[id] + boostFor(f, id)); // stat food counts too
       return st.speed * 0.4 + st.agility * 0.1 + st.stamina * 0.05 + friendshipLevel(f) * 5 + (f.tricks?.length || 0) * 3 + (f.happiness ?? 60) * 0.15 + f.growth * 10;
     },
   },

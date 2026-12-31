@@ -68,3 +68,23 @@ export const PREMIUM_FOODS = [
   },
 ];
 export const PREMIUM_BY_ID = Object.fromEntries(PREMIUM_FOODS.map((f) => [f.id, f]));
+
+/**
+ * Stat foods: given straight to one fish (fish panel → Boost), never dropped
+ * in the water. For BOOST_MIN minutes of real time the fish has STAT_BOOST
+ * more of one stat. Eggs laid in that time get BOOST_GIFT on the gene copy
+ * from that parent, so half of it shows in the baby, for good.
+ */
+export const STAT_BOOST = 20;
+export const BOOST_MIN = 10;
+export const BOOST_GIFT = 10;
+const statFood = (id, stat, name, level, colors) => ({
+  id, stat, name, level, colors, pack: 2, price: { coins: 250, pearls: 3 },
+  desc: `+${STAT_BOOST} ${stat} for ${BOOST_MIN} minutes. If the fish breeds in that time, its babies are born with +${BOOST_GIFT / 2} ${stat}.`,
+});
+export const STAT_FOODS = [
+  statFood('plankton', 'speed', 'Swift plankton', 5, ['#4fb8ff', '#9adcff', '#2f8fe0']),
+  statFood('nimbleAlgae', 'agility', 'Nimble algae', 7, ['#62c96b', '#a8e8a0', '#3c9f58']),
+  statFood('mussels', 'stamina', 'Hearty mussels', 9, ['#8a6fd1', '#ffb35c', '#6a4fb0']),
+];
+export const STAT_FOOD_BY_ID = Object.fromEntries(STAT_FOODS.map((f) => [f.id, f]));

@@ -4,14 +4,14 @@
 import { MAX_LEVEL, xpToNext, levelPearls } from '../data/economy.js';
 import { SPECIES } from '../data/species.js';
 import { DECOR_ITEMS } from '../data/decor.js';
-import { PREMIUM_FOODS, THEMES_INFO, CAP_UPGRADES } from '../data/upgrades.js';
+import { PREMIUM_FOODS, STAT_FOODS, THEMES_INFO, CAP_UPGRADES } from '../data/upgrades.js';
 import { HELPERS } from '../data/helpers.js';
 
 /** Content unlocked exactly at `level` (filled out further as features land). */
 export function unlocksAt(level) {
   const other = [
     ...DECOR_ITEMS.filter((d) => d.level === level).map((d) => ({ kind: 'decor', name: d.name })),
-    ...PREMIUM_FOODS.filter((f) => f.level === level).map((f) => ({ kind: 'food', name: f.name })),
+    ...[...PREMIUM_FOODS, ...STAT_FOODS].filter((f) => f.level === level).map((f) => ({ kind: 'food', name: f.name })),
     ...THEMES_INFO.filter((t) => t.price && t.level === level).map((t) => ({ kind: 'theme', name: `${t.name} theme` })),
   ];
   for (const h of HELPERS) {

@@ -5,7 +5,7 @@
  */
 import { drawPortrait } from './portrait.js';
 import { SPECIES_BY_ID } from '../data/species.js';
-import { fishStats, statBarsHtml } from '../data/stats.js';
+import { fishStats, statBarsHtml, boostOf } from '../data/stats.js';
 import { ICONS } from './icons.js';
 
 export function pickFish(game, Cls, { tiredNote = false } = {}) {
@@ -36,7 +36,7 @@ export function pickFish(game, Cls, { tiredNote = false } = {}) {
       card.innerHTML = `<canvas width="120" height="80"></canvas>
         <b class="pc-name"></b>
         <small class="pc-sub"></small>
-        ${statBarsHtml(fishStats(f), { compact: true })}`;
+        ${statBarsHtml(fishStats(f), { compact: true, boosted: boostOf(f)?.stat })}`;
       card.querySelector('.pc-name').textContent = f.name;
       const sub = [f.growth < 1 ? 'Young' : sp.name];
       if (f.id === buddy) sub.unshift('Best buddy');

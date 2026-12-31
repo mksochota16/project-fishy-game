@@ -604,3 +604,10 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **Protected** (padlock) replaces the old star on a fish. The saved field is still `starred`.
 - **My fish stays open** next to the fish panel (`view`: full, beside, folded). It folds away behind a "‹ My fish" tab to show the tank, does so by itself while choosing a partner or showing a trick, and comes back after games.
 - **Treasures never lie under buttons** (`restSpot` in `src/sim/treasures.js`): free sand first, otherwise in a bubble just above the buttons. Checked every second against `src/ui/uiZones.js`. The drifting chest looks for a free place too.
+
+## Cuddly starfish and stat foods (December 2026, v49)
+- **Cuddly starfish** (helper, level 11 and 22): pets a fish every 20 or 10 seconds. Each is a real pet (+8 fun, +3 friendship) and shares the 90-second wait per fish with the Pet button (`petWait` in `src/sim/wellbeing.js`). Lowest friendship first; the fish whose panel is open is left to the player. Its pets count for quests and daily tasks, and Bella pays her full 100 coins. Only her woof makes a sound.
+- **Stat foods** (`STAT_FOODS` in `src/data/upgrades.js`): Swift plankton (speed, level 5), Nimble algae (agility, 7) and Hearty mussels (stamina, 9), 2 portions for 250 coins and 3 pearls. +20 to one stat for 10 minutes of real time, in games and the speed race.
+- **Given to a chosen fish** with Boost on the fish panel, even when it is full. Never dropped in the water, so the auto-feeder doesn't use them. One boost at a time (`fish.statBoost`); another food replaces it after a question.
+- **Babies keep a part:** if the boost runs when the eggs are laid, each boosted parent adds +5 to that stat in every baby, so +10 with the same food twice. It is written into the genes, so it raises the star value and is passed on. The limit of +30 stays. The parent's own genes, price and star value don't change.
+- **Pace:** with 8 babies per generation and food for both parents each time, generation 3 reaches about 89% (76% without) and the first perfect fish comes after about 7 generations.

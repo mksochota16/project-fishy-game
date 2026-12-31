@@ -38,6 +38,14 @@ export const HELPERS = [
     ],
   },
   {
+    id: 'starfish', group: 'creature', name: 'Cuddly starfish',
+    desc: 'Floats from fish to fish and pets them, for fun and friendship. Fish that know you least go first.',
+    tiers: [
+      { price: { coins: 900 }, level: 11, effect: 'Pets a fish every 20 seconds', every: 20 },
+      { price: { coins: 2200, pearls: 7 }, level: 22, effect: 'Pets a fish every 10 seconds', every: 10 },
+    ],
+  },
+  {
     id: 'octopus', group: 'creature', name: 'Matchmaker octopus',
     desc: 'Brings together ready couples of the same species so they lay eggs.',
     options: [

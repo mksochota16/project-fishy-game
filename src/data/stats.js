@@ -11,6 +11,7 @@
 import { friendLevel } from './traits.js';
 import { SPECIES_BY_ID } from './species.js';
 import { traits } from '../sim/genes.js';
+import { STAT_FOOD_BY_ID, STAT_BOOST, BOOST_GIFT } from './upgrades.js';
 
 const SWIM_AGILITY = { upright: -18, jelly: -22, eel: 6, glide: 4, bottom: -2, cave: -6 };
 const RARITY_STAMINA = { common: 0, uncommon: 5, rare: 10, legendary: 18, mythic: 25 };
@@ -33,24 +34,34 @@ export function formBonus(f) {
   return 1 + 0.05 * happy + 0.01 * friendLevel(f.friendship || 0);
 }
 
+/** The stat food at work in this fish: { food, stat, left (ms) }, or null. */
+export function boostOf(f, now = Date.now()) {
+  const food = STAT_FOOD_BY_ID[f?.statBoost?.id], left = (f?.statBoost?.until || 0) - now;
+  return food && left > 0 ? { food, stat: food.stat, left } : null;
+}
+/** How much `stat` is lifted by food right now. */
+export const boostFor = (f, stat, now) => (boostOf(f, now)?.stat === stat ? STAT_BOOST : 0);
+/** What the food adds to the gene copy this parent passes on: { speed: 10 }, or null. */
+export const boostGift = (f, now) => { const b = boostOf(f, now); return b && { [b.stat]: BOOST_GIFT }; };
+
 /** Species stats plus what this fish inherited. */
 export function ownStats(f) {
   const base = speciesStats(SPECIES_BY_ID[f.speciesId]), T = traits(f);
   return { speed: clamp100(base.speed + T.speed), agility: clamp100(base.agility + T.agility), stamina: clamp100(base.stamina + T.stamina) };
 }
 
-/** Stats a fish plays with right now: babies are a bit weaker, happy friends a bit stronger. */
+/** Stats a fish plays with right now: babies are a bit weaker, happy friends a bit stronger, and stat food comes on top. */
 export function fishStats(f) {
   const base = ownStats(f);
   const k = formBonus(f) * (0.7 + 0.3 * Math.min(1, f.growth ?? 1));
-  return { speed: clamp100(base.speed * k), agility: clamp100(base.agility * k), stamina: clamp100(base.stamina * k) };
+  return Object.fromEntries(Object.keys(STAT_NAMES).map((id) => [id, clamp100(base[id] * k + boostFor(f, id))]));
 }
 
 /** Map a stat (0–100) onto a range. */
 export const statLerp = (v, lo, hi) => lo + (hi - lo) * (v / 100);
 
 /** Small HTML bars for the stats (fish picker, Fishdex, fish panel). */
-export function statBarsHtml(stats, { compact = false, diff = null } = {}) {
+export function statBarsHtml(stats, { compact = false, diff = null, boosted = null } = {}) {
   return `<div class="stat-bars${compact ? ' compact' : ''}">${Object.keys(STAT_NAMES).map((k) =>
-    `<div class="stat-bar stat-${k}"><span>${STAT_NAMES[k]}${diff && diff[k] ? ` <small class="${diff[k] > 0 ? 'up' : 'down'}">${diff[k] > 0 ? '+' : '−'}${Math.abs(diff[k])}</small>` : ''}</span><i><b style="width:${stats[k]}%"></b></i>${compact ? '' : `<em>${stats[k]}</em>`}</div>`).join('')}</div>`;
+    `<div class="stat-bar stat-${k}${boosted === k ? ' boosted' : ''}"><span>${STAT_NAMES[k]}${diff && diff[k] ? ` <small class="${diff[k] > 0 ? 'up' : 'down'}">${diff[k] > 0 ? '+' : '−'}${Math.abs(diff[k])}</small>` : ''}</span><i><b style="width:${stats[k]}%"></b></i>${compact ? '' : `<em>${stats[k]}</em>`}</div>`).join('')}</div>`;
 }

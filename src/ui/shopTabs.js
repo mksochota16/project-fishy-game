@@ -8,7 +8,7 @@ import { harmedBy, fansOf, nameList } from '../sim/company.js';
 import { confirmDialog } from './dialogs.js';
 import { ICONS } from './icons.js';
 import { DECOR_ITEMS, DECOR_CATEGORIES, DECOR_BY_TYPE, decorRefund } from '../data/decor.js';
-import { CAP_UPGRADES, THEMES_INFO, PREMIUM_FOODS } from '../data/upgrades.js';
+import { CAP_UPGRADES, THEMES_INFO, PREMIUM_FOODS, STAT_FOODS } from '../data/upgrades.js';
 import { tankCount, activeIndex, activeName, tankUsed, tankFishCap } from '../sim/tanks.js';
 import { FISH_CAP_STEPS } from '../data/economy.js';
 import { HELPERS, HELPER_GROUPS, HELPER_BY_ID } from '../data/helpers.js';
@@ -158,13 +158,12 @@ export function renderDecorTab(panel) {
 
 // ---------- food ----------
 
-export function renderFoodTab(panel) {
+/** Rows for foods sold in packs. */
+function foodList(panel, foods) {
   const g = panel.game, st = g.state, tank = g.tank;
-  const intro = section('Fish food', 'Basic flakes are always free. Premium foods come in packs. Choose them from the Food button while feeding.');
-  panel.body.appendChild(intro);
   const ul = document.createElement('ul');
   ul.className = 'item-list food-list';
-  for (const pf of PREMIUM_FOODS) {
+  for (const pf of foods) {
     const locked = st.player.level < pf.level;
     const li = document.createElement('li');
     li.className = `item-row item-row-tall${locked ? ' locked' : ''}`;
@@ -184,7 +183,17 @@ export function renderFoodTab(panel) {
     }
     ul.appendChild(li);
   }
-  intro.appendChild(ul);
+  return ul;
+}
+
+export function renderFoodTab(panel) {
+  const g = panel.game, st = g.state, tank = g.tank;
+  const intro = section('Fish food', 'Basic flakes are always free. Premium foods come in packs. Choose them from the Food button while feeding.');
+  panel.body.appendChild(intro);
+  intro.appendChild(foodList(panel, PREMIUM_FOODS));
+  const special = section('Special foods', 'For one fish at a time: tap a fish, then Boost. A fish can have one boost at a time.');
+  special.appendChild(foodList(panel, STAT_FOODS));
+  panel.body.appendChild(special);
 
   // care: medicine
   const care = section('Fish care', 'Fish can fall ill if they go hungry for long or the tank gets dirty. One dose of medicine cures any illness.');

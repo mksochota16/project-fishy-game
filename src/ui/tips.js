@@ -2,6 +2,8 @@
  * Contextual tips: a one-time friendly toast the first time a feature
  * comes up. Never forced, never repeated, never during the tutorial.
  */
+import { STAT_FOOD_BY_ID } from '../data/upgrades.js';
+
 const TIPS = {
   play: 'Games cheer your fish up and build friendship. Daily tasks and contests live here too.',
   fishdex: 'Every fish you meet goes in the Fishdex. Tap a card to see how to get it. Rare fish recipes reveal step by step.',
@@ -16,6 +18,7 @@ const TIPS = {
   visitor: 'Visitors drop by now and then. Tap them; they leave on their own if you are busy.',
   stats: 'Every fish has speed, agility and stamina. They change how it does in action games, so try different fish! Tap a fish to see its stats.',
   rot: 'Food that nobody eats rots on the sand and makes algae grow. Feed a little at a time.',
+  boost: 'Special foods lift one stat for 10 minutes. Tap a fish, then Boost. Let it breed in that time, and its babies are born better.',
   record: 'New record! Beating a game\'s record wins a pearl, once a day for each game.',
 };
 
@@ -30,6 +33,7 @@ export class Tips {
       else if (p === game.fishdex) this.show('fishdex');
     });
     ev.on('shop:tab', (id) => { if (id === 'helpers') this.show('helpers'); });
+    ev.on('food:bought', (id) => { if (STAT_FOOD_BY_ID[id]) this.show('boost'); });
     ev.on('fish:ill', () => this.show('sick', 2500));
     ev.on('fish:bred', () => this.show('egg', 4000));
     ev.on('fish:unhappy', () => this.show('unhappy', 1500));

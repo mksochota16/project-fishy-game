@@ -91,9 +91,15 @@ function passOn(parent, r, mut) {
   });
 }
 
-/** A baby's genes. `p` and `q` are the parents. */
-export function inherit(p, q, r = Math.random) {
-  const mut = new Set(), a = passOn(p, r, mut), b = passOn(q, r, mut), out = { a, b, mut: [], from: {} };
+/** Stat food adds to the copy a parent passes on, never past the limit. */
+function addGift(copy, gift) {
+  for (const [id, v] of Object.entries(gift || {})) copy[AT[id]] = round1(clamp(copy[AT[id]] + v, LIMIT));
+  return copy;
+}
+
+/** A baby's genes. `p` and `q` are the parents; `gifts`: what stat food adds to the copy from each, [{ speed: 10 }, null]. */
+export function inherit(p, q, r = Math.random, gifts = []) {
+  const mut = new Set(), a = addGift(passOn(p, r, mut), gifts[0]), b = addGift(passOn(q, r, mut), gifts[1]), out = { a, b, mut: [], from: {} };
   const me = traits({ genes: out }), P = traits(p), Q = traits(q);
   for (const g of GENES) {
     if (g.id === 'mark') { out.from.mark = a[AT.mark] === b[AT.mark] ? 0 : a[AT.mark] > b[AT.mark] ? 1 : 2; continue; }
@@ -130,9 +136,9 @@ export function traits(f) {
 const SPREAD = Array.from({ length: 40 }, (_, k) => { const p = (k + 0.5) / 40; return STAT_JITTER * (p < 0.5 ? Math.sqrt(2 * p) - 1 : 1 - Math.sqrt(2 - 2 * p)); });
 
 /** Likely range of a stat difference for a baby of these two (the middle 80%). */
-export function babyRange(p, q, id) {
-  const i = AT[id], P = p.genes || NEUTRAL_COPY, Q = q.genes || NEUTRAL_COPY, all = [];
-  for (const x of [P.a[i], P.b[i]]) for (const y of [Q.a[i], Q.b[i]]) for (const d of SPREAD) all.push(clamp((x + y) / 2 + d, LIMIT));
+export function babyRange(p, q, id, gifts = []) {
+  const i = AT[id], P = p.genes || NEUTRAL_COPY, Q = q.genes || NEUTRAL_COPY, all = [], extra = ((gifts[0]?.[id] || 0) + (gifts[1]?.[id] || 0)) / 2;
+  for (const x of [P.a[i], P.b[i]]) for (const y of [Q.a[i], Q.b[i]]) for (const d of SPREAD) all.push(clamp((x + y) / 2 + d + extra, LIMIT));
   all.sort((x, y) => x - y);
   return [Math.round(all[Math.floor(all.length * 0.1)]), Math.round(all[Math.ceil(all.length * 0.9) - 1])];
 }

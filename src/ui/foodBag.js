@@ -1,14 +1,14 @@
 /**
  * Premium food portions shown at the top of the Bag.
  */
-import { PREMIUM_FOODS } from '../data/upgrades.js';
+import { PREMIUM_FOODS, STAT_FOODS } from '../data/upgrades.js';
 import { drawFoodIcon } from './portrait.js';
 
 export function addFoodSection(game) {
   const bag = game.inventory;
   bag.extraSections.push(() => {
     const st = game.state;
-    const owned = PREMIUM_FOODS.filter((f) => st.foods[f.id] > 0);
+    const owned = [...PREMIUM_FOODS, ...STAT_FOODS].filter((f) => st.foods[f.id] > 0);
     const sec = document.createElement('section');
     sec.className = 'set-section';
     sec.innerHTML = '<h3>Food</h3>';
@@ -30,6 +30,7 @@ export function addFoodSection(game) {
       li.querySelector('small').textContent = pf.desc;
       li.querySelector('button').addEventListener('click', () => {
         bag.close();
+        if (pf.stat) { game.toasts.show('Tap a fish, then Boost', { icon: 'food', ms: 3000, kind: 'answer' }); return; }
         game.setTool('feed');
         game.setFoodType(pf.id);
         game.toasts.show(`Tap the water to drop ${pf.name.toLowerCase()}`, { icon: 'food', ms: 2500, kind: 'answer' });

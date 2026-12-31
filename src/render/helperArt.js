@@ -146,6 +146,39 @@ export function drawShrimp(ctx, t, a = {}) {
   circle(ctx, '#fff', 29, -7, 0.9);
 }
 
+/** Cuddly starfish: five soft arms and a smile. `a.stroke` 0..1: the lower front arm strokes a fish. */
+export function drawStarfish(ctx, t, a = {}) {
+  const stroke = a.stroke || 0, R = 34, r = 17;
+  const tip = (i) => {
+    let ang = -Math.PI / 2 + (i * TAU) / 5 + Math.sin(t * 1.8 + i * 1.3) * 0.07, len = R;
+    if (i === 2) { ang += stroke * Math.sin(t * 7) * 0.38; len += stroke * 9; } // the stroking arm
+    return [Math.cos(ang) * len, Math.sin(ang) * len];
+  };
+  const dent = (i) => { const ang = -Math.PI / 2 + ((i + 0.5) * TAU) / 5; return [Math.cos(ang) * r, Math.sin(ang) * r]; };
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(...dent(4));
+    for (let i = 0; i < 5; i++) { ctx.lineTo(...tip(i)); ctx.lineTo(...dent(i)); }
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.rotate(Math.sin(t * 0.9) * 0.08);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  // wide round strokes make the arms soft and plump
+  body(); ctx.strokeStyle = '#e8648f'; ctx.lineWidth = 17; ctx.stroke();
+  body(); ctx.strokeStyle = '#ff9dbd'; ctx.lineWidth = 12; ctx.stroke(); ctx.fillStyle = '#ff9dbd'; ctx.fill();
+  for (let i = 0; i < 5; i++) { const [x, y] = tip(i); for (const k of [0.62, 0.86]) circle(ctx, '#ffd0df', x * k, y * k, 3.4 - k); }
+  // face
+  for (const s of [-1, 1]) {
+    circle(ctx, '#2b2340', s * 7, -4, 3.6); circle(ctx, '#fff', s * 7 + 1.2, -5.3, 1.3);
+    fillEll(ctx, 'rgba(255,90,130,0.45)', s * 13, 3, 4, 2.6);
+  }
+  ctx.strokeStyle = '#2b2340'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 1, 4.5, 0.2, Math.PI - 0.2); ctx.stroke();
+  ctx.restore();
+}
+
 /** Octopus sitting on the sand: round head, curling tentacles. `a.wave` raises one arm. */
 export function drawOctopus(ctx, t, a = {}) {
   const col = '#a777e3', dark = '#8656c7';
@@ -335,6 +368,7 @@ export function drawHelperIcon(g, id, w, h) {
     case 'snail': g.translate(-2, 10); drawSnail(g, t); break;
     case 'crab': g.translate(-6, 10); drawCrab(g, t); break;
     case 'shrimp': g.translate(-14, 6); g.scale(0.9, 0.9); drawShrimp(g, t); break;
+    case 'starfish': g.translate(0, 3); drawStarfish(g, t); break;
     case 'octopus': g.translate(0, 10); g.scale(0.85, 0.85); drawOctopus(g, t); break;
     case 'nurse': g.translate(-4, 4); g.scale(0.85, 0.85); drawNurse(g, t); break;
     case 'filter': g.translate(4, -10); g.scale(0.9, 0.9); g.save(); g.beginPath(); g.rect(-60, -40, 120, 100); g.clip(); drawFilter(g, t); g.restore(); break;

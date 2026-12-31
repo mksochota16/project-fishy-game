@@ -4,12 +4,15 @@
  */
 import { LESSON, TREAT, lessonPrice, treatPrice, lessonBlocked, treatBlocked, giveLesson, giveTreat } from '../data/care.js';
 import { priceHtml } from './shopTabs.js';
-import { fishStats, statBarsHtml, STAT_NAMES } from '../data/stats.js';
+import { fishStats, statBarsHtml, boostOf, STAT_NAMES } from '../data/stats.js';
 import { traits, features, STAT_GENES } from '../sim/genes.js';
 import { fishPalette, paintFish, portraitFit, markColour } from '../render/geneArt.js';
 import { ICONS, moodFace } from './icons.js';
 import { DECOR_BY_TYPE } from '../data/decor.js';
 import { FOODS } from '../sim/food.js';
+import { STAT_FOODS, STAT_BOOST } from '../data/upgrades.js';
+import { openBoost } from './boostDialog.js';
+import { petWait } from '../sim/wellbeing.js';
 import { PERSONALITIES, friendLevel, friendProgress, FRIEND_NAMES } from '../data/traits.js';
 import { happinessParts, moodWord } from '../sim/happiness.js';
 import { TRICK_BY_ID, trickSlots, canLearn } from '../sim/tricks.js';
@@ -85,7 +88,7 @@ export class FishPanel {
         <div class="fp-home" hidden><span>Home</span><div></div></div>
       </div>
       <div class="fp-actions">
-        ${['pet', 'pair', 'hoops', 'show', 'treat', 'lesson', 'gift', 'tree', 'move', 'sell'].map((id) => `<button class="fp-act fp-${id}"></button>`).join('')}
+        ${['pet', 'pair', 'hoops', 'show', 'treat', 'lesson', 'gift', 'boost', 'tree', 'move', 'sell'].map((id) => `<button class="fp-act fp-${id}"></button>`).join('')}
       </div>`;
     document.body.appendChild(this.el);
     this.$ = (sel) => this.el.querySelector(sel);
@@ -131,6 +134,7 @@ export class FishPanel {
       if (giveTreat(this.game, f)) this.game.toasts.show(`${f.name} loved the treat!`, { icon: 'heart', tone: 'good', kind: 'quiet' });
       this.refreshMood(f);
     });
+    this.$('.fp-boost').addEventListener('click', async () => { if (this.fish && await openBoost(this.game, this.fish)) this.refresh(); });
     this.$('.fp-show').addEventListener('click', () => {
       const f = this.fish;
       if (!f) return;
@@ -315,8 +319,9 @@ export class FishPanel {
     ivEl.hidden = !iv;
     if (ivEl.dataset.html !== ivHtml) { ivEl.dataset.html = ivHtml; ivEl.innerHTML = ivHtml; }
     const stats = fishStats(f);
-    const sk = JSON.stringify(stats);
-    if (this.statKey !== sk) { this.statKey = sk; this.$('.fp-stats').innerHTML = statBarsHtml(stats, { diff: traits(f) }); this.renderGenes(f); }
+    const boost = boostOf(f);
+    const sk = JSON.stringify([stats, boost?.stat]);
+    if (this.statKey !== sk) { this.statKey = sk; this.$('.fp-stats').innerHTML = statBarsHtml(stats, { diff: traits(f), boosted: boost?.stat }); this.renderGenes(f); }
     const ill = f.illness ? ILLNESSES[f.illness.id] : null;
     const illEl = this.$('.fp-ill');
     illEl.hidden = !ill;
@@ -345,7 +350,7 @@ export class FishPanel {
 
   refreshActions(f) {
     const st = this.game.state, lvl = st.player.level, sick = !!f.illness;
-    const cd = f.m?.petAt ? Math.max(0, 90 - (performance.now() / 1000 - f.m.petAt)) : 0;
+    const cd = petWait(f), boost = boostOf(f), portions = STAT_FOODS.reduce((n, x) => n + (st.foods[x.id] || 0), 0);
     this.act('pet', { icon: ICONS.heart, label: cd > 0 ? `${Math.ceil(cd)}s` : 'Pet', dim: cd > 0 });
     const n = breedStatus(f).ready ? partnerReport(st, f).ready.length : 0;
     this.act('pair', { icon: ICONS.partner, label: 'Partner', dim: !n, badge: n });
@@ -355,6 +360,11 @@ export class FishPanel {
     this.act('treat', { icon: ICONS.medicine, label: 'Medicine', dim: !st.medicine, hidden: !sick });
     this.act('lesson', { icon: ICONS.lesson, label: 'Lesson', sub: priceHtml({ coins: lessonPrice(f) }), dim: !!lessonBlocked(st, f), hidden: lvl < LESSON.level });
     this.act('gift', { icon: ICONS.gift, label: 'Treat', sub: priceHtml({ coins: treatPrice(f) }), dim: !!treatBlocked(st, f), hidden: lvl < TREAT.level });
+    this.act('boost', {
+      icon: ICONS.boost, label: boost ? STAT_NAMES[boost.stat] : 'Boost', sub: boost ? `+${STAT_BOOST} · ${Math.ceil(boost.left / 60000)}m` : '',
+      dim: !boost && !portions, badge: boost ? 0 : portions, hidden: lvl < STAT_FOODS[0].level && !portions,
+    });
+    this.$('.fp-boost').classList.toggle('on', !!boost);
     this.act('tree', { icon: ICONS.tree, label: 'Family', hidden: !f.genes });
     this.act('move', { icon: ICONS.tank, label: 'Move', hidden: tankCount(st) < 2 });
     this.act('sell', { icon: ICONS.sell, label: 'Sell', sub: priceHtml(fishSaleValue(f)), hidden: !!speciesOf(f).noSell });

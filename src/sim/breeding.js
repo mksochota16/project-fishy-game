@@ -19,7 +19,7 @@ import { SAND_Y } from '../render/background.js';
 import { SPECIES, SPECIES_BY_ID } from '../data/species.js';
 import { fishCapacity } from '../data/economy.js';
 import { paletteFor } from '../render/fishArt.js';
-import { speciesStats, STAT_NAMES } from '../data/stats.js';
+import { speciesStats, STAT_NAMES, boostGift } from '../data/stats.js';
 import { newId, formatDuration } from './fish.js';
 import { inherit, hasGenes, babyRange, birthNote, STAT_GENES } from './genes.js';
 import { matchingRecipes, isHybridPair, RARE_CHANCE } from './rareRules.js';
@@ -123,7 +123,7 @@ export function rollOffspring(state, a, b, now = Date.now(), boost = 0) {
   }
   const shinyParent = a.shiny || b.shiny;
   const pShiny = (shinyParent ? SHINY_CHANCE_SHINY_PARENT : SHINY_CHANCE) * happyBoost + boost * 0.5;
-  return { speciesId, morph: inheritMorph(a, b, speciesId), shiny: chance(pShiny), special, genes: hasGenes(speciesId) ? inherit(a, b) : null };
+  return { speciesId, morph: inheritMorph(a, b, speciesId), shiny: chance(pShiny), special, genes: hasGenes(speciesId) ? inherit(a, b, Math.random, [boostGift(a, now), boostGift(b, now)]) : null };
 }
 
 export const MORPH_MUTATION = 0.1;
@@ -145,12 +145,18 @@ export function fixCooldowns(state, now = Date.now()) {
   }
 }
 
-/** A fish by id in any tank. */
-
-/** Likely stats of the babies of two fish: { speed: [low, high], … }. Mixed pairs use the average of both species. */
-export function babyForecast(a, b) {
+/** Likely stats of the babies of two fish: { speed: [low, high], … }. Mixed pairs use the average of both species; stat food the parents ate counts. */
+export function babyForecast(a, b, now = Date.now()) {
+  const gifts = [boostGift(a, now), boostGift(b, now)];
   const A = speciesStats(SPECIES_BY_ID[a.speciesId]), B = speciesStats(SPECIES_BY_ID[b.speciesId]);
-  return Object.fromEntries(STAT_GENES.map((id) => { const mid = (A[id] + B[id]) / 2; return [id, babyRange(a, b, id).map((d) => Math.max(10, Math.min(100, Math.round(mid + d))))]; }));
+  return Object.fromEntries(STAT_GENES.map((id) => { const mid = (A[id] + B[id]) / 2; return [id, babyRange(a, b, id, gifts).map((d) => Math.max(10, Math.min(100, Math.round(mid + d))))]; }));
+}
+
+/** What the parents' stat food gives every baby, in words: "+5 speed and +5 agility", or ''. */
+export function giftText(a, b, now = Date.now()) {
+  const sum = {};
+  for (const g of [boostGift(a, now), boostGift(b, now)]) for (const [id, v] of Object.entries(g || {})) sum[id] = (sum[id] || 0) + v / 2;
+  return Object.entries(sum).map(([id, v]) => `+${v} ${id}`).join(' and ');
 }
 
 export class BreedingSystem {
@@ -322,7 +328,8 @@ export class BreedingSystem {
     }
     st.stats.bred++;
     game.xp(XP_BREED);
-    game.toasts.show(`${a.name} and ${b.name} laid ${n} egg${n === 1 ? '' : 's'}!`, { icon: 'heart', tone: 'good', topic: 'eggs' });
+    const gift = giftText(a, b, now);
+    game.toasts.show(`${a.name} and ${b.name} laid ${n} egg${n === 1 ? '' : 's'}!${gift && ` The special food gives every baby ${gift}.`}`, { icon: 'heart', tone: 'good', topic: 'eggs' });
     game.events.emit('fish:bred', a, b, n);
     game.events.emit('save:request');
   }

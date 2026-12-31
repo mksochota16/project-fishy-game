@@ -14,6 +14,7 @@ export function hookUpSound(game, sound) {
 
   ev.on('food:dropped', play('plop'));
   ev.on('fish:ate', play('eat'));
+  ev.on('fish:boosted', play('eat'));
   ev.on('treasure:collected', (t) => sound.play(t.kind === 'coin' ? 'coin' : t.kind === 'pearl' ? 'pearl' : 'item'));
   ev.on('fish:bought', () => { sound.play('buy'); setTimeout(() => sound.play('splash'), 250); });
   for (const e of ['decor:bought', 'upgrade:bought', 'theme:bought', 'food:bought']) ev.on(e, play('buy'));
@@ -40,7 +41,7 @@ export function hookUpSound(game, sound) {
   ev.on('minigame:started', (id) => sound.pauseMusic(!!game.minigames.games.get(id)?.ownBeat));
   ev.on('minigame:ended', () => sound.pauseMusic(false));
   ev.on('minigame:finished', play('goal'));
-  ev.on('fish:petted', (f) => { if (f?.speciesId !== 'bella') sound.play('love'); });
+  ev.on('fish:petted', (f, by) => { if (!by && f?.speciesId !== 'bella') sound.play('love'); });
   ev.on('bella:woof', play('woof'));
   ev.on('minigame:bonk', play('warn'));
   ev.on('trick:learned', play('levelup'));

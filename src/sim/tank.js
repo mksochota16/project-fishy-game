@@ -6,7 +6,8 @@ import { ENV, GEAR, ENV_LEVEL } from '../data/environment.js';
 import { rand } from '../core/rng.js';
 import { DECOR_BY_TYPE, decorRefund, XP_DECOR } from '../data/decor.js';
 import { decorCapacity } from '../data/economy.js';
-import { CAP_UPGRADES, THEME_BY_ID, PREMIUM_BY_ID, tankUpgradePrice } from '../data/upgrades.js';
+import { boostOf } from '../data/stats.js';
+import { CAP_UPGRADES, THEME_BY_ID, PREMIUM_BY_ID, STAT_FOOD_BY_ID, BOOST_MIN, tankUpgradePrice } from '../data/upgrades.js';
 import { HUNGRY_AT } from './fish.js';
 import { newId } from './fish.js';
 import { nextTankOffer, addTank, activeIndex } from './tanks.js';
@@ -242,12 +243,12 @@ export class Tank {
   // ---------- premium food ----------
 
   buyFoodPack(id) {
-    const pf = PREMIUM_BY_ID[id];
+    const pf = PREMIUM_BY_ID[id] || STAT_FOOD_BY_ID[id];
     const why = this.cannotAfford(pf.price, pf.level);
     if (why) return this.fail(why);
     this.pay(pf.price);
     this.state.foods[id] = (this.state.foods[id] || 0) + pf.pack;
-    this.game.toasts.show(`Bought ${pf.pack} portions of ${pf.name.toLowerCase()}. Pick them from the Food button.`, { icon: 'food', tone: 'good', kind: 'quiet' });
+    this.game.toasts.show(`Bought ${pf.pack} portions of ${pf.name.toLowerCase()}. ${pf.stat ? 'Tap a fish, then Boost.' : 'Pick them from the Food button.'}`, { icon: 'food', tone: 'good', kind: 'quiet' });
     this.game.events.emit('food:bought', id);
     this.game.events.emit('save:request');
     return true;
@@ -260,6 +261,18 @@ export class Tank {
     this.state.foods[id] = have - 1;
     if (!this.state.foods[id]) delete this.state.foods[id];
     this.game.events.emit('save:request');
+    return true;
+  }
+
+  /** Give one portion of a stat food to a fish. It replaces a running boost, but not one from the same food. */
+  giveStatFood(fish, id) {
+    const food = STAT_FOOD_BY_ID[id], now = boostOf(fish);
+    if (!food || !fish) return false;
+    if (now?.food === food) return this.fail(`${fish.name} still has this boost.`);
+    if (!this.usePortion(id)) return this.fail(`You are out of ${food.name.toLowerCase()}.`);
+    fish.statBoost = { id, until: Date.now() + BOOST_MIN * 60000 };
+    if (fish.m) fish.m.pulse = 1; // gulp
+    this.game.events.emit('fish:boosted', fish, food);
     return true;
   }
 

@@ -29,7 +29,7 @@ import { rebuildDex } from '../sim/dex.js';
 import { normalizeDaily } from '../sim/daily.js';
 import { normalizeContests } from '../sim/contests.js';
 import { normalizeMissions } from '../minigames/runner.js';
-import { THEME_BY_ID, PREMIUM_BY_ID } from '../data/upgrades.js';
+import { THEME_BY_ID, PREMIUM_BY_ID, STAT_FOOD_BY_ID, BOOST_MIN } from '../data/upgrades.js';
 import { SAND_Y } from '../render/background.js';
 import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
 import { defaultTankName } from '../sim/tanks.js';
@@ -42,7 +42,7 @@ export const SAVE_VERSION = 3;
 
 const FISH_FIELDS = ['id', 'speciesId', 'name', 'sex', 'morph', 'shiny', 'growth', 'ageSec', 'hunger', 'health',
   'appetite', 'wobble', 'wobbleTarget', 'wobbleTimer', 'warnedHungry', 'warnedStarving',
-  'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil',
+  'nextTreasureAt', 'breedReadyAt', 'parents', 'boostUntil', 'loveUntil', 'growUntil', 'statBoost',
   'personality', 'likes', 'happiness', 'fun', 'friendship', 'illness', 'tricks', 'starred', 'treats', 'bests', 'plays', 'origin', 'genes', 'kin', 'grace', 'gen'];
 
 /** A brand-new aquarium: one baby fish, a nearly empty tank, some coins. */
@@ -231,6 +231,7 @@ function normalizeTank(data, warnings) {
       boostUntil: num(f.boostUntil, 0, 0),
       loveUntil: num(f.loveUntil, 0, 0),
       growUntil: num(f.growUntil, 0, 0),
+      statBoost: STAT_FOOD_BY_ID[f.statBoost?.id] ? { id: f.statBoost.id, until: num(f.statBoost.until, 0, 0, Date.now() + BOOST_MIN * 60e3) } : null,
       grace: num(f.grace, 0, 0, GRACE_LONG),
       personality: PERSONALITIES[f.personality] ? f.personality : d.personality,
       likes: Array.isArray(f.likes)
@@ -432,7 +433,7 @@ export function normalize(data) {
     themesOwned: Array.from(new Set(['lagoon', ...(Array.isArray(data.themesOwned) ? data.themesOwned : [])]))
       .filter((id) => THEME_BY_ID[id]),
     decorStore: countMap(data.decorStore, (k) => !!DECOR_ART[k]),
-    foods: countMap(data.foods, (k) => !!PREMIUM_BY_ID[k]),
+    foods: countMap(data.foods, (k) => !!(PREMIUM_BY_ID[k] || STAT_FOOD_BY_ID[k])),
     achievements: data.achievements && typeof data.achievements === 'object' ? data.achievements : {},
     inventory: Object.fromEntries(Object.entries(data.inventory && typeof data.inventory === 'object' ? data.inventory : {})
       .filter(([k, v]) => TREASURES[k]?.item && Number.isFinite(v) && v > 0)

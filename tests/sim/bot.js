@@ -31,7 +31,7 @@ import { CONTESTS, TIERS, contestRecord, cannotEnter, cooldownLeft } from '../..
 import { COMPLETION, completionPct } from '../../src/sim/dex.js';
 
 const SIM = window.__SIM;
-const HELPER_ORDER = ['feeder', 'snail', 'crab', 'filter', 'bubbler', 'incubator', 'octopus', 'shrimp', 'lamp', 'nurse', 'timer', 'alarm'];
+const HELPER_ORDER = ['feeder', 'snail', 'crab', 'filter', 'bubbler', 'incubator', 'octopus', 'shrimp', 'starfish', 'lamp', 'nurse', 'timer', 'alarm'];
 
 export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) {
   const canvas = document.createElement('canvas');

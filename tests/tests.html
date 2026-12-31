@@ -167,6 +167,12 @@ import { drawCustomer, drawLetterScene } from '../src/render/customerArt.js';
 import { groupRisks } from '../src/sim/company.js';
 import { tankOfFish, fishOfTank } from '../src/sim/tanks.js';
 import { Game } from '../src/game.js';
+import { STAT_FOODS } from '../src/data/upgrades.js';
+import { boostOf, boostFor } from '../src/data/stats.js';
+import { giftText } from '../src/sim/breeding.js';
+import { petWait } from '../src/sim/wellbeing.js';
+import { openBoost } from '../src/ui/boostDialog.js';
+import { CONTESTS as CONTEST_LIST } from '../src/sim/contests.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
@@ -2274,7 +2280,7 @@ test('fish panel: the buttons stay outside the scrolling part, work, and explain
   p.move = () => did.push('move'); p.sell = () => did.push('sell');
   try {
     p.open(a);
-    assert(shown() === 'pet,pair,hoops,show,lesson,gift,tree,move,sell', shown());
+    assert(shown() === 'pet,pair,hoops,show,lesson,gift,boost,tree,move,sell', shown());
     assert(!p.el.querySelector('.fp-rows button') && p.$('.fp-actions').parentNode === p.el, 'no action scrolls away');
     assert(btn('pair').querySelector('.fp-badge')?.textContent === '1' && document.querySelector('.fp-pair') === btn('pair'), 'partner badge, and the guide finds it');
     btn('show').click(); btn('lesson').click();
@@ -2284,8 +2290,8 @@ test('fish panel: the buttons stay outside the scrolling part, work, and explain
     assert(did.join() === 'pet,pair,hoops,show,move,sell', did.join());
     const coins = st.player.coins; btn('gift').click(); assert(st.player.coins < coins, 'treat bought');
     a.illness = { id: 'finrot', since: 0 }; p.refresh(); btn('treat').click();
-    assert(shown() === 'pet,pair,hoops,treat,lesson,gift,tree,move,sell' && did.at(-1) === 'treat', `sick: ${shown()}`);
-    a.illness = null; st.player.level = 5; st.tanks.length = 1; p.refresh(); assert(shown() === 'pet,pair,hoops,show,tree,sell', `level 5: ${shown()}`);
+    assert(shown() === 'pet,pair,hoops,treat,lesson,gift,boost,tree,move,sell' && did.at(-1) === 'treat', `sick: ${shown()}`);
+    a.illness = null; st.player.level = 5; st.tanks.length = 1; p.refresh(); assert(shown() === 'pet,pair,hoops,show,boost,tree,sell', `level 5: ${shown()}`);
     const bella = Object.assign(createFish('bella', { growth: 1 }), { m: { size: 1 } }); st.fish.push(bella); p.open(bella);
     assert(btn('sell').hidden, 'Bella is not for sale');
   } finally { p.onPanelClosed = null; p.close(); p.el.remove(); }
@@ -3140,6 +3146,109 @@ test('vibration: the right moments, not too often, and only when switched on', (
   assert(go('minigame:bonk') === 1 && go('minigame:miss') === 1 && go('fishing:bite') === 1 && go('minigame:record', 'race') === 1 && go('fish:died', {}) === 1 && go('fish:eaten', {}) === 1, 'felt'); assert(go('minigame:finished', 'race', { stars: 3 }) === 1 && go('minigame:finished', 'race', { stars: 2 }) === 0, 'three stars only'); assert(!go('minigame:point') && !go('treasure:collected', { kind: 'coin' }), 'coins stay calm');
   now += 1000; const n = felt.length; for (let i = 0; i < 30; i++) { ev.emit('minigame:bonk'); now += 10; } assert(felt.length - n === 2, `a pause between buzzes: ${felt.length - n}`); st.settings.vibrate = false; assert(!go('minigame:bonk') && !go('fish:died', {}), 'switched off');
   const e2 = new Events(); hookUpHaptics({ state: newGameState(), events: e2 }, null); e2.emit('minigame:bonk'); hookUpHaptics({ state: newGameState(), events: e2 }, () => { throw new Error('no'); }); e2.emit('minigame:bonk');
+});
+
+/** A tank with a starfish: real wellbeing and helpers, fish that stay where they are, and a clock that can be wound on. */
+function cuddleTank(n, tier = 1, species = 'stripe_dart') {
+  const st = newGameState(), ev = new Events(), pets = [];
+  st.fish = Array.from({ length: n }, (_, i) => makeFish(species, { growth: 1, fun: 20, friendship: i * 10 }));
+  st.fish.forEach((f, i) => { f.personality = 'lazy'; f.m = { x: 200 + i * 150, y: 300, size: 1, facing: 1 }; });
+  st.helpers.starfish = { tier, on: true, opts: {} };
+  const g = Object.assign(fakeGame(st), { events: ev, fishById: (id) => st.fish.find((f) => f.id === id), drawBehindFish: [], drawAboveFish: [], drawOnGlass: [], panel: { fish: null } });
+  const wb = g.wellbeing = new WellbeingSystem(g), hs = new HelperSystem(g), real = Date.now; let now = real();
+  ev.on('fish:petted', (f, by) => pets.push({ f, by, at: now }));
+  const run = (secs) => { Date.now = () => now; try { for (let t = 0; t < secs; t += 0.1) { now += 100; hs.update(0.1, 0.1, t); } } finally { Date.now = real; } };
+  const asNow = (fn) => { Date.now = () => now; try { return fn(); } finally { Date.now = real; } };
+  return { st, g, wb, hs, ev, pets, run, asNow };
+}
+
+test('starfish: pets at its pace, shy friends first, and waits 90 seconds per fish', () => {
+  for (const [tier, want] of [[1, 30], [2, 60]]) { const c = cuddleTank(12, tier); c.run(600); near(c.pets.length, want, 3, `tier ${tier} in 10 minutes`); assert(c.pets.every((p) => p.by === 'starfish'), 'by'); }
+  const c = cuddleTank(2, 2); c.run(400);
+  assert(c.pets[0].f === c.st.fish[0], 'lowest friendship first');
+  for (const f of c.st.fish) { const at = c.pets.filter((p) => p.f === f).map((p) => p.at); assert(at.length >= 3 && at.every((v, i) => !i || v - at[i - 1] >= 90000), `90 s: ${at.length}`); }
+});
+
+test('starfish: a real pet, shares the wait with yours, and leaves the open fish to you', () => {
+  const c = cuddleTank(1), f = c.st.fish[0]; c.run(25);
+  assert(c.pets.length === 1 && f.fun === 28 && f.friendship === 3 && c.st.stats.petted === 1, `fun ${f.fun}, friendship ${f.friendship}`);
+  assert(c.asNow(() => !c.wb.pet(f) && petWait(f) > 60), 'yours waits too');
+  const d = cuddleTank(1); assert(d.asNow(() => d.wb.pet(d.st.fish[0])) && d.pets[0].by === null, 'yours'); d.run(80); assert(d.pets.length === 1, 'after yours it waits'); d.run(40); assert(d.pets.length === 2, 'then it comes');
+  const e = cuddleTank(2); e.g.panel.fish = e.st.fish[0]; e.run(200); assert(e.pets.length && e.pets.every((p) => p.f === e.st.fish[1]), 'open fish skipped');
+  e.g.panel.fish = null; e.st.fish[0].m.petAt = Date.now() + 9e9; assert(petWait(e.st.fish[0]) === 0, 'a clock moved back never locks a fish');
+});
+
+test('starfish: Bella pays 100 each time; off, in games and in other tanks it rests', () => {
+  const b = cuddleTank(1, 2, 'bella'), coins = b.st.player.coins; b.run(300);
+  assert(b.pets.length >= 3 && b.st.player.coins === coins + 100 * b.pets.length, `${b.pets.length} pets, ${b.st.player.coins - coins} coins`);
+  const off = cuddleTank(3); off.hs.setOn('starfish', false); off.run(100); assert(!off.pets.length, 'off');
+  const busy = cuddleTank(3); busy.g.minigames = { active: {} }; busy.run(100); assert(!busy.pets.length, 'in a game');
+  const none = cuddleTank(3); none.st.helpers = {}; none.run(100); assert(!none.pets.length, 'another tank');
+  const court = cuddleTank(1); court.st.fish[0].m.goalBy = 'court'; court.run(100); assert(!court.pets.length, 'not while courting');
+});
+
+const boosted = (f, id, min = 5) => Object.assign(f, { statBoost: { id, until: Date.now() + min * 60000 } });
+
+test('stat foods: buy, give, one boost at a time', () => {
+  const st = newGameState(), g = fakeGame(st), f = st.fish[0]; st.player.coins = 2000; st.player.pearls = 20; st.player.level = 4;
+  assert(!g.tank.buyFoodPack('plankton') && !st.foods.plankton, 'level lock'); st.player.level = 9;
+  for (const x of STAT_FOODS) assert(g.tank.buyFoodPack(x.id) && st.foods[x.id] === 2, x.id);
+  assert(st.player.coins === 1250 && st.player.pearls === 11, 'paid'); f.hunger = 0;
+  assert(g.tank.giveStatFood(f, 'plankton') && st.foods.plankton === 1 && boostOf(f).stat === 'speed' && f.hunger === 0, 'a full fish eats it');
+  near(boostOf(f).left, 600000, 1000, 'ten minutes');
+  assert(!g.tank.giveStatFood(f, 'plankton') && st.foods.plankton === 1, 'same food: nothing wasted');
+  assert(g.tank.giveStatFood(f, 'mussels') && boostOf(f).stat === 'stamina' && !boostFor(f, 'speed'), 'replaced');
+  delete st.foods.nimbleAlgae; assert(!g.tank.giveStatFood(f, 'nimbleAlgae') && boostOf(f).stat === 'stamina', 'none left'); assert(!g.tank.giveStatFood(f, 'shrimp'), 'not a stat food');
+  assert(boostOf(f, Date.now() + 601000) === null && boostOf({}) === null && boostOf(null) === null, 'it ends');
+});
+
+test('stat foods: +20 in one stat, up to 100, in games and the speed race, never in price or stars', () => {
+  const f = starFish(0), was = fishStats(f), own = JSON.stringify([geneStats(f), starValue(f), fishSaleValue(f)]), speed = CONTEST_LIST.find((c) => c.id === 'speed'), pts = speed.score(f);
+  boosted(f, 'nimbleAlgae'); const now = fishStats(f);
+  assert(now.agility === Math.min(100, was.agility + 20) && now.speed === was.speed && now.stamina === was.stamina, JSON.stringify([was, now]));
+  assert(speed.score(f) > pts && JSON.stringify([geneStats(f), starValue(f), fishSaleValue(f)]) === own, 'race yes, value no');
+  assert(fishStats(boosted(starFish(30), 'plankton')).speed === 100, 'never above 100');
+  boosted(f, 'nimbleAlgae', -1); assert(JSON.stringify(fishStats(f)) === JSON.stringify(was) && speed.score(f) === pts, 'over');
+});
+
+test('stat foods: saved, checked, and never used by the auto-feeder', () => {
+  const st = newGameState(), f = st.fish[0], back = (s) => normalize(migrate(JSON.parse(JSON.stringify(s)))).state; boosted(f, 'plankton'); st.foods = { plankton: 2, mussels: 1 };
+  const r = back(serialize(st)); assert(boostOf(r.fish[0]).stat === 'speed' && r.foods.plankton === 2 && r.foods.mussels === 1, 'saved');
+  for (const bad of [{ id: 'cake', until: 9e15 }, 'x', 7, { until: 5 }]) { const s = serialize(st); s.fish[0].statBoost = bad; s.checksum = checksum(s); assert(back(s).fish[0].statBoost === null, JSON.stringify(bad)); }
+  const long = serialize(st); long.fish[0].statBoost = { id: 'plankton', until: 9e15 }; long.checksum = checksum(long); assert(boostOf(back(long).fish[0]).left <= 600000, 'never longer than ten minutes');
+  const g = Object.assign(fakeGame(st), { drawBehindFish: [], drawAboveFish: [], drawOnGlass: [] }), types = []; g.food.drop = (x, y, type) => types.push(type);
+  f.hunger = 90; f.m = { x: 300, y: 300, size: 1 }; st.helpers.feeder = { tier: 2, on: true, opts: { premium: true } }; new HelperSystem(g).planFeeding();
+  assert(types.length && types.every((x) => x === 'flakes') && st.foods.plankton === 2, types.join());
+});
+
+test('stat foods: babies are born better, for good', () => {
+  const r = seeded('gifts'), a = starFish(0), b = starFish(0), S = { speed: 10 }, N = 4000;
+  const avg = (gifts, id, p = a, q = b) => mean(Array.from({ length: N }, () => traits({ genes: inherit(p, q, r, gifts) })[id]));
+  near(avg([S, null], 'speed'), 5, 0.6, 'one parent'); near(avg([S, S], 'speed'), 10, 0.6, 'both parents');
+  near(avg([S, { stamina: 10 }], 'speed'), 5, 0.6, 'two foods, speed'); near(avg([S, { stamina: 10 }], 'stamina'), 5, 0.6, 'two foods, stamina'); near(avg([S, S], 'agility'), 0, 0.6, 'other stats');
+  const top = starFish(28); for (let i = 0; i < 500; i++) assert(traits({ genes: inherit(top, top, r, [S, S]) }).speed <= 30, 'limit');
+  const kids = Array.from({ length: 200 }, () => ({ id: 'k', genes: inherit(a, b, r, [S, S]) })); // their own babies, without food
+  near(mean(Array.from({ length: N }, (_, i) => traits({ genes: inherit(kids[i % 200], kids[(i * 7 + 3) % 200], r) }).speed)), 10, 1.2, 'grandchildren');
+  // without food the same random numbers give the same baby as before
+  assert(JSON.stringify(inherit(a, b, seeded('same'))) === JSON.stringify(inherit(a, b, seeded('same'), [null, null])), 'no food, no change');
+  let inside = 0; const [lo, hi] = babyRange(a, b, 'speed', [S, S]); for (let i = 0; i < 1000; i++) { const v = traits({ genes: inherit(a, b, r, [S, S]) }).speed; inside += v >= lo && v <= hi; } assert(inside > 740 && inside < 920, `forecast ${inside / 10}%`);
+});
+
+test('stat foods: the running boost counts when eggs are laid', () => {
+  const st = newGameState(), now = Date.now(), a = boosted(starFish(0), 'plankton'), b = boosted(starFish(0), 'plankton');
+  const speed = (at) => mean(Array.from({ length: 2000 }, () => traits(rollBaby(st, a, b, at)).speed));
+  near(speed(now), 10, 0.8, 'running'); near(speed(now + 6 * 60000), 0, 0.8, 'over');
+  assert(giftText(a, b) === '+10 speed' && giftText(a, boosted(starFish(0), 'mussels')) === '+5 speed and +5 stamina' && giftText(starFish(0), starFish(0)) === '', 'words');
+  assert(babyForecast(a, b).speed[0] === babyForecast(starFish(0), starFish(0)).speed[0] + 10, 'forecast');
+});
+
+test('stat foods: the Boost button asks before replacing', async () => {
+  const st = newGameState(), f = st.fish[0], g = fakeGame(st), opened = []; Object.assign(g, { fishById: (id) => st.fish.find((x) => x.id === id), shop: { open: (tab) => opened.push(tab) } });
+  const press = async (label) => { await new Promise((r) => setTimeout(r, 30)); const b = [...document.querySelectorAll('.overlay')].at(-1)?.querySelectorAll('button') || []; const hit = [...b].find((x) => x.textContent.startsWith(label)); assert(hit, `button ${label}: ${[...b].map((x) => x.textContent)}`); hit.click(); await new Promise((r) => setTimeout(r, 260)); };
+  let p = openBoost(g, f); await press('Shop'); assert(await p === false && opened[0] === 'food', 'none left: shop');
+  st.foods = { plankton: 2, mussels: 1 }; p = openBoost(g, f); await press('Speed (2)'); assert(await p && boostOf(f).stat === 'speed', 'given');
+  p = openBoost(g, f); await press('Stamina'); await press('Cancel'); assert(!await p && boostOf(f).stat === 'speed' && st.foods.mussels === 1, 'kept');
+  p = openBoost(g, f); await press('Stamina'); await press('Replace'); assert(await p && boostOf(f).stat === 'stamina' && !st.foods.mussels, 'replaced');
 });
 
 // ?part=1/3 runs every third test, so the suite can be split over several pages

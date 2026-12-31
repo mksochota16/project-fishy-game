@@ -17,7 +17,8 @@ import { breedStatus, readyPartners } from './breeding.js';
 import { fishCapacity } from '../data/economy.js';
 import { SPECIES_BY_ID } from '../data/species.js';
 import { PREMIUM_BY_ID } from '../data/upgrades.js';
-import { drawCrab, drawSnail, drawShrimp, drawOctopus, drawNurse, drawFilter, drawFeeder, drawDiver, drawWarmGlow, drawLampGlow } from '../render/helperArt.js';
+import { drawCrab, drawSnail, drawShrimp, drawStarfish, drawOctopus, drawNurse, drawFilter, drawFeeder, drawDiver, drawWarmGlow, drawLampGlow } from '../render/helperArt.js';
+import { petWait } from './wellbeing.js';
 import { drawTreasure } from './treasures.js';
 
 const SNAIL_SHELLS = [{}, { shell2: '#ff9ec7', shell: '#c2477f' }, { shell2: '#8fe3d0', shell: '#2f8f8a' }];
@@ -39,6 +40,7 @@ export class HelperSystem {
     this.crab = { x: 300, dir: 1, walk: 0, target: null, pause: 0, blink: 0 };
     this.snails = [[500, 300], [900, 500], [250, 600]].map(([x, y]) => ({ x, y, ang: 0, goal: null }));
     this.shrimp = { x: 200, y: 600, vx: 0, target: null, stay: 0, timer: 5, flick: 0, facing: 1 };
+    this.star = { x: 420, y: 560, target: null, stay: 0, timer: 5, stroke: 0, facing: 1 };
     this.octo = { timer: 20, wave: 0, blink: 0 };
     this.nurse = { x: 160, y: 200, target: null, timer: 6, facing: 1 };
     this.bubbler = { timer: 60, puff: 0 };
@@ -58,6 +60,7 @@ export class HelperSystem {
     Object.assign(this.crab, { x: rand(200, w - 200), target: null, pause: 0, wander: null });
     for (const s of this.snails) this.placeSnail(s);
     Object.assign(this.shrimp, { target: null, stay: 0, timer: 5 });
+    Object.assign(this.star, { target: null, stay: 0, timer: 5, stroke: 0 });
     this.octo.timer = 20;
     Object.assign(this.nurse, { target: null, timer: 6 });
     this.bubbler.timer = 60;
@@ -139,6 +142,7 @@ export class HelperSystem {
     if (this.tier('crab') && !busy) this.updateCrab(dt, t);
     if (this.tier('snail') && !game.wellbeing?.wiping) this.updateSnails(dt, simDt);
     if (this.tier('shrimp') && !busy) this.updateShrimp(dt, t);
+    if (this.tier('starfish') && !busy) this.updateStarfish(dt, t);
     if (this.tier('octopus') && !busy) this.updateOctopus(dt);
     if (this.tier('nurse') && !busy) this.updateNurse(dt);
     if (this.tier('bubbler')) this.updateBubbler(dt);
@@ -328,6 +332,49 @@ export class HelperSystem {
     } else if (sh.stay === 0 && Math.random() < dt * 0.05) sh.target = null; // gave up chasing
   }
 
+  /** The starfish may pet this fish: it is free, its last pet is long enough ago, and you aren't looking at it to pet it yourself. */
+  canCuddle(f) {
+    return petWait(f) <= 0 && this.game.panel?.fish !== f && !['court', 'hunt', 'flee'].includes(f.m.goalBy);
+  }
+
+  updateStarfish(dt, t) {
+    const s = this.star, st = this.state;
+    s.timer -= dt;
+    if (s.target && (!this.game.fishById(s.target.id) || !this.canCuddle(s.target))) { s.target = null; s.stay = 0; }
+    if (!s.target && s.timer <= 0) {
+      s.target = st.fish.filter((f) => this.canCuddle(f)).sort((a, b) => (a.friendship || 0) - (b.friendship || 0))[0] || null;
+      s.stay = 0;
+      s.timer = s.target ? this.tierDef('starfish').every : 2; // nobody to pet: look again soon
+    }
+    s.stroke = damp(s.stroke, s.stay > 0 ? 1 : 0, 6, dt);
+    if (!s.target) {
+      // idle in the open water on the right
+      this.glide(s, this.game.renderer.worldW * 0.72 + Math.sin(t * 0.25) * 90, SAND_Y - 130 + Math.sin(t * 0.7) * 22, 60, dt);
+      return;
+    }
+    const f = s.target, m = f.m;
+    const d = this.glide(s, m.x - m.facing * 12 * m.size, m.y - 34 * m.size - 26, 260, dt);
+    if (d > 45 && !s.stay) return;
+    s.stay += dt;
+    s.facing = m.facing;
+    if (s.stay < 1.8) return;
+    this.game.wellbeing.pet(f, { by: 'starfish' });
+    s.target = null;
+    s.stay = 0;
+  }
+
+  /** Move a floating helper towards a place; returns how far it was. */
+  glide(o, tx, ty, speed, dt) {
+    const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy);
+    if (d > 2) {
+      const step = Math.min(d, speed * dt);
+      o.x += (dx / d) * step;
+      o.y += (dy / d) * step;
+      if (Math.abs(dx) > 6) o.facing = Math.sign(dx);
+    }
+    return d;
+  }
+
   swimShrimp(tx, ty, speed, dt) {
     const sh = this.shrimp;
     const dx = tx - sh.x, dy = ty - sh.y, d = Math.hypot(dx, dy);
@@ -393,15 +440,7 @@ export class HelperSystem {
   }
 
   moveNurse(tx, ty, speed, dt) {
-    const n = this.nurse;
-    const dx = tx - n.x, dy = ty - n.y, d = Math.hypot(dx, dy);
-    if (d > 2) {
-      const step = Math.min(d, speed * dt);
-      n.x += (dx / d) * step;
-      n.y += (dy / d) * step;
-      if (Math.abs(dx) > 6) n.facing = Math.sign(dx);
-    }
-    return d;
+    return this.glide(this.nurse, tx, ty, speed, dt);
   }
 
   updateBubbler(dt) {
@@ -471,6 +510,10 @@ export class HelperSystem {
     if (this.tier('shrimp')) {
       const sh = this.shrimp;
       ctx.save(); ctx.translate(sh.x, sh.y); ctx.scale(sh.facing * 1.15, 1.15); drawShrimp(ctx, t, { flick: sh.flick }); ctx.restore();
+    }
+    if (this.tier('starfish')) {
+      const s = this.star;
+      ctx.save(); ctx.translate(s.x, s.y); ctx.scale(s.facing * 1.15, 1.15); drawStarfish(ctx, t, { stroke: s.stroke }); ctx.restore();
     }
     if (this.tier('nurse')) {
       const n = this.nurse;

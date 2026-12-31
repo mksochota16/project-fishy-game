@@ -15,7 +15,12 @@ import {
   tankContext, updateHappiness, updateCleanliness, addFun, addFriendship, UNHAPPY, VERY_HAPPY,
 } from './happiness.js';
 
-const PET_COOLDOWN = 90; // seconds between pets of the same fish
+export const PET_COOLDOWN = 90; // seconds between pets of the same fish
+/** Seconds until this fish can be petted again, by you or the starfish. */
+export function petWait(f) {
+  const ago = (Date.now() - (f.m?.petAt || 0)) / 1000;
+  return ago < 0 ? 0 : Math.max(0, PET_COOLDOWN - ago); // below 0: the clock was moved back
+}
 
 export class WellbeingSystem {
   constructor(game) {
@@ -50,20 +55,19 @@ export class WellbeingSystem {
 
   get state() { return this.game.state; }
 
-  /** Tap "Pet" in the info panel: a little fun and friendship, with a cooldown. */
-  pet(f) {
-    const now = performance.now() / 1000;
-    if (f.m.petAt && now - f.m.petAt < PET_COOLDOWN) {
-      this.game.toasts.show(`${f.name} just had a cuddle. Try again in a moment.`, { icon: 'heart', ms: 2200, kind: 'answer' });
+  /** Tap "Pet" in the info panel: a little fun and friendship, with a cooldown. `by`: a helper did it, not you. */
+  pet(f, { by = null } = {}) {
+    if (petWait(f) > 0) {
+      if (!by) this.game.toasts.show(`${f.name} just had a cuddle. Try again in a moment.`, { icon: 'heart', ms: 2200, kind: 'answer' });
       return false;
     }
-    f.m.petAt = now;
+    f.m.petAt = Date.now();
     addFun(f, 8, this.game.events);
     addFriendship(f, 3, this.game.events);
     f.m.pulse = 1;
     for (let i = 0; i < 5; i++) this.game.breeding?.spawnHeart(f.m.x + rand(-20, 20), f.m.y - 20 * f.m.size);
     this.state.stats.petted = (this.state.stats.petted || 0) + 1;
-    this.game.events.emit('fish:petted', f);
+    this.game.events.emit('fish:petted', f, by);
     if (f.speciesId === 'bella') this.woof(f);
     return true;
   }
