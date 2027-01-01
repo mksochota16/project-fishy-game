@@ -35,6 +35,7 @@ import { PERSONALITIES, LIKE_FOODS } from '../data/traits.js';
 import { defaultTankName } from '../sim/tanks.js';
 import { GRACE_LONG } from '../sim/company.js';
 import { normalizeOrders } from '../sim/orders.js';
+import { normalizeTrips } from '../sim/bellaTrips.js';
 import { normalizeHall, checkHall } from '../sim/hall.js';
 import { normalizeFamily, normalizeRecords, syncFamily } from '../sim/family.js';
 
@@ -103,6 +104,7 @@ export function newGameState(now = Date.now()) {
     family: {},
     records: {},
     hall: { s: {}, big: 0 },
+    bellaTrips: { day: '', parcel: null, items: [], dry: 0 },
     orders: null,
     colorPotion: 0,
     spaAt: 0,
@@ -431,6 +433,7 @@ export function normalize(data) {
     orders: normalizeOrders(data.orders),
     records: normalizeRecords(data.records),
     hall: normalizeHall(data.hall),
+    bellaTrips: normalizeTrips(data.bellaTrips),
     colorPotion: Math.floor(num(data.colorPotion, 0, 0, 99)),
     spaAt: num(data.spaAt, 0, 0),
     themesOwned: Array.from(new Set(['lagoon', ...(Array.isArray(data.themesOwned) ? data.themesOwned : [])]))

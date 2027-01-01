@@ -19,7 +19,7 @@ export function leapCandidate(fish, x, y) {
   let best = null, bd = Infinity;
   for (const f of fish) {
     const m = f.m;
-    if (!m || m.trick || m.goalBy === 'court' || f.health < 40) continue;
+    if (!m || m.trick || m.goalBy === 'court' || m.goalBy === 'trip' || f.health < 40) continue;
     const dx = Math.abs(m.x - x), dy = m.y - y;
     if (dx > 170 || dy < 40 || dy > 460) continue;
     const d = dx * 1.5 + dy;

@@ -8,6 +8,9 @@ import { homeLabel, friendNames } from '../sim/company.js';
 import { speciesStats, statBarsHtml } from '../data/stats.js';
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
+import { tripsOf, SET_PRIZE } from '../sim/bellaTrips.js';
+import { SOUVENIRS } from '../data/souvenirs.js';
+import { drawSouvenirIcon } from '../render/souvenirArt.js';
 import { inHall } from '../sim/hall.js';
 import { allFish } from '../sim/tanks.js';
 import { RARITY, SPECIES_BY_ID, SECRET_SPECIES } from '../data/species.js';
@@ -174,6 +177,23 @@ export class FishdexPanel extends SidePanel {
     if (reward.coins) this.game.state.stats.earned += reward.coins;
   }
 
+  /** What Bella has brought home. */
+  souvenirs() {
+    const have = tripsOf(this.game.state).items, sec = document.createElement('section');
+    sec.className = 'de-sec de-souvenirs';
+    sec.innerHTML = `<h4>Souvenirs (${have.length} of ${SOUVENIRS.length})</h4><p class="note"></p><div class="souvenir-grid"></div>`;
+    sec.querySelector('.note').innerHTML = `Once a day Bella goes on an adventure and brings a present, and sometimes a souvenir. ${have.length < SOUVENIRS.length ? `The whole set brings ${priceHtml(SET_PRIZE)}.` : 'You have them all!'}`;
+    for (const s of SOUVENIRS) {
+      const el = document.createElement('div'), got = have.includes(s.id);
+      el.className = `souvenir${got ? '' : ' missing'}`;
+      el.innerHTML = '<canvas width="96" height="96"></canvas><b></b><small></small>';
+      el.querySelector('b').textContent = got ? s.name : '?'; el.querySelector('small').textContent = got ? s.desc : '';
+      if (got) drawSouvenirIcon(el.querySelector('canvas'), s.id); else el.querySelector('canvas').remove();
+      sec.querySelector('.souvenir-grid').appendChild(el);
+    }
+    return sec;
+  }
+
   // ---------- entry ----------
 
   renderEntry(sp) {
@@ -236,6 +256,8 @@ export class FishdexPanel extends SidePanel {
         ? `<p>Sold in the shop for ${priceHtml(sp.price)}.</p>`
         : `<p>Arrives in the shop at level ${sp.unlockLevel}.</p>`;
     } else this.renderHints(how, sp);
+
+    if (sp.secret && known) wrap.querySelector('.de-how').after(this.souvenirs());
 
     // facts
     const facts = wrap.querySelector('.de-facts .de-dl');

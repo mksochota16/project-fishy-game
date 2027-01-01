@@ -3,6 +3,7 @@
  * routes input, and connects simulation events to UI feedback.
  */
 import { checkHall } from './sim/hall.js';
+import { BellaTrips } from './sim/bellaTrips.js';
 import { EnvArt } from './render/envArt.js';
 import { CompanySystem, wrongHome, ailing, holdGrace } from './sim/company.js';
 import { workAway, awayLines, AWAY_MIN_MS } from './sim/helpersAway.js';
@@ -128,6 +129,7 @@ export class Game {
     new ContestSystem(this); // sets this.contests
     new WaterLife(this); // sets this.waterLife
     new VisitorSystem(this); // sets this.visitors
+    new BellaTrips(this); // sets this.bellaTrips
     new Tips(this); // sets this.tips
     new PhotoSystem(this); // sets this.photos
     new QuestSystem(this); // sets this.quests
@@ -640,7 +642,7 @@ export class Game {
       const energy = (1 - dis * 0.6) * (f.hunger >= HUNGRY_AT ? 0.92 : 1);
 
       // --- food seeking ---
-      const courting = m.goalBy === 'court' || m.goalBy === 'hunt' || m.goalBy === 'flee'; // no time to eat
+      const courting = m.goalBy === 'court' || m.goalBy === 'hunt' || m.goalBy === 'flee' || m.goalBy === 'trip'; // no time to eat
       let target = m.foodId ? foods.find((p) => p.id === m.foodId) : null;
       if (!wantsFood(f) || courting) target = null;
       m.scan -= dt;

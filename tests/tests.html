@@ -174,6 +174,10 @@ import { STAT_FOODS } from '../src/data/upgrades.js';
 import { boostOf, boostFor } from '../src/data/stats.js';
 import { checkHall, hallCount, hallReady, inHall, claimStatue, claimBig, HALL_BIG, HALL_PRIZE } from '../src/sim/hall.js';
 import { GOALS, pairSpecies, bestPairs, pairScore, babyStars } from '../src/sim/matchmaker.js';
+import { BellaTrips, mayLeave, packParcel, openParcel, parcelText, SET_PRIZE } from '../src/sim/bellaTrips.js';
+import { FishdexPanel } from '../src/ui/fishdex.js';
+import { SOUVENIRS } from '../src/data/souvenirs.js';
+import { SOUVENIR_ART_IDS } from '../src/render/souvenirArt.js';
 import { renderHall } from '../src/ui/hall.js';
 import { giftText, krillParents } from '../src/sim/breeding.js';
 import { petWait } from '../src/sim/wellbeing.js';
@@ -3378,6 +3382,50 @@ test('best pairs: the page shows couples, reasons and other tanks', () => {
   assert(m.foot.hidden, 'no selling here'); const key = m.key; m.refresh(); assert(m.key === key, 'nothing new'); st.tanks[1].fish[0].hunger = 0; m.refresh(); assert(!m.body.textContent.includes('hungry'), 'fed');
   m.body.querySelectorAll('.fm-pair .fm-card')[1].click(); assert(went.join() === 'Eve', 'leads to the fish');
   st.fish = []; m.refresh(); assert(m.body.textContent.includes('You need a grown male and female'), 'nobody to pair'); m.close(); m.el.remove();
+});
+
+const withBella = () => { const st = newGameState(); st.fish.push(createFish('bella', { growth: 1, health: 100, hunger: 10 })); return st; };
+
+test('bella\'s adventures: a parcel a day, and every kind of present arrives', () => {
+  const st = withBella(), seen = new Set(); st.player.level = 20; st.medicine = 0;
+  assert(mayLeave(st, '2027-01-01'), 'first day');
+  for (let d = 1; d <= 300; d++) {
+    const day = `day ${d}`, before = [st.player.coins, st.player.pearls, Object.values(st.foods).reduce((a, b) => a + b, 0), st.medicine]; assert(mayLeave(st, day), 'a new day'); const p = packParcel(st, day); assert(!mayLeave(st, day) && !mayLeave(st, 'later'), 'not before it is opened');
+    const got = openParcel(st), after = [st.player.coins, st.player.pearls, Object.values(st.foods).reduce((a, b) => a + b, 0), st.medicine], extra = got.set ? [SET_PRIZE.coins, SET_PRIZE.pearls, 0, 0] : [0, 0, 0, 0];
+    const diff = after.map((v, i) => v - before[i] - extra[i]), want = [p.coins || 0, p.pearls || 0, p.n || 0, p.medicine || 0]; assert(diff.join() === want.join() && diff.filter(Boolean).length === 1, `${diff} for ${want}`); seen.add(want.findIndex(Boolean));
+    assert(!openParcel(st) && !mayLeave(st, day), 'opened once, one trip a day'); assert(parcelText(p).length > 5 && !parcelText(p).includes('undefined'), parcelText(p));
+  }
+  assert(seen.size === 4 && st.bellaTrips.items.length === SOUVENIRS.length, 'all kinds, all souvenirs');
+});
+
+test('bella\'s adventures: no souvenir twice, the prize for the set once, in about five weeks', () => {
+  let days = 0, sets = 0; const N = 60;
+  for (let k = 0; k < N; k++) { const st = withBella(); let gap = 0; for (let d = 0; d < 90; d++) { packParcel(st, `d${d}`); const p = openParcel(st); if (p.souvenir) gap = 0; else if (st.bellaTrips.items.length < 12) assert(++gap <= 5, 'never long without'); if (p.set) { sets++; days += d + 1; } } assert(new Set(st.bellaTrips.items).size === 12 && st.bellaTrips.items.length === 12, 'all twelve'); }
+  assert(sets === N, 'one prize each'); near(days / N, 33, 5, 'days for the set');
+  assert(SOUVENIRS.every((s) => SOUVENIR_ART_IDS.includes(s.id)) && SOUVENIR_ART_IDS.length === 12, 'all drawn');
+});
+
+test('bella\'s adventures: the parcel is saved, damaged data loads', () => {
+  const st = withBella(), load = (d) => { d.checksum = checksum(d); return normalize(migrate(JSON.parse(JSON.stringify(d)))).state; }; st.bellaTrips.dry = 5; const p = packParcel(st); assert(p.souvenir, 'due');
+  const r = load(serialize(st)); assert(JSON.stringify(r.bellaTrips) === JSON.stringify(st.bellaTrips) && openParcel(r).souvenir === p.souvenir, 'the same parcel');
+  const old = serialize(st); delete old.bellaTrips; assert(mayLeave(load(old)), 'old save');
+  for (const bad of [null, 3, 'x', [], { items: 'ball' }, { items: ['ball', 'ball', 'cake'], parcel: 7, dry: 'a' }, { parcel: { coins: -5 } }, { parcel: { coins: 1e12, souvenir: 'cake' } }, { parcel: { food: 'cake', n: 99 } }, { day: 5 }]) { const d = serialize(st); d.bellaTrips = bad; const T = load(d).bellaTrips; assert(T.items.every((id) => id === 'ball') && T.items.length < 2 && !(T.parcel?.coins > 5000) && !T.parcel?.souvenir && !T.parcel?.food, JSON.stringify([bad, T])); }
+});
+
+test('bella\'s adventures: out, away, back, and a tap on the parcel', async () => {
+  const said = [], make = (st) => { const g = { state: st, systems: [], drawAboveFish: [], events: new Events(), renderer: { worldW: 1600 }, toasts: { show: (t) => said.push(t) } }; for (const f of st.fish) f.m = { x: 900, y: 300, size: 1 }; return { g, b: new BellaTrips(g), run(s) { for (let i = 0; i < s * 20; i++) this.b.update(0.05); } }; };
+  const st = withBella(), o = make(st), bella = st.fish[1]; o.run(30); assert(!o.b.trip, 'not at once'); o.g.panel = { fish: bella }; o.run(30); assert(!o.b.trip, 'not while her panel is open'); o.g.panel = null; o.run(1); assert(o.b.trip && st.bellaTrips.parcel && !o.b.spot(), 'off she goes');
+  o.run(8); assert(bella.m.x > 1700 && o.b.trip.phase === 'gone', 'out of sight'); o.run(28); assert(!o.b.trip && bella.m.x > 80 && bella.m.x < 1520 && !bella.m.goal && o.b.spot() && said.some((t) => t.includes('back with a parcel')), `back ${bella.m.x}`);
+  assert(!o.g.events.handle('tap:down', { x: 100, y: 600 }) && st.bellaTrips.parcel, 'missed'); const p = o.b.spot(); assert(o.g.events.handle('tap:down', { x: p.x, y: p.y }) && !st.bellaTrips.parcel && !o.b.spot(), 'opened');
+  await new Promise((r) => setTimeout(r, 30)); const d = [...document.querySelectorAll('.overlay')].at(-1); assert(d.textContent.includes('brought you a present') && d.textContent.includes('Inside:'), 'shown'); d.querySelector('button').click(); await new Promise((r) => setTimeout(r, 260));
+  o.run(120); assert(!o.b.trip, 'once a day');
+  const game = withBella(), q = make(game); q.run(45); assert(q.b.trip, 'left'); q.g.minigames = { active: {} }; q.run(1); assert(!q.b.trip && game.fish[1].m.x < 1521 && !q.b.spot(), 'a game calls her back'); q.g.minigames = null; assert(q.b.spot(), 'with the parcel');
+  const none = make(newGameState()), n = said.length; none.run(300); assert(!none.b.trip && !none.g.state.bellaTrips.parcel && said.length === n, 'nothing without her');
+});
+
+test('bella\'s adventures: her shelf in the Fishdex', () => {
+  const st = withBella(); st.bellaTrips.items = ['ball', 'duck']; const el = FishdexPanel.prototype.souvenirs.call({ game: { state: st } });
+  assert(el.querySelectorAll('.souvenir').length === 12 && el.querySelectorAll('.missing').length === 10 && el.textContent.includes('2 of 12') && el.textContent.includes('Rubber duck') && !el.textContent.includes('Old teapot'), el.textContent);
 });
 
 const HOUR = 3600e3;

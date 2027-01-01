@@ -647,3 +647,9 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **"Best pairs" page in My fish** (`src/sim/matchmaker.js`): choose a species and what to breed for (stars, speed, agility or stamina), and see the three couples from all tanks whose average baby is best, with the forecast, the star value and the chance of a perfect baby.
 - Only grown fish of the same species. Species without a gold statue come first, then the ones closest to perfect. It shows who isn't ready and why, and when the two live in different tanks. Pairing stays with the player.
 - **The forecast is more honest near the limit:** each of the two gene copies is capped on its own, so two perfect parents have a perfect baby in about 2% of eggs, not 14%. This also corrects the numbers shown while choosing a partner. Breeding itself is unchanged.
+
+## Bella's adventures (January 2027, v57)
+- **Once a day,** after about 40 seconds with her tank on screen, Bella swims off and is back half a minute later with a parcel above her head. Tap it to open it (`src/sim/bellaTrips.js`). It is packed and saved when she leaves, so it also waits after closing the game. Never during games, decorating or a dialog, or while her panel is open. Missed days don't add up.
+- **Presents:** one of coins (about 150 + 25 per level), 3 to 5 pearls, 2 portions of a food, or 3 doses of medicine.
+- **Souvenirs:** in a third of the parcels, and at the latest in the sixth, one of 12 (`src/data/souvenirs.js`), never twice. They stand on her Fishdex page. The full set brings 5,000 coins and 50 pearls. One trip a day, however many Bellas there are.
+- Nothing mentions this to players who haven't found her.

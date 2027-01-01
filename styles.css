@@ -1227,3 +1227,11 @@ body.minigame .fm-tab { display: none; }
 .fm-perfect { padding: 1px 8px; border-radius: 9px; background: #ffe9a3; color: #805500; }
 .fm-apart { padding: 0 6px; font-size: 11.5px; font-weight: 700; color: #a0522a; }
 .manager-panel.beside .fm-two { flex-direction: column; align-items: stretch; } .manager-panel.beside .fm-two .fm-card { flex: none; } .manager-panel.beside .fm-heart { align-self: center; }
+
+/* ---------- Bella's souvenirs ---------- */
+.souvenir-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.souvenir { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 104px; padding: 8px 6px; border-radius: 14px; background: #fff7d6; text-align: center; }
+.souvenir canvas { width: 48px; height: 48px; } .souvenir b { font-size: 12.5px; line-height: 1.15; } .souvenir small { font-size: 11px; line-height: 1.25; color: #4b6f82; }
+.souvenir.missing { background: #eef6f9; } .souvenir.missing b { font-size: 26px; color: #b5cad3; }
+.souvenir-new { display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 8px; border-radius: 16px; background: #fff7d6; }
+.souvenir-new canvas { width: 66px; height: 66px; flex: none; } .souvenir-new div { display: grid; } .souvenir-new small { font-size: 13px; color: #4b6f82; }

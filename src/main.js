@@ -3,6 +3,8 @@
  * Boot order: claim the tab → open storage → load (or start a new game)
  * → apply time away → start autosave → run the loop.
  */
+import { packParcel } from './sim/bellaTrips.js';
+import { SOUVENIRS } from './data/souvenirs.js';
 import { tellHomeNews, tellHelpersNews } from './ui/homeDialog.js';
 import { GEAR, normalizeEnv } from './data/environment.js';
 import { inherit } from './sim/genes.js';
@@ -250,6 +252,10 @@ function devHooks() {
       Object.assign(st.stats, { fed: 340, grown: 3, collected: 30, bred: 1, earned: 800, maxFish: 4 });
       st.discovered.push('stripe_dart', 'moon_disc', 'golden_dotfish');
       st.shinies.push('sunny_dotfish');
+    }
+    if (params.has('bellaTrip')) { // ?bellaTrip: a parcel waits; ?bellaTrip=go: she leaves at once; ?bellaTrip=8: that many souvenirs
+      const v = params.get('bellaTrip'), T = st.bellaTrips;
+      if (v === 'go') game.bellaTrips.here = 1e6; else { T.items = SOUVENIRS.slice(0, Number(v) || 0).map((s) => s.id); T.dry = 9; packParcel(st); }
     }
     if (params.has('pairs')) { game.manager.page = 'pairs'; game.manager.open(); }
     if (params.has('hall')) params.get('hall').split(',').forEach((id, i) => { st.hall.s[id] = { n: `Star ${i + 1}`, x: i % 2 ? 'f' : 'm', at: Date.now(), got: i % 3 && id !== 'bella' ? 0 : 1 }; }); // ?hall=species,…: every third prize already taken

@@ -335,7 +335,7 @@ export class HelperSystem {
 
   /** The starfish may pet this fish: it is free, its last pet is long enough ago, and you aren't looking at it to pet it yourself. */
   canCuddle(f) {
-    return petWait(f) <= 0 && this.game.panel?.fish !== f && !['court', 'hunt', 'flee'].includes(f.m.goalBy);
+    return petWait(f) <= 0 && this.game.panel?.fish !== f && !['court', 'hunt', 'flee', 'trip'].includes(f.m.goalBy);
   }
 
   updateStarfish(dt, t) {
