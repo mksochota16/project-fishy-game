@@ -64,7 +64,7 @@ export const ACHIEVEMENTS = [
     stat('orders'), [1, 15, 60], [{ coins: 150, pearls: 1 }, { coins: 900, pearls: 8 }, { coins: 3000, pearls: 25 }]),
   ...tiers('gifts', ['A true friend', 'Everyone\'s favourite'], 'Get a present from {n} regulars',
     (s) => s.orders?.gifts?.length || 0, [1, 8], [{ coins: 500, pearls: 5 }, { coins: 5000, pearls: 40 }]),
-  ...tiers('trophies', ['Trophy shelf', 'Hall of fame'], 'Win {n} different contest trophies',
+  ...tiers('trophies', ['Trophy shelf', 'Trophy room'], 'Win {n} different contest trophies',
     (s) => Object.values(s.contests || {}).reduce((n, r) => n + (r.trophies?.length || 0), 0), [4, 12], [{ coins: 800, pearls: 8 }, { coins: 5000, pearls: 50 }]),
   ...tiers('helpers', ['A little help', 'Busy workshop', 'Fully automated'], 'Own {n} different helpers',
     (s) => allHelpers(s).size, [1, 5, HELPERS.length], [{ coins: 80 }, { coins: 600, pearls: 5 }, { coins: 3000, pearls: 30 }]),

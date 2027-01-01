@@ -25,6 +25,8 @@ import { dayKey } from '../../src/sim/daily.js';
 import { giveLesson, giveTreat, spaDay, lessonPrice, treatPrice } from '../../src/data/care.js';
 import { feed } from '../../src/sim/fish.js';
 import { candidates, payFor } from '../../src/sim/orders.js';
+import { starValue } from '../../src/data/stars.js';
+import * as Hall from '../../src/sim/hall.js';
 import { canPair } from '../../src/sim/breeding.js';
 import { addFun, addFriendship } from '../../src/sim/happiness.js';
 import { CONTESTS, TIERS, contestRecord, cannotEnter, cooldownLeft } from '../../src/sim/contests.js';
@@ -33,7 +35,8 @@ import { COMPLETION, completionPct } from '../../src/sim/dex.js';
 const SIM = window.__SIM;
 const HELPER_ORDER = ['feeder', 'snail', 'crab', 'filter', 'bubbler', 'incubator', 'octopus', 'shrimp', 'starfish', 'lamp', 'nurse', 'timer', 'alarm'];
 
-export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) {
+export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {}, smart = true, hallOn = true } = {}) {
+  const hall = hallOn && Hall;
   const canvas = document.createElement('canvas');
   canvas.width = 844; canvas.height = 390;
   const game = new Game({ renderer: new Renderer(canvas), particles: new Particles(), timeScale: 1 });
@@ -45,7 +48,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   const R = {
     levels: [{ level: 1, h: 0, day: 0, coins: st.player.coins, pearls: st.player.pearls }],
     buys: [], pearlWait: 0, maxPearlWait: 0, coinWait: 0, maxCoinWait: 0,
-    games: 0, contests: 0, wins: 0, sold: 0, care: 0, recordPearls: 0, orders: 0, orderCoins: 0, orderExtra: 0, dreams: 0,
+    games: 0, contests: 0, wins: 0, sold: 0, care: 0, recordPearls: 0, orders: 0, orderCoins: 0, orderExtra: 0, dreams: 0, statues: 0, hallCoins: 0, hallPearls: 0,
   };
   let play = 0; // play seconds
   let t = 0;
@@ -147,6 +150,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
   /** Not the last male or female of its kind (the game warns players about that). */
   const spare = (f) => st.fish.filter((o) => o.speciesId === f.speciesId && o.sex === f.sex).length > 1;
 
+  const starsOf = (f) => starValue(f)?.pct ?? 0;
   function socialTick() {
     const cap = game.fishCapacity();
     // a courtship should never last for long
@@ -154,7 +158,11 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     if (R.courting > (R.maxCourting || 0)) { R.maxCourting = R.courting; R.courtingWhy = JSON.stringify(game.breeding.courtships.map((c) => ({ ...c, a: undefined, b: undefined }))).slice(0, 300); }
     // breed one ready couple at a time if there's room for babies
     if (st.fish.length + st.eggs.length < cap - 2 && !game.breeding.courtships?.length) {
-      outer: for (const a of st.fish) for (const b of st.fish) {
+      if (smart) { // a player after perfect fish: the best couple of all that are ready
+        let best = null;
+        for (const a of st.fish) for (const b of st.fish) if (a.sex === 'm' && !canPair(a, b)) { const v = starsOf(a) + starsOf(b); if (!best || v > best.v) best = { a, b, v }; }
+        if (best) game.breeding.beginCourtship(best.a, best.b);
+      } else outer: for (const a of st.fish) for (const b of st.fish) {
         if (a.sex === 'm' && !canPair(a, b)) { game.breeding.beginCourtship(a, b); break outer; }
       }
     }
@@ -169,7 +177,7 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     if (st.orders?.list.length && !game.orders.swapLeft()) { const o = st.orders.list.find((x) => x.want[0].k === 'sp' && !st.fish.some((f) => f.speciesId === x.want[0].v)); if (o) game.orders.swap(o.id); }
     // keep the tank from overflowing: sell the cheapest fish (keep a pair of each species)
     while (st.fish.length > cap) {
-      const sorted = [...st.fish].sort((a, b) => fishSaleValue(a).coins - fishSaleValue(b).coins);
+      const sorted = [...st.fish].sort((a, b) => (smart ? starsOf(a) - starsOf(b) : 0) || fishSaleValue(a).coins - fishSaleValue(b).coins);
       const f = sorted.find((x) => spare(x) && st.fish.filter((y) => y.speciesId === x.speciesId).length > 2) || sorted[0];
       game.sellFish(f); R.sold++;
     }
@@ -177,6 +185,11 @@ export function runSim({ min = 40, days = 120, dt = 0.5, log = () => {} } = {}) 
     for (const sp of SPECIES) {
       const mine = st.fish.filter((f) => f.speciesId === sp.id && f.growth >= 1 && !sp.breedingOnly);
       if (mine.length > 3 && st.fish.length > cap - 3) { const f = [...mine].reverse().find(spare); if (f) { game.sellFish(f); R.sold++; } }
+    }
+    if (hall) {
+      hall.checkHall(st);
+      for (const id of Object.keys(st.hall.s)) { const p = hall.claimStatue(st, id); if (p) { R.statues++; R.hallCoins += p.coins; R.hallPearls += p.pearls; } }
+      for (let n = 1; n <= hall.HALL_BIG; n++) { const p = hall.claimBig(st, n); if (p) { R.hallCoins += p.coins; R.hallPearls += p.pearls; } }
     }
     for (const a of ACHIEVEMENTS) if (achStatus(st, a) === 'ready') game.collection.claim(a);
     (st.daily?.tasks || []).forEach((tk, i) => game.daily.claim(i));

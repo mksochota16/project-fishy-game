@@ -1,5 +1,5 @@
 /**
- * Goals: achievements with rewards to claim. (Fish moved to the Fishdex.)
+ * Goals: achievements with rewards to claim, and the Hall of fame. (Fish moved to the Fishdex.)
  */
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
@@ -7,6 +7,8 @@ import { SPECIES, RARITY } from '../data/species.js';
 import { visibleAchievements, achStatus, readyCount, ACHIEVEMENTS } from '../data/achievements.js';
 import { drawPortrait } from './portrait.js';
 import { priceHtml } from './shopTabs.js';
+import { renderHall, hallKey } from './hall.js';
+import { hallReady } from '../sim/hall.js';
 
 export class CollectionPanel extends SidePanel {
   constructor(game) {
@@ -14,15 +16,16 @@ export class CollectionPanel extends SidePanel {
     this.tab = 'goals';
     this.liveMs = 1500;
     this.head.innerHTML = `
-      <div class="seg tabs" role="tablist" aria-label="Goals" hidden>
+      <div class="seg tabs" role="tablist" aria-label="Goals">
         <button role="tab" data-tab="goals">Goals<i class="badge" hidden></i></button>
+        <button role="tab" data-tab="hall">Hall of fame<i class="badge" hidden></i></button>
       </div>`;
     this.head.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; this.render(); }));
     game.hud.addNav('collection', 'Goals', ICONS.trophy, () => this.toggle(), 'decor');
 
     const sync = () => this.syncBadge();
     for (const ev of ['species:discovered', 'treasure:collected', 'fish:bred', 'egg:hatched', 'fish:grew', 'level:up',
-      'decor:changed', 'theme:bought', 'fish:sold', 'item:sold', 'state:loaded', 'fish:ate']) game.events.on(ev, sync);
+      'decor:changed', 'theme:bought', 'fish:sold', 'item:sold', 'state:loaded', 'fish:ate', 'fish:perfect']) game.events.on(ev, sync);
     game.events.on('species:discovered', () => {
       if (this.game.state.discovered.length > 1) { this.game.flags.collectionNew = true; this.syncBadge(); }
     });
@@ -40,8 +43,9 @@ export class CollectionPanel extends SidePanel {
   syncBadge() {
     const st = this.game.state;
     if (!st) return;
-    const ready = readyCount(st);
-    this.game.hud.setBadge('collection', ready > 0 || !!st.flags.collectionNew);
+    const ready = readyCount(st), hall = hallReady(st);
+    this.head.querySelector('[data-tab="hall"] .badge').hidden = hall === 0;
+    this.game.hud.setBadge('collection', ready > 0 || hall > 0 || !!st.flags.collectionNew);
     const tb = this.head.querySelector('[data-tab="goals"] .badge');
     tb.hidden = ready === 0;
     if (ready > (this.lastReady || 0) && this.lastReady !== undefined) {
@@ -57,12 +61,14 @@ export class CollectionPanel extends SidePanel {
       b.setAttribute('aria-selected', String(on));
     });
     this.body.innerHTML = '';
-    this.renderGoals();
+    if (this.tab === 'hall') renderHall(this.body, this.game, () => { this.render(); this.syncBadge(); });
+    else this.renderGoals();
     this.lastKey = this.key();
   }
 
   key() {
     const st = this.game.state;
+    if (this.tab === 'hall') return hallKey(st);
     return JSON.stringify([this.tab, st.discovered.length, st.fish.length, st.player.level, st.shinies.length,
       this.tab === 'goals' ? ACHIEVEMENTS.map((a) => achStatus(st, a)[0] + a.progress(st)[0]).join() : '']);
   }

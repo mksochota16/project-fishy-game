@@ -8,6 +8,7 @@ import { homeLabel, friendNames } from '../sim/company.js';
 import { speciesStats, statBarsHtml } from '../data/stats.js';
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
+import { inHall } from '../sim/hall.js';
 import { allFish } from '../sim/tanks.js';
 import { RARITY, SPECIES_BY_ID, SECRET_SPECIES } from '../data/species.js';
 import { TEMPER, PERSONALITIES } from '../data/traits.js';
@@ -61,7 +62,7 @@ export class FishdexPanel extends SidePanel {
   key() {
     const st = this.game.state;
     return JSON.stringify([this.view, this.filter, st.discovered.length, (st.seen || []).length, allFish(st).length, st.player.pearls,
-      st.dexRewards.claimed.length, st.dexRewards.badges.length, this.view ? JSON.stringify(st.dex[this.view] || {}) : '']);
+      st.dexRewards.claimed.length, st.dexRewards.badges.length, Object.keys(st.hall?.s || {}).length, this.view ? JSON.stringify(st.dex[this.view] || {}) : '']);
   }
 
   refresh() { if (this.key() !== this.lastKey) this.render(); }
@@ -132,7 +133,7 @@ export class FishdexPanel extends SidePanel {
       const s = this.status(sp);
       const owned = allFish(st).filter((f) => f.speciesId === sp.id).length;
       const card = document.createElement('button');
-      card.className = `dex-card dex-${s} r-${sp.rarity}`;
+      card.className = `dex-card dex-${s} r-${sp.rarity}${inHall(st, sp.id) ? ' dex-perfect' : ''}`;
       const named = s !== 'unknown' || !sp.breedingOnly;
       card.innerHTML = `<span class="dc-no">${dexNumber(sp.id)}</span>
         <canvas width="150" height="96"></canvas>

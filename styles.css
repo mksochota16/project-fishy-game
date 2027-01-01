@@ -1201,3 +1201,18 @@ body.minigame .fm-tab { display: none; }
 .play-panel .seg.tabs button { padding: 4px 9px; font-size: 13px; }
 @media (max-width: 700px) { .play-panel .seg.tabs button { padding: 4px 7px; font-size: 12.5px; } }
 .env-home.on { background: #dff5d8; }
+
+/* ---------- Hall of fame ---------- */
+.dex-card.dex-perfect, .hall-card.hall-gold { background: linear-gradient(#fffdf3, #fff3cc); box-shadow: 0 0 0 2px #f2b70a, 0 3px 0 2px #c98f08; }
+.hall-note { margin: 0; font-size: 13px; color: #35596b; }
+.collection-panel .dex-progress { display: flex; flex-wrap: wrap; }
+.collection-panel .dex-meter { flex: 1; }
+.hall-note { flex: 1 1 200px; }
+.collection-panel .dex-progress::before { content: ''; order: 1; flex-basis: 100%; height: 0; margin-bottom: -6px; }
+.hall-note, .collection-panel .dex-rewards { order: 2; }
+.hall-card canvas { aspect-ratio: 150 / 110; }
+.hall-grid { padding: 2px; gap: 11px; }
+.hall-card .dc-meta { justify-content: center; text-align: center; }
+.hall-card.dex-unknown .dc-meta { opacity: .7; }
+.hall-claim { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; background: var(--orange); color: #fff; box-shadow: 0 2px 0 #d9732a; }
+.hall-ready { animation: tutglow 1.2s ease-in-out infinite; }

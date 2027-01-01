@@ -637,3 +637,8 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 ## Bella is always perfect (January 2027, v54)
 - **All stats 100 and four stars (100%)**, at any age and in any mood (`perfect` in `src/data/species.js`). Nothing is saved, so every Bella players already have is perfect too.
 - Boost is hidden for her, because nothing goes above 100. How she swims in the tank, her 100 coins per pet, and not being sold, bred or counted in the family records stay the same.
+
+## Hall of fame (January 2027, v55)
+- **A gold statue for each species** of which you have had a perfect (100%) fish: the "Hall of fame" tab in Goals (`src/sim/hall.js`, `src/ui/hall.js`). Any perfect fish in any tank counts, also from before this version. The statue stays when the fish is gone.
+- **Prizes,** claimed by tapping: 300 coins and 3 pearls (common), 500 and 4, 900 and 6, 2,000 and 12, 4,000 and 20 (mythic). Every 10 species a big one: 2,000 coins and 15 pearls times 1, 2, 3…, with 2 portions of each stat food and Love krill. No XP.
+- The Fishdex shows these species in a gold frame. Bella gets a statue, but no prize, and she doesn't count.

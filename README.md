@@ -75,8 +75,8 @@ General:
 Sandbox helpers (only together with `?fresh`):
 
 - `level=N`, `coins=N`, `spawn=species[:growth[:m|f[:shiny|m1|m2]]],...`, `treasures`, `items`, `foods`
-- `fishCap=N`, `helpers=id:tier,...`, `sick=finrot,spots,...`, `clean=N`, `happy=N`, `friend=N`, `boost=plankton,,mussels` (stat food per fish), `ff=N` (fast-forward N seconds of play)
-- `shop[=fish|decor|food|tank|helpers]`, `bag`, `collection`, `fishdex[=speciesId]`, `play[=games|daily|contests]`, `decorate`, `decorAll[=type,...]`, `theme=arctic`
+- `fishCap=N`, `helpers=id:tier,...`, `sick=finrot,spots,...`, `clean=N`, `happy=N`, `friend=N`, `boost=plankton,,mussels` (stat food per fish), `hall=species,...` (statues in the Hall of fame), `ff=N` (fast-forward N seconds of play)
+- `shop[=fish|decor|food|tank|helpers]`, `bag`, `collection[=hall]`, `fishdex[=speciesId]`, `play[=games|daily|contests]`, `decorate`, `decorAll[=type,...]`, `theme=arctic`
 - `minigame=id[:seconds]` with `mgDemo` (a fake finger plays), `hour=H` (force the clock for day and night), `visitor=chest|school|storm|baby|merchant` (+ `merchantOpen`), `contest=beauty|speed|tricks`
 - `court` (last two fish start courting), `pairing`, `selectLast`, `statsDemo`, `askInstall`, `askBackup`
 - `dragTest`, `tutTest`: scripted checks for decorate dragging and the tutorial flow

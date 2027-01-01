@@ -4,7 +4,7 @@
 .pass{color:#287a2a}.fail{color:#b42318;font-weight:700}pre{white-space:pre-wrap}</style></head>
 <body>
 <h1>Economy simulator</h1>
-<p>Plays the real game code with a bot on a simulated clock. Params: <code>?min=40&amp;days=120</code>. Uses no saves.</p>
+<p>Plays the real game code with a bot on a simulated clock. Params: <code>?min=40&amp;days=120</code>, <code>smart=0</code> (pair any couple, not the best one), <code>hall=0</code> (no Hall of fame prizes). Uses no saves.</p>
 <pre id="summary">running…</pre>
 <div id="out"></div>
 <script>
@@ -30,7 +30,7 @@ const table = (rows, cols) => `<table><tr>${cols.map((c) => `<th>${c}</th>`).joi
 const inc = incomeTable();
 setTimeout(() => {
   const t0 = performance.now();
-  const R = runSim({ min, days, log: q.has('log') ? (m) => console.log('SIM ' + m) : () => {} });
+  const R = runSim({ min, days, smart: q.get('smart') !== '0', hallOn: q.get('hall') !== '0', log: q.has('log') ? (m) => console.log('SIM ' + m) : () => {} });
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
   const at = (L) => R.levels.find((x) => x.level >= L);
   const checks = [];
@@ -49,7 +49,7 @@ setTimeout(() => {
   chk('fish payback 0.8-4 h', !badPay.length, badPay.length ? badPay.map((r) => `${r.id} ${r.payback}`).join(', ') : 'all in range');
   document.getElementById('summary').textContent =
     `${min} min/day, ${R.final.days} days simulated in ${secs}s\n` + checks.join('\n') +
-    `\nfinal: ${JSON.stringify(R.final)}\ngames ${R.games}, contests ${R.contests} (wins ${R.wins}), fish sold ${R.sold}`;
+    `\nfinal: ${JSON.stringify(R.final)}\ngames ${R.games}, contests ${R.contests} (wins ${R.wins}), fish sold ${R.sold}\nhall: ${R.statues} statues, ${R.hallCoins} coins, ${R.hallPearls} pearls`;
   out.innerHTML = '<h2>Levels</h2>' + table(R.levels.filter((x, i) => x.level % 5 === 0 || x.level <= 3 || i === R.levels.length - 1), ['level', 'h', 'day', 'coins', 'pearls', 'fish']) +
     '<h2>Fish income (one adult, per hour of play)</h2>' + table(inc, ['id', 'price', 'pearlsPrice', 'kind', 'every', 'coinsH', 'pearlsH', 'payback', 'growthH']) +
     '<h2>Purchases</h2>' + table(R.buys, ['h', 'day', 'what']);

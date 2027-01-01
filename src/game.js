@@ -2,6 +2,7 @@
  * Game orchestrator: owns state and systems, runs the simulation step,
  * routes input, and connects simulation events to UI feedback.
  */
+import { checkHall } from './sim/hall.js';
 import { EnvArt } from './render/envArt.js';
 import { CompanySystem, wrongHome, ailing, holdGrace } from './sim/company.js';
 import { workAway, awayLines, AWAY_MIN_MS } from './sim/helpersAway.js';
@@ -137,10 +138,10 @@ export class Game {
     this.play.addTab('contests', 'Contests', (el) => renderContests(el, this));
     this.play.addTab('album', 'Album', (el) => renderAlbum(el, this));
     this.play.extraKey = () => dailyKey(this.state) + contestsKey(this.state) + questsKey(this.state) + albumKey(this.state) + (this.play.tab === 'orders' ? ordersKey(this.state) : '');
-    this.events.on('egg:hatched', (f) => { recordBred(this.state, f.speciesId); this.records(f, true); });
+    this.events.on('egg:hatched', (f) => { recordBred(this.state, f.speciesId); this.records(f, true); this.perfect(); });
     this.events.on('fish:bred', () => syncFamily(this.state));
     this.events.on('fish:grew', (f, stage) => { if (stage === 'adult') this.records(f, !!f.kin); });
-    this.events.on('fish:bought', (f) => this.records(f));
+    this.events.on('fish:bought', (f) => { this.records(f); this.perfect(); });
     this.manager = this.registerPanel(new FishManager(this));
     this.inputCapture = null; // a running minigame takes all taps
     this.onPanelClosed = () => { this.selectedId = null; };
@@ -323,6 +324,14 @@ export class Game {
   records(f, tell = false) {
     const broke = checkRecords(this.state, f).filter((R) => R.id !== 'line');
     if (tell && broke.length) this.toasts.show(`New record! ${f.name} is your ${broke.map((R) => R.name.toLowerCase()).join(' and ')} fish ever.`, { icon: 'trophy', tone: 'good', fish: f });
+  }
+
+  /** Statues for perfect fish of new species. */
+  perfect() {
+    for (const f of checkHall(this.state)) {
+      this.toasts.show(`Perfect! ${f.name} gets a gold statue in the Hall of fame. ${SPECIES_BY_ID[f.speciesId].secret ? '' : 'Your prize is waiting in Goals.'}`.trim(), { icon: 'trophy', tone: 'good', fish: f });
+      this.events.emit('fish:perfect', f);
+    }
   }
 
   // ---------- economy actions ----------

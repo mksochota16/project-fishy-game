@@ -172,6 +172,8 @@ import { SaveManager as Saver, elapsedSince as sinceSave } from '../src/save/sav
 import { grewText } from '../src/ui/welcomeBack.js';
 import { STAT_FOODS } from '../src/data/upgrades.js';
 import { boostOf, boostFor } from '../src/data/stats.js';
+import { checkHall, hallCount, hallReady, inHall, claimStatue, claimBig, HALL_BIG, HALL_PRIZE } from '../src/sim/hall.js';
+import { renderHall } from '../src/ui/hall.js';
 import { giftText, krillParents } from '../src/sim/breeding.js';
 import { petWait } from '../src/sim/wellbeing.js';
 import { ICONS } from '../src/ui/icons.js';
@@ -3299,6 +3301,42 @@ test('bella: always perfect, also in old saves', () => {
   const hidden = (f) => { let got; FishPanel.prototype.refreshActions.call({ game: g, act: (id, o) => { if (id === 'boost') got = o; }, $: () => ({ classList: { toggle() {} } }) }, f); return got.hidden; };
   assert(hidden(old) && !hidden(st.fish[0]), 'Boost only for the others');
   assert(SPECIES_BY_ID.bella.speed === 40 && !SPECIES.some((s) => s.perfect), 'swims as before, nobody else');
+});
+
+const perfectFish = (id, o = {}) => { const f = makeFish(id, { growth: 1, ...o }); for (const s of STAT_GENES) { f.genes.a[geneAt(s)] = 30; f.genes.b[geneAt(s)] = 30; } return f; };
+
+test('hall of fame: statues for perfect fish in every tank, which stay', () => {
+  const st = newGameState(), two = SPECIES.filter((s) => !s.breedingOnly).slice(1, 3).map((s) => s.id), best = perfectFish(two[0], { name: 'Ann' });
+  assert(starValue(best).pct === 100 && !checkHall(st).length, 'none yet');
+  st.fish.push(best, perfectFish(two[0]), createFish(two[1])); st.tanks.push({ id: 't2', name: 'Tank 2', fish: [perfectFish(two[1], { name: 'Bob' })] });
+  assert(checkHall(st).map((f) => f.name).join() === 'Ann,Bob' && hallCount(st) === 2 && !checkHall(st).length, 'each species once, other tanks too');
+  st.fish = []; st.tanks[1].fish = []; assert(!checkHall(st).length && inHall(st, two[0]) && st.hall.s[two[0]].n === 'Ann', 'stays after the fish is gone');
+});
+
+test('hall of fame: old saves are filled in, damaged ones load', () => {
+  const st = newGameState(); st.fish.push(perfectFish('stripe_dart', { name: 'Old' })); const load = (d) => { d.checksum = checksum(d); return normalize(migrate(JSON.parse(JSON.stringify(d)))).state; };
+  const old = serialize(st); delete old.hall; assert(load(old).hall.s.stripe_dart.n === 'Old' && hallReady(load(old)) === 1, 'found on loading');
+  for (const bad of [null, 7, 'x', [], { s: 5 }, { s: { cake: { n: 'x' }, moon_disc: 3 }, big: 'many' }, { s: {}, big: -4 }, { s: null, big: 1e9 }]) { const d = serialize(st); d.hall = bad; const h = load(d).hall; assert(Object.keys(h.s).join() === 'stripe_dart' && h.big >= 0 && h.big <= HALL_BIG, JSON.stringify(bad)); }
+  const r = load(old); claimStatue(r, 'stripe_dart'); const again = load(serialize(r)); assert(!hallReady(again) && again.hall.s.stripe_dart.got === 1, 'claimed stays claimed');
+});
+
+test('hall of fame: each prize once, a big one every ten species, Bella apart', () => {
+  const st = newGameState(), ids = SPECIES.slice(0, 20).map((s) => s.id), purse = () => `${st.player.coins},${st.player.pearls}`; st.player.coins = st.player.pearls = 0;
+  st.fish = [createFish('bella', { growth: 1 })]; checkHall(st); assert(inHall(st, 'bella') && hallCount(st) === 0 && !hallReady(st) && !claimStatue(st, 'bella') && purse() === '0,0', 'Bella');
+  st.fish = ids.slice(0, 9).map((id) => perfectFish(id)); checkHall(st); assert(!claimBig(st, 1) && hallReady(st) === 9, 'nine');
+  const p = HALL_PRIZE[SPECIES[0].rarity]; assert(claimStatue(st, ids[0]) === p && purse() === `${p.coins},${p.pearls}` && !claimStatue(st, ids[0]) && !claimStatue(st, 'nothing') && purse() === `${p.coins},${p.pearls}`, 'once');
+  st.fish = ids.map((id) => perfectFish(id)); checkHall(st); st.player.coins = st.player.pearls = 0; st.foods = {};
+  assert(!claimBig(st, 2) && claimBig(st, 1) && purse() === '2000,15' && !claimBig(st, 1) && claimBig(st, 2) && purse() === '6000,45' && !claimBig(st, 3), purse());
+  assert(['plankton', 'nimbleAlgae', 'mussels', 'krill'].every((id) => st.foods[id] === 4) && hallReady(st) === 19, 'foods');
+});
+
+test('hall of fame: the tab shows a place for every species and pays on a tap', () => {
+  const st = newGameState(), box = document.createElement('div'), opened = []; let n = 0; st.fish.push(perfectFish('stripe_dart', { name: 'Ann' }), createFish('bella', { growth: 1 })); st.player.coins = 0;
+  const g = { state: st, toasts: { show() {} }, events: { emit() {} }, fishdex: { open: (id) => opened.push(id) } }, draw = () => { box.innerHTML = ''; renderHall(box, g, () => { n++; draw(); }); }; draw();
+  const cards = () => [...box.querySelectorAll('.hall-card')]; assert(cards().length === SPECIES.length + 1 && box.querySelectorAll('.hall-gold').length === 2, `${cards().length} places`);
+  assert(box.textContent.includes(`1 of ${SPECIES.length} species`) && box.textContent.includes('9 more'), box.querySelector('.dex-progress').textContent);
+  assert(cards()[0].classList.contains('hall-ready'), 'prizes first'); cards()[0].click(); assert(n === 1 && st.player.coins > 0 && !box.querySelector('.hall-ready') && box.textContent.includes('Ann'), 'paid');
+  cards().at(-1).click(); assert(n === 1 && opened.length === 1, 'others lead to the Fishdex');
 });
 
 const HOUR = 3600e3;

@@ -251,6 +251,7 @@ function devHooks() {
       st.discovered.push('stripe_dart', 'moon_disc', 'golden_dotfish');
       st.shinies.push('sunny_dotfish');
     }
+    if (params.has('hall')) params.get('hall').split(',').forEach((id, i) => { st.hall.s[id] = { n: `Star ${i + 1}`, x: i % 2 ? 'f' : 'm', at: Date.now(), got: i % 3 && id !== 'bella' ? 0 : 1 }; }); // ?hall=species,…: every third prize already taken
     if (params.has('foods')) st.foods = { shrimp: 5, krill: 3, golden: 2, plankton: 2, nimbleAlgae: 2, mussels: 1 };
     if (params.has('boost')) params.get('boost').split(',').forEach((id, i) => { if (id && st.fish[i]) st.fish[i].statBoost = { id, until: Date.now() + 8 * 60e3 }; }); // ?boost=plankton,,mussels per fish
     if (params.has('stick')) { const [place, side, size, feel] = params.get('stick').split(','); st.settings.stick = normalizeStick({ place, side, size, feel }); }
