@@ -1216,3 +1216,14 @@ body.minigame .fm-tab { display: none; }
 .hall-card.dex-unknown .dc-meta { opacity: .7; }
 .hall-claim { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; background: var(--orange); color: #fff; box-shadow: 0 2px 0 #d9732a; }
 .hall-ready { animation: tutglow 1.2s ease-in-out infinite; }
+
+/* ---------- best pairs (breeding helper) ---------- */
+.fm-pair { display: grid; gap: 5px; margin-bottom: 8px; padding: 6px; border-radius: 18px; background: #fdeef3; }
+.fm-two { display: flex; align-items: center; gap: 4px; } .fm-two .fm-card { flex: 1 1 0; background: #fff; } .fm-two .fm-name { padding-right: 0; }
+.fm-heart { width: 22px; height: 22px; flex: none; color: #ff5d8f; } .fm-heart svg { display: block; width: 100%; height: 100%; }
+.fm-kids { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; padding: 0 6px; font-size: 12px; font-weight: 800; color: #3d6276; }
+.fm-kids .fm-nums { flex-wrap: wrap; gap: 3px 10px; font-size: 12px; }
+.fm-kidstars { display: inline-flex; align-items: center; gap: 3px; } .fm-kidstars svg { width: 14px; height: 14px; color: #e8a400; }
+.fm-perfect { padding: 1px 8px; border-radius: 9px; background: #ffe9a3; color: #805500; }
+.fm-apart { padding: 0 6px; font-size: 11.5px; font-weight: 700; color: #a0522a; }
+.manager-panel.beside .fm-two { flex-direction: column; align-items: stretch; } .manager-panel.beside .fm-two .fm-card { flex: none; } .manager-panel.beside .fm-heart { align-self: center; }

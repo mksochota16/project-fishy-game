@@ -1,6 +1,7 @@
 /**
  * "My fish": every fish in every tank on one page, with sorting, filters, and
- * moving or selling several at once. Second page: the record holders.
+ * moving or selling several at once. Other pages: the best couples to breed
+ * (the breeding helper) and the record holders.
  */
 import { SidePanel } from './sidePanel.js';
 import { ICONS } from './icons.js';
@@ -14,10 +15,11 @@ import { ownStats, STAT_NAMES } from '../data/stats.js';
 import { traits, MARK_NAMES } from '../sim/genes.js';
 import { allFish, activeIndex, tankCount, tankFishCap, tankUsed, tankView, tankOfFish } from '../sim/tanks.js';
 import { fishSize, sizeCm, formatDuration, stageOf, STAGE_LABEL, HUNGRY_AT } from '../sim/fish.js';
-import { breedStatus } from '../sim/breeding.js';
+import { breedStatus, shortReason } from '../sim/breeding.js';
 import { wrongHome, groupRisks } from '../sim/company.js';
 import { starValue, starsHtml } from '../data/stars.js';
 import { bestBuddy } from '../sim/buddy.js';
+import { GOALS, pairSpecies, bestPairs } from '../sim/matchmaker.js';
 import { RECORDS, fishOf } from '../sim/family.js';
 
 const stat = (id) => ({ label: STAT_NAMES[id], key: (x) => -x.stats[id], show: (x) => `${STAT_NAMES[id]} ${x.stats[id]}` });
@@ -95,10 +97,11 @@ export class FishManager extends SidePanel {
     super(game, { className: 'manager-panel', title: 'My fish', wide: true });
     this.liveMs = 2000;
     this.page = 'fish'; this.sort = 'tank'; this.show = 'all'; this.tank = 'all'; this.species = 'all';
+    this.pairOf = null; this.goal = 'stars'; // the breeding helper
     this.mode = null;                  // null | 'move' | 'sell'
     this.ticked = new Set();
     this.head.innerHTML = `<div class="seg" role="tablist" aria-label="My fish">
-      <button role="tab" data-page="fish">Fish</button><button role="tab" data-page="records">Records</button></div>`;
+      <button role="tab" data-page="fish">Fish</button><button role="tab" data-page="pairs">Best pairs</button><button role="tab" data-page="records">Records</button></div>`;
     this.head.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => { this.page = b.dataset.page; this.setMode(null); }));
     this.foot = document.createElement('div');
     this.foot.className = 'fm-foot';
@@ -216,7 +219,8 @@ export class FishManager extends SidePanel {
   }
 
   refresh() {
-    if (this.page !== 'fish' || this.el.contains(document.activeElement?.closest?.('select') || null)) return;
+    if (this.page === 'records' || this.el.contains(document.activeElement?.closest?.('select') || null)) return;
+    if (this.page === 'pairs') { if (this.pairsKey() !== this.key) this.render(); return; }
     const { list } = this.rows();
     if (this.keyOf(list) !== this.key) this.render();
   }
@@ -226,7 +230,7 @@ export class FishManager extends SidePanel {
     const top = this.el.scrollTop;
     this.eye?.disconnect();
     this.body.innerHTML = '';
-    if (this.page === 'records') this.renderRecords(); else this.renderFish();
+    if (this.page === 'records') this.renderRecords(); else if (this.page === 'pairs') this.renderPairs(); else this.renderFish();
     this.renderFoot();
     this.markChosen();
     this.el.scrollTop = top;
@@ -374,6 +378,59 @@ export class FishManager extends SidePanel {
     for (const f of group) if (tankOfFish(st, f) >= 0 && tankOfFish(st, f) !== to && g.moveFish(f, to, { quiet: true })) n++;
     if (n) g.toasts.show(`${n} fish moved to ${st.tanks[to].name}`, { icon: 'tank', tone: 'good', kind: 'quiet' });
     this.setMode(null);
+  }
+
+  /** What the breeding helper shows now. */
+  pairs() {
+    const st = this.game.state, species = pairSpecies(st);
+    if (!species.some((s) => s.id === this.pairOf)) this.pairOf = species[0]?.id || null;
+    const list = this.pairOf ? bestPairs(st, this.pairOf, this.goal) : [];
+    return { species, list };
+  }
+
+  /** What is in the way of breeding now, in a few words, or ''. */
+  notReady(f) { const s = breedStatus(f); return s.ready ? '' : shortReason(s.reason); }
+
+  pairsKey({ species, list } = this.pairs()) {
+    const st = this.game.state;
+    return JSON.stringify([species, this.goal, list.map((p) => [p.a, p.b].map((f) => [f.id, f.name, tankOfFish(st, f), this.notReady(f)]).concat([p.stats, p.stars]))]);
+  }
+
+  renderPairs() {
+    const st = this.game.state, P = this.pairs(), { species, list } = P, note = (text, cls = 'note') => { const p = document.createElement('p'); p.className = cls; p.textContent = text; this.body.appendChild(p); return p; };
+    this.key = this.pairsKey(P);
+    if (!species.length) { note('You need a grown male and female of the same species. They can live in different tanks.'); return; }
+    const bar = document.createElement('div');
+    bar.className = 'fm-bar';
+    bar.append(
+      this.picker('Species', this.pairOf, species.map((s) => [s.id, `${SPECIES_BY_ID[s.id].name}${s.statue ? '' : ' (no statue yet)'}`]), (v) => { this.pairOf = v; }),
+      this.picker('Breed for', this.goal, Object.entries(GOALS).map(([id, text]) => [id, `Breed for: ${text.toLowerCase()}`]), (v) => { this.goal = v; }));
+    this.body.appendChild(bar);
+    for (const p of list) this.body.appendChild(this.pairCard(p));
+    note('The numbers show what most of their babies will be like. Running stat boosts count, Love krill doesn\'t. Tap a fish to go to it, then press Partner.');
+  }
+
+  pairCard(p) {
+    const st = this.game.state, el = document.createElement('div'), many = tankCount(st) > 1, apart = tankOfFish(st, p.a) !== tankOfFish(st, p.b);
+    el.className = 'fm-pair';
+    const side = (f) => {
+      const b = document.createElement('button'), why = this.notReady(f), sp = SPECIES_BY_ID[f.speciesId];
+      b.className = 'fm-card'; b.dataset.fish = f.id;
+      b.innerHTML = `<canvas width="132" height="88"></canvas><div class="fm-text"><b class="fm-name"><span></span><i class="fm-sex">${f.sex === 'm' ? ICONS.male : ICONS.female}</i></b><small class="fm-where"></small>${starsHtml(starValue(f))}</div>`;
+      b.querySelector('.fm-name span').textContent = f.name;
+      b.querySelector('.fm-where').textContent = [many ? st.tanks[tankOfFish(st, f)].name : '', why || 'ready'].filter(Boolean).join(' · ');
+      b.addEventListener('click', () => this.goTo(f));
+      drawPortrait(b.querySelector('canvas'), sp, { morph: f.morph || 0, shiny: f.shiny, fish: f });
+      return b;
+    };
+    const two = document.createElement('div'), heart = document.createElement('i'), kids = document.createElement('div'), chance = p.stars.perfect * 100;
+    two.className = 'fm-two'; heart.className = 'fm-heart'; heart.innerHTML = ICONS.heart; kids.className = 'fm-kids';
+    two.append(side(p.a), heart, side(p.b));
+    kids.innerHTML = `<b>Babies</b><span class="fm-nums">${Object.entries(p.stats).map(([id, [lo, hi]]) => `<i class="n-${id}">${STAT_NAMES[id]} ${lo}–${hi}</i>`).join('')}</span><span class="fm-kidstars">${ICONS.star} ${p.stars.low}–${p.stars.high}%</span>`;
+    if (chance > 0) kids.insertAdjacentHTML('beforeend', `<span class="fm-perfect">Perfect: ${chance >= 1 ? Math.round(chance) : 'under 1'}%</span>`);
+    el.append(two, kids);
+    if (apart) { const s = document.createElement('small'); s.className = 'fm-apart'; s.textContent = 'They live in different tanks: move one of them first.'; el.appendChild(s); }
+    return el;
   }
 
   renderRecords() {

@@ -642,3 +642,8 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **A gold statue for each species** of which you have had a perfect (100%) fish: the "Hall of fame" tab in Goals (`src/sim/hall.js`, `src/ui/hall.js`). Any perfect fish in any tank counts, also from before this version. The statue stays when the fish is gone.
 - **Prizes,** claimed by tapping: 300 coins and 3 pearls (common), 500 and 4, 900 and 6, 2,000 and 12, 4,000 and 20 (mythic). Every 10 species a big one: 2,000 coins and 15 pearls times 1, 2, 3…, with 2 portions of each stat food and Love krill. No XP.
 - The Fishdex shows these species in a gold frame. Bella gets a statue, but no prize, and she doesn't count.
+
+## Breeding helper (January 2027, v56)
+- **"Best pairs" page in My fish** (`src/sim/matchmaker.js`): choose a species and what to breed for (stars, speed, agility or stamina), and see the three couples from all tanks whose average baby is best, with the forecast, the star value and the chance of a perfect baby.
+- Only grown fish of the same species. Species without a gold statue come first, then the ones closest to perfect. It shows who isn't ready and why, and when the two live in different tanks. Pairing stays with the player.
+- **The forecast is more honest near the limit:** each of the two gene copies is capped on its own, so two perfect parents have a perfect baby in about 2% of eggs, not 14%. This also corrects the numbers shown while choosing a partner. Breeding itself is unchanged.

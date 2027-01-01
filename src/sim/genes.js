@@ -132,14 +132,22 @@ export function traits(f) {
   return out;
 }
 
-/** How far a baby can be from the middle of the two copies it gets: the average of two even changes, in 40 equally likely steps. */
-const SPREAD = Array.from({ length: 40 }, (_, k) => { const p = (k + 0.5) / 40; return STAT_JITTER * (p < 0.5 ? Math.sqrt(2 * p) - 1 : 1 - Math.sqrt(2 - 2 * p)); });
+/** Equally likely values of the stat copy a parent passes on: either of its two, changed a little, plus stat food. The limit holds for each copy. */
+export function copyValues(p, id, gift = null, steps = 8) {
+  const i = AT[id], G = p.genes || NEUTRAL_COPY, out = [];
+  for (const v of [G.a[i], G.b[i]]) for (let k = 0; k < steps; k++) out.push(clamp(clamp(v + ((2 * k + 1) / steps - 1) * STAT_JITTER, LIMIT) + (gift?.[id] || 0), LIMIT));
+  return out;
+}
+
+/** Equally likely stat differences for a baby of these two: the average of a copy from each. */
+export function babyValues(p, q, id, gifts = [], steps = 8) {
+  const B = copyValues(q, id, gifts[1], steps);
+  return copyValues(p, id, gifts[0], steps).flatMap((x) => B.map((y) => (x + y) / 2));
+}
 
 /** Likely range of a stat difference for a baby of these two (the middle 80%). */
 export function babyRange(p, q, id, gifts = []) {
-  const i = AT[id], P = p.genes || NEUTRAL_COPY, Q = q.genes || NEUTRAL_COPY, all = [], extra = ((gifts[0]?.[id] || 0) + (gifts[1]?.[id] || 0)) / 2;
-  for (const x of [P.a[i], P.b[i]]) for (const y of [Q.a[i], Q.b[i]]) for (const d of SPREAD) all.push(clamp((x + y) / 2 + d + extra, LIMIT));
-  all.sort((x, y) => x - y);
+  const all = babyValues(p, q, id, gifts).sort((x, y) => x - y);
   return [Math.round(all[Math.floor(all.length * 0.1)]), Math.round(all[Math.ceil(all.length * 0.9) - 1])];
 }
 const NEUTRAL_COPY = { a: GENES.map(() => 0), b: GENES.map(() => 0) };

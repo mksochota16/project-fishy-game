@@ -173,6 +173,7 @@ import { grewText } from '../src/ui/welcomeBack.js';
 import { STAT_FOODS } from '../src/data/upgrades.js';
 import { boostOf, boostFor } from '../src/data/stats.js';
 import { checkHall, hallCount, hallReady, inHall, claimStatue, claimBig, HALL_BIG, HALL_PRIZE } from '../src/sim/hall.js';
+import { GOALS, pairSpecies, bestPairs, pairScore, babyStars } from '../src/sim/matchmaker.js';
 import { renderHall } from '../src/ui/hall.js';
 import { giftText, krillParents } from '../src/sim/breeding.js';
 import { petWait } from '../src/sim/wellbeing.js';
@@ -3337,6 +3338,46 @@ test('hall of fame: the tab shows a place for every species and pays on a tap', 
   assert(box.textContent.includes(`1 of ${SPECIES.length} species`) && box.textContent.includes('9 more'), box.querySelector('.dex-progress').textContent);
   assert(cards()[0].classList.contains('hall-ready'), 'prizes first'); cards()[0].click(); assert(n === 1 && st.player.coins > 0 && !box.querySelector('.hall-ready') && box.textContent.includes('Ann'), 'paid');
   cards().at(-1).click(); assert(n === 1 && opened.length === 1, 'others lead to the Fishdex');
+});
+
+/** A full comparison of every couple, for checking the helper. */
+const allPairs = (st, id, goal) => allFishIn(st).flatMap((a) => allFishIn(st).filter((b) => a.sex === 'm' && b.sex === 'f' && a.speciesId === id && b.speciesId === id && a.growth >= 1 && b.growth >= 1).map((b) => pairScore(a, b, goal))).sort((x, y) => y[0] - x[0] || y[1] - x[1]);
+const allFishIn = (st) => [...st.fish, ...st.tanks.flatMap((t, i) => (i === (st.activeTank || 0) ? [] : t.fish || []))];
+
+test('best pairs: the same as comparing every couple, from all tanks', () => {
+  const r = seeded('pairs'), any = (sex) => starFish(r() * 60 - 30, r() * 60 - 30, r() * 60 - 30, { sex });
+  for (let round = 0; round < 4; round++) {
+    const st = newGameState(); st.fish = Array.from({ length: 24 }, (_, i) => any(i % 2 ? 'm' : 'f')); st.tanks.push({ id: 't2', name: 'Tank 2', fish: Array.from({ length: 50 }, (_, i) => any(i % 2 ? 'm' : 'f')) });
+    st.fish.push(starFish(30, 30, 30, { sex: 'm', growth: 0.5 })); // too young
+    for (const goal of Object.keys(GOALS)) { const got = bestPairs(st, 'stripe_dart', goal), want = allPairs(st, 'stripe_dart', goal); assert(got.length === 3, 'three'); got.forEach((p, i) => { assert(p.a.sex === 'm' && p.b.sex === 'f' && p.a.growth === 1, 'a real couple'); near(p.score[0], want[i][0], 1e-9, `${goal} ${i}`); }); }
+  }
+  const st = newGameState(); st.fish = [starFish(0, 0, 0, { sex: 'm' }), starFish(0, 0, 0, { sex: 'f' })]; st.tanks.push({ id: 't2', name: 'Tank 2', fish: [starFish(30, 30, 30, { sex: 'f' })] });
+  assert(bestPairs(st, 'stripe_dart')[0].b === st.tanks[1].fish[0] && bestPairs(st, 'stripe_dart').length === 2, 'the best one lives elsewhere');
+});
+
+test('best pairs: what it says about the babies is true', () => {
+  const st = newGameState(), r = seeded('kids');
+  for (const [a, b] of [[starFish(22, 25, 28), starFish(28, 20, 26)], [starFish(-10, 5, 12), starFish(9, -3, 0)], [starFish(30), starFish(30)]]) {
+    const S = babyStars(a, b), kids = Array.from({ length: 6000 }, () => starValue({ genes: inherit(a, b, r), speciesId: 'stripe_dart' }).pct), inside = kids.filter((v) => v >= S.low && v <= S.high).length / 6000, perfect = kids.filter((v) => v === 100).length / 6000;
+    assert(inside > 0.76 && (inside < 0.93 || S.high === 100), `inside ${inside} (${S.low}-${S.high})`); near(perfect, S.perfect, 0.012, 'perfect'); for (const id of STAT_GENES) { const [lo, hi] = babyRange(a, b, id), n = Array.from({ length: 2000 }, () => traits({ genes: inherit(a, b, r) })[id]).filter((v) => v >= lo && v <= hi).length / 2000; assert(n > 0.74, `${id} ${n}`); }
+  }
+});
+
+test('best pairs: species without a statue first, quick with 300 fish', () => {
+  const st = newGameState(), mk = (id, v, sex) => { const f = makeFish(id, { growth: 1, sex }); for (const s of STAT_GENES) f.genes.a[geneAt(s)] = f.genes.b[geneAt(s)] = v; return f; };
+  st.fish = [...['m', 'f'].flatMap((s) => [mk('stripe_dart', 20, s), mk('moon_disc', 5, s), mk('pebble_goby', 12, s)]), mk('bubble_puff', 9, 'm'), createFish('bella', { growth: 1 })]; st.hall.s.stripe_dart = { n: 'x', x: 'm', at: 1, got: 1 };
+  assert(pairSpecies(st).map((s) => s.id).join() === 'pebble_goby,moon_disc,stripe_dart', pairSpecies(st).map((s) => s.id).join());
+  st.fish = Array.from({ length: 300 }, (_, i) => mk('stripe_dart', (i * 7) % 50 - 25, i % 2 ? 'm' : 'f')); const t = performance.now(); bestPairs(st, 'stripe_dart'); const ms = performance.now() - t; assert(ms < 400, `${ms} ms`);
+  st.fish = []; assert(!pairSpecies(st).length && !bestPairs(st, 'stripe_dart').length, 'nobody');
+});
+
+test('best pairs: the page shows couples, reasons and other tanks', () => {
+  const st = newGameState(), g = fakeGame(st); st.fish = [starFish(10, 10, 10, { sex: 'm', name: 'Ann', happiness: 80, hunger: 10 })]; st.tanks.push({ id: 't2', name: 'Deep', fish: [starFish(12, 12, 12, { sex: 'f', name: 'Eve', happiness: 80, hunger: 99 })] });
+  Object.assign(g, { hud: { addNav() {} }, closePanels() {}, syncPanels() {}, panels: [] }); const m = new FishManager(g), went = []; m.goTo = (f) => went.push(f.name); m.page = 'pairs'; m.open();
+  const text = m.body.textContent; assert(m.body.querySelectorAll('.fm-pair').length === 1 && text.includes('Ann') && text.includes('Eve') && text.includes('Deep') && text.includes('hungry') && text.includes('different tanks') && text.includes('no statue yet'), text);
+  assert(m.foot.hidden, 'no selling here'); const key = m.key; m.refresh(); assert(m.key === key, 'nothing new'); st.tanks[1].fish[0].hunger = 0; m.refresh(); assert(!m.body.textContent.includes('hungry'), 'fed');
+  m.body.querySelectorAll('.fm-pair .fm-card')[1].click(); assert(went.join() === 'Eve', 'leads to the fish');
+  st.fish = []; m.refresh(); assert(m.body.textContent.includes('You need a grown male and female'), 'nobody to pair'); m.close(); m.el.remove();
 });
 
 const HOUR = 3600e3;
