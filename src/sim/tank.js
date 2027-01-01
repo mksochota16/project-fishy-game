@@ -6,7 +6,7 @@ import { ENV, GEAR, ENV_LEVEL } from '../data/environment.js';
 import { rand } from '../core/rng.js';
 import { DECOR_BY_TYPE, decorRefund, XP_DECOR } from '../data/decor.js';
 import { decorCapacity } from '../data/economy.js';
-import { boostOf } from '../data/stats.js';
+import { boostOf, loveLeft, takesKrill } from '../data/stats.js';
 import { CAP_UPGRADES, THEME_BY_ID, PREMIUM_BY_ID, STAT_FOOD_BY_ID, BOOST_MIN, tankUpgradePrice } from '../data/upgrades.js';
 import { HUNGRY_AT } from './fish.js';
 import { newId } from './fish.js';
@@ -248,7 +248,7 @@ export class Tank {
     if (why) return this.fail(why);
     this.pay(pf.price);
     this.state.foods[id] = (this.state.foods[id] || 0) + pf.pack;
-    this.game.toasts.show(`Bought ${pf.pack} portions of ${pf.name.toLowerCase()}. ${pf.stat ? 'Tap a fish, then Boost.' : 'Pick them from the Food button.'}`, { icon: 'food', tone: 'good', kind: 'quiet' });
+    this.game.toasts.show(`Bought ${pf.pack} portions of ${pf.name.toLowerCase()}. ${pf.stat ? 'Tap a fish, then Boost.' : id === 'krill' ? 'Tap a fish, then Boost, or pick them from the Food button.' : 'Pick them from the Food button.'}`, { icon: 'food', tone: 'good', kind: 'quiet' });
     this.game.events.emit('food:bought', id);
     this.game.events.emit('save:request');
     return true;
@@ -273,6 +273,17 @@ export class Tank {
     fish.statBoost = { id, until: Date.now() + BOOST_MIN * 60000 };
     if (fish.m) fish.m.pulse = 1; // gulp
     this.game.events.emit('fish:boosted', fish, food);
+    return true;
+  }
+
+  /** Give one portion of Love krill to a chosen fish, hungry or not. It works next to a stat food. */
+  giveKrill(fish) {
+    if (!fish) return false;
+    if (!takesKrill(fish)) return this.fail(loveLeft(fish) ? `Love krill still works for ${fish.name}.` : fish.growth < 1 ? `${fish.name} is too young for love krill.` : `${fish.name} doesn't lay eggs.`);
+    if (!this.usePortion('krill')) return this.fail('You are out of love krill.');
+    this.applyFoodEffect(fish, 'krill');
+    if (fish.m) fish.m.pulse = 1; // gulp
+    this.game.events.emit('fish:boosted', fish, PREMIUM_BY_ID.krill);
     return true;
   }
 

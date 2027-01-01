@@ -33,7 +33,7 @@ export function addFoodSection(game) {
         if (pf.stat) { game.toasts.show('Tap a fish, then Boost', { icon: 'food', ms: 3000, kind: 'answer' }); return; }
         game.setTool('feed');
         game.setFoodType(pf.id);
-        game.toasts.show(`Tap the water to drop ${pf.name.toLowerCase()}`, { icon: 'food', ms: 2500, kind: 'answer' });
+        game.toasts.show(`Tap the water to drop ${pf.name.toLowerCase()}${pf.id === 'krill' ? ', or tap a fish, then Boost' : ''}`, { icon: 'food', ms: 2500, kind: 'answer' });
       });
       ul.appendChild(li);
     }

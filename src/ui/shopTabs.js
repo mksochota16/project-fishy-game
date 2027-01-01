@@ -188,7 +188,7 @@ function foodList(panel, foods) {
 
 export function renderFoodTab(panel) {
   const g = panel.game, st = g.state, tank = g.tank;
-  const intro = section('Fish food', 'Basic flakes are always free. Premium foods come in packs. Choose them from the Food button while feeding.');
+  const intro = section('Fish food', 'Basic flakes are always free. Premium foods come in packs. Choose them from the Food button while feeding. Love krill can also go to one fish: tap it, then Boost.');
   panel.body.appendChild(intro);
   intro.appendChild(foodList(panel, PREMIUM_FOODS));
   const special = section('Special foods', 'For one fish at a time: tap a fish, then Boost. A fish can have one boost at a time.');

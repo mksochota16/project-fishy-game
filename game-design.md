@@ -629,3 +629,7 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - **Octopus:** at most one couple, whose eggs are already laid. **Nurse, feeder and snails** see to what was wrong when you left.
 - **Messages:** from 10 minutes on, in the welcome-back dialog, or as one line in the bell after a tank switch or a locked phone.
 - **Economy check.** Five simulated runs each: level 50 after 27.9 h on average (29.0 h in v51), with about 22% more coins earned over the whole game.
+
+## Love krill for a chosen fish (January 2027, v53)
+- **Boost on the fish panel also gives Love krill** (`giveKrill` in `src/sim/tank.js`), even to a full fish. The effect is the same as from the water, and dropping it in the water still works.
+- It runs next to a stat food; neither replaces the other. By hand it can't be given again until it runs out, and only to grown fish that lay eggs, so no portion is wasted.

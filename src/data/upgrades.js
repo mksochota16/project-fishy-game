@@ -57,7 +57,7 @@ export const PREMIUM_FOODS = [
   {
     id: 'krill', name: 'Love krill', level: 6, pack: 3, price: { coins: 60, pearls: 1 },
     effect: 'loveUntil', effectMin: 10, nutrition: 20,
-    desc: 'For 10 minutes, eggs from these fish are more likely to be rare, half of them get +5 in a random stat, and the rest after breeding is halved. Works twice as well if both parents eat it.',
+    desc: 'For 10 minutes, eggs from these fish are more likely to be rare, half of them get +5 in a random stat, and the rest after breeding is halved. Works twice as well if both parents eat it. Drop it in the water, or tap a fish, then Boost.',
     colors: ['#ff7aa8', '#ff9ec2', '#e85d8f'],
   },
   {

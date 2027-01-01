@@ -41,6 +41,10 @@ export function boostOf(f, now = Date.now()) {
 }
 /** How much `stat` is lifted by food right now. */
 export const boostFor = (f, stat, now) => (boostOf(f, now)?.stat === stat ? STAT_BOOST : 0);
+/** How long Love krill still works in this fish, in ms (0: not at all). */
+export const loveLeft = (f, now = Date.now()) => Math.max(0, (f?.loveUntil || 0) - now);
+/** Can it be given Love krill by hand? Only grown fish that lay eggs, and not while it still works. */
+export const takesKrill = (f, now) => f.growth >= 1 && !SPECIES_BY_ID[f.speciesId]?.noBreed && !loveLeft(f, now);
 /** What the food adds to the gene copy this parent passes on: { speed: 10 }, or null. */
 export const boostGift = (f, now) => { const b = boostOf(f, now); return b && { [b.stat]: BOOST_GIFT }; };
 

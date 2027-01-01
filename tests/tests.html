@@ -3256,6 +3256,34 @@ test('stat foods: the Boost button asks before replacing', async () => {
   p = openBoost(g, f); await press('Stamina'); await press('Replace'); assert(await p && boostOf(f).stat === 'stamina' && !st.foods.mussels, 'replaced');
 });
 
+test('love krill: given to a chosen fish, even a full one', () => {
+  const st = newGameState(), g = fakeGame(st), f = st.fish[0], until = () => f.loveUntil - Date.now(); f.growth = 1; f.hunger = 0; f.loveUntil = 0; st.foods = { krill: 3, plankton: 2 };
+  assert(g.tank.giveKrill(f) && st.foods.krill === 2 && f.hunger === 0, 'a full fish eats it'); near(until(), 600000, 1000, 'ten minutes');
+  assert(!g.tank.giveKrill(f) && st.foods.krill === 2, 'still working: nothing wasted'); near(until(), 600000, 1000, 'not longer');
+  assert(g.tank.giveStatFood(f, 'plankton') && boostOf(f).stat === 'speed' && krillParents(f, starFish(0)).length === 1, 'stat food after krill');
+  f.loveUntil = 0; assert(g.tank.giveKrill(f) && boostOf(f).stat === 'speed' && krillParents(f, starFish(0)).length === 1, 'krill after stat food');
+  g.tank.applyFoodEffect(f, 'krill'); near(until(), 1200000, 1000, 'from the water it still adds time');
+  f.loveUntil = 0; f.growth = 0.9; assert(!g.tank.giveKrill(f) && st.foods.krill === 1, 'too young'); f.growth = 1;
+  const sp = f.speciesId; f.speciesId = 'bella'; assert(!g.tank.giveKrill(f) && st.foods.krill === 1, 'Bella'); f.speciesId = sp;
+  st.foods = {}; assert(!g.tank.giveKrill(f) && !f.loveUntil, 'none left');
+});
+
+test('love krill: the Boost window and button', async () => {
+  const st = newGameState(), f = st.fish[0], g = fakeGame(st); f.growth = 1; f.loveUntil = 0; g.fishById = (id) => st.fish.find((x) => x.id === id);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), top = () => [...document.querySelectorAll('.overlay')].at(-1), labels = () => [...top().querySelectorAll('button')].map((b) => b.textContent);
+  const press = async (label) => { [...top().querySelectorAll('button')].find((b) => b.textContent.startsWith(label)).click(); await wait(260); };
+  const button = () => { let got; const on = []; FishPanel.prototype.refreshActions.call({ game: g, act: (id, o) => { if (id === 'boost') got = o; }, $: () => ({ classList: { toggle: (c, v) => on.push(v) } }) }, f); return { ...got, on: on[0] }; };
+  st.player.level = 9; st.foods = { krill: 2 };
+  let b = button(); assert(b.label === 'Boost' && b.badge === 2 && !b.dim && !b.on, JSON.stringify(b));
+  let p = openBoost(g, f); await wait(30); assert(!top().textContent.includes('no special foods'), 'has krill'); await press('Love krill (2)'); assert(await p && f.loveUntil > Date.now() && st.foods.krill === 1, 'given');
+  b = button(); assert(b.label === 'Love' && b.sub === '10m' && !b.badge && !b.dim && b.on, JSON.stringify(b));
+  st.foods.plankton = 2; p = openBoost(g, f); await wait(30); assert(!labels().some((x) => x.startsWith('Love')) && top().textContent.includes('another 10 min'), labels().join());
+  await press('Speed (2)'); assert(await p && boostOf(f).stat === 'speed' && f.loveUntil > Date.now(), 'both');
+  b = button(); assert(b.label === 'Speed' && !b.badge && b.on, JSON.stringify(b));
+  f.loveUntil = 0; b = button(); assert(b.label === 'Speed' && b.badge === 1, 'krill can still be added');
+  f.growth = 0.5; p = openBoost(g, f); await wait(30); assert(!labels().some((x) => x.startsWith('Love')) && top().textContent.includes('too young'), 'young fish'); await press('Cancel'); assert(!await p, 'cancelled');
+});
+
 const HOUR = 3600e3;
 /** The away part of the real game on a given state. */
 const awayGame = (st, said = []) => ({ state: st, toasts: { show: (t) => said.push(t) }, growWhileAway: Game.prototype.growWhileAway, cameBack: Game.prototype.cameBack, tellAway: Game.prototype.tellAway, events: { emit() {} }, said });
