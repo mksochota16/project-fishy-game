@@ -598,7 +598,7 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 - The Fishdex shows both side by side. In the shop, choosing Male or Female changes the pictures and names the feature.
 
 ## Star value, stronger breeding, My fish stays open (December 2026, v48)
-- **Star value** (`src/data/stars.js`): the inherited plus or minus in speed, agility and stamina (each -30 to +30), as 0 to 100% of the best possible for the species. 0 stars below 50%, 1 from 50%, 2 from 66%, 3 from 82%, 4 only for exactly 100%. Worked out from the genes, never saved. Bella has none. Shop fish get about 42 to 58%.
+- **Star value** (`src/data/stars.js`): the inherited plus or minus in speed, agility and stamina (each -30 to +30), as 0 to 100% of the best possible for the species. 0 stars below 50%, 1 from 50%, 2 from 66%, 3 from 82%, 4 only for exactly 100%. Worked out from the genes, never saved. Bella is always perfect (v54). Shop fish get about 42 to 58%.
 - **Price:** 2 stars sell for 1.25x, 3 stars for 1.6x, perfect fish for 3x, also in customer orders.
 - It shows in the fish panel (tap for the appraisal, three bars from 0 to 15) and in My fish, with sorting and filters.
 - **Babies vary more:** each inherited stat copy changes by up to 14 points (was 1.5). Breeding the best two of 6 to 10 babies reaches 85 to 90% in 4 to 5 generations. Looks are inherited as before.
@@ -633,3 +633,7 @@ Replaces the last "find five things" picture (`visit.js` is gone). The id `grott
 ## Love krill for a chosen fish (January 2027, v53)
 - **Boost on the fish panel also gives Love krill** (`giveKrill` in `src/sim/tank.js`), even to a full fish. The effect is the same as from the water, and dropping it in the water still works.
 - It runs next to a stat food; neither replaces the other. By hand it can't be given again until it runs out, and only to grown fish that lay eggs, so no portion is wasted.
+
+## Bella is always perfect (January 2027, v54)
+- **All stats 100 and four stars (100%)**, at any age and in any mood (`perfect` in `src/data/species.js`). Nothing is saved, so every Bella players already have is perfect too.
+- Boost is hidden for her, because nothing goes above 100. How she swims in the tank, her 100 coins per pet, and not being sold, bred or counted in the family records stay the same.

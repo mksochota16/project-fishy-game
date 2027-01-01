@@ -676,6 +676,7 @@ export const SECRET_SPECIES = [
   {
     id: 'bella', name: 'Bella', art: 'bella', rarity: 'mythic', breedingOnly: true,
     secret: true, onlySex: 'f', noBreed: true, noSell: true,
+    perfect: true, // all stats 100 and four stars, always (stats.js, stars.js); `speed` is only how she swims in the tank
     desc: 'A small, short-haired black Pekingese with warm brown highlights, big shiny eyes and brown paws. Nobody knows how she got into the lagoon, but she paddles about as if she owns it. Pet her!',
     speed: 40, growthMin: 15.6, adultSize: 1.0,
     eggs: [1, 1], hatchMin: 4, cooldownH: 1,

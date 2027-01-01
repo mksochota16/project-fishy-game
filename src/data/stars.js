@@ -5,6 +5,7 @@
  * Worked out from the genes, so nothing is saved.
  */
 import { traits, STAT_GENES, STAT_LIMIT } from '../sim/genes.js';
+import { SPECIES_BY_ID } from './species.js';
 import { ICONS } from '../ui/icons.js';
 
 /** From which percentage on a fish has 1, 2, 3 and 4 stars. */
@@ -12,8 +13,9 @@ export const STAR_STEPS = [50, 66, 82, 100];
 /** What a fish with 0 to 4 stars sells for, times the normal price. */
 export const STAR_PRICE = [1, 1, 1.25, 1.6, 3];
 
-/** { pct, stars, parts: { speed, agility, stamina } } with parts from 0 to 15, or null for fish without genes (Bella). */
+/** { pct, stars, parts: { speed, agility, stamina } } with parts from 0 to 15, or null for fish without genes. Bella has none either, but is always perfect. */
 export function starValue(f) {
+  if (SPECIES_BY_ID[f?.speciesId]?.perfect) return { pct: 100, stars: 4, parts: Object.fromEntries(STAT_GENES.map((id) => [id, 15])) };
   if (!f?.genes) return null;
   const T = traits(f), n = STAT_GENES.length;
   const sum = STAT_GENES.reduce((s, id) => s + T[id] + STAT_LIMIT, 0);

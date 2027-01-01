@@ -221,7 +221,7 @@ export class FishPanel {
     body.className = 'appraisal';
     body.innerHTML = `${starsHtml(v)}<div class="stat-bars">${Object.entries(v.parts).map(([id, n]) =>
       `<div class="stat-bar stat-${id}"><span>${STAT_NAMES[id]}</span><i class="${n === 15 ? 'full' : ''}"><b style="width:${(n / 15) * 100}%"></b></i><em>${n}</em></div>`).join('')}</div>
-      <p>${appraisal(v)}</p><p class="note">Compared with other fish of its species. It was born with this and passes it on to its babies.</p>`;
+      ${speciesOf(f).perfect ? '<p>Bella is always perfect. Nobody does it better!</p>' : `<p>${appraisal(v)}</p><p class="note">Compared with other fish of its species. It was born with this and passes it on to its babies.</p>`}`;
     choiceDialog({ title: `${f.name}'s star value`, body, choices: [{ label: 'Close', value: null }] });
   }
 
@@ -364,7 +364,7 @@ export class FishPanel {
     this.act('gift', { icon: ICONS.gift, label: 'Treat', sub: priceHtml({ coins: treatPrice(f) }), dim: !!treatBlocked(st, f), hidden: lvl < TREAT.level });
     this.act('boost', {
       icon: ICONS.boost, label: boost ? STAT_NAMES[boost.stat] : love ? 'Love' : 'Boost', sub: boost ? `+${STAT_BOOST} · ${mins(boost.left)}` : love ? mins(love) : '',
-      dim: !boost && !love && !portions, badge: portions, hidden: lvl < STAT_FOODS[0].level && !boost && !love && !portions,
+      dim: !boost && !love && !portions, badge: portions, hidden: !!speciesOf(f).perfect || (lvl < STAT_FOODS[0].level && !boost && !love && !portions),
     });
     this.$('.fp-boost').classList.toggle('on', !!(boost || love));
     this.act('tree', { icon: ICONS.tree, label: 'Family', hidden: !f.genes });

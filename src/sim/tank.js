@@ -4,6 +4,7 @@
  */
 import { ENV, GEAR, ENV_LEVEL } from '../data/environment.js';
 import { rand } from '../core/rng.js';
+import { SPECIES_BY_ID } from '../data/species.js';
 import { DECOR_BY_TYPE, decorRefund, XP_DECOR } from '../data/decor.js';
 import { decorCapacity } from '../data/economy.js';
 import { boostOf, loveLeft, takesKrill } from '../data/stats.js';
@@ -268,6 +269,7 @@ export class Tank {
   giveStatFood(fish, id) {
     const food = STAT_FOOD_BY_ID[id], now = boostOf(fish);
     if (!food || !fish) return false;
+    if (SPECIES_BY_ID[fish.speciesId]?.perfect) return this.fail(`${fish.name} is already perfect.`);
     if (now?.food === food) return this.fail(`${fish.name} still has this boost.`);
     if (!this.usePortion(id)) return this.fail(`You are out of ${food.name.toLowerCase()}.`);
     fish.statBoost = { id, until: Date.now() + BOOST_MIN * 60000 };

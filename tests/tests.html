@@ -2065,7 +2065,7 @@ test('star value: from worst to perfect, every step at its limit', () => {
   assert(v(-30).pct === 0 && v(-30).stars === 0 && v(-30).parts.speed === 0 && v(30).pct === 100 && v(30).stars === 4 && v(30).parts.stamina === 15, 'ends');
   assert(v(30, 30, 29).pct === 99 && v(30, 30, 29).stars === 3 && v(30, 30, 29).parts.stamina === 14, 'almost perfect');
   for (const [sum, pct, stars] of [[-1, 49, 0], [0, 50, 1], [28, 65, 1], [29, 66, 2], [57, 81, 2], [58, 82, 3]]) { const a = Math.min(30, Math.max(-30, sum)), r = Math.max(-30, Math.min(30, sum - a)), x = v(a, r, sum - a - r); assert(x.pct === pct && x.stars === stars, `${sum}: ${x.pct}% ${x.stars}`); }
-  assert(starValue(makeFish('bella')) === null && starPrice(makeFish('bella')) === 1 && starValue(null) === null, 'Bella has none');
+  assert(starValue(makeFish('bella')).stars === 4 && starValue(null) === null && starValue({ speciesId: 'sunny_dotfish' }) === null, 'Bella is perfect, no genes: none');
   const f = starFish(10); assert(JSON.stringify(starValue(f)) === JSON.stringify(starValue({ ...f, growth: 0.1, happiness: 5, hunger: 90, friendship: 900 })), 'born with it');
   assert(/could not be better/.test(appraisal(v(30))) && /speed is as good as it gets/.test(appraisal(v(30, 0, 0))) && /speed and stamina are its best sides/.test(appraisal(v(8, 0, 8))) && /equally/.test(appraisal(v(0))), 'words');
 });
@@ -3282,6 +3282,23 @@ test('love krill: the Boost window and button', async () => {
   b = button(); assert(b.label === 'Speed' && !b.badge && b.on, JSON.stringify(b));
   f.loveUntil = 0; b = button(); assert(b.label === 'Speed' && b.badge === 1, 'krill can still be added');
   f.growth = 0.5; p = openBoost(g, f); await wait(30); assert(!labels().some((x) => x.startsWith('Love')) && top().textContent.includes('too young'), 'young fish'); await press('Cancel'); assert(!await p, 'cancelled');
+});
+
+test('bella: always perfect, also in old saves', () => {
+  const full = (o) => JSON.stringify(o) === JSON.stringify({ speed: 100, agility: 100, stamina: 100 });
+  const st = newGameState(), old = createFish('bella', { growth: 0, happiness: 0, health: 30 }); old.friendship = 0; st.fish.push(old);
+  const saved = JSON.parse(JSON.stringify(serialize(st))), raw = saved.fish.at(-1); assert(raw.speciesId === 'bella' && !raw.genes && !('perfect' in raw), 'the save has nothing about it');
+  for (const f of [old, createFish('bella', { growth: 1 }), normalize(migrate(saved)).state.fish.at(-1)]) {
+    const v = starValue(f); assert(full(fishStats(f)) && full(geneStats(f)), JSON.stringify(fishStats(f)));
+    assert(v.pct === 100 && v.stars === 4 && Object.values(v.parts).join() === '15,15,15', JSON.stringify(v));
+    assert(fishSaleValue(f).coins <= 1, `price ${fishSaleValue(f).coins}`);
+  }
+  assert(!checkRecords(st, old).length && !Object.values(st.records || {}).some((r) => r.id === old.id), 'no records');
+  const g = fakeGame(st); st.foods = { plankton: 2 }; st.player.level = 9;
+  assert(!g.tank.giveStatFood(old, 'plankton') && st.foods.plankton === 2 && !old.statBoost, 'food not wasted');
+  const hidden = (f) => { let got; FishPanel.prototype.refreshActions.call({ game: g, act: (id, o) => { if (id === 'boost') got = o; }, $: () => ({ classList: { toggle() {} } }) }, f); return got.hidden; };
+  assert(hidden(old) && !hidden(st.fish[0]), 'Boost only for the others');
+  assert(SPECIES_BY_ID.bella.speed === 40 && !SPECIES.some((s) => s.perfect), 'swims as before, nobody else');
 });
 
 const HOUR = 3600e3;

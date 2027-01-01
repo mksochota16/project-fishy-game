@@ -20,6 +20,7 @@ const clamp100 = (v) => Math.max(10, Math.min(100, Math.round(v)));
 export const STAT_NAMES = { speed: 'Speed', agility: 'Agility', stamina: 'Stamina' };
 
 export function speciesStats(sp) {
+  if (sp.perfect) return { speed: 100, agility: 100, stamina: 100 };
   const size = sp.adultSize || 1;
   return {
     speed: clamp100(sp.speed),
@@ -57,6 +58,7 @@ export function ownStats(f) {
 /** Stats a fish plays with right now: babies are a bit weaker, happy friends a bit stronger, and stat food comes on top. */
 export function fishStats(f) {
   const base = ownStats(f);
+  if (SPECIES_BY_ID[f.speciesId].perfect) return base; // whatever her age or mood
   const k = formBonus(f) * (0.7 + 0.3 * Math.min(1, f.growth ?? 1));
   return Object.fromEntries(Object.keys(STAT_NAMES).map((id) => [id, clamp100(base[id] * k + boostFor(f, id))]));
 }
